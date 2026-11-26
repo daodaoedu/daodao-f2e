@@ -7,6 +7,7 @@ import { Button } from "@daodao/ui/components/button";
 import { useSafeRouter } from "@daodao/ui/hooks/use-safe-router";
 import { cn } from "@daodao/ui/lib/utils";
 import { X } from "lucide-react";
+import { PAGE_HEADER_CLASS } from "./page-shell.styles";
 
 export type PageHeaderProps = {
   /** 左側動作：'back' 顯示返回按鈕，null 顯示空佔位符 */
@@ -81,12 +82,7 @@ export const PageHeader = ({
   const isLight = variant === "light" && !shouldDisableLight;
 
   return (
-    <div
-      className={cn(
-        "relative max-w-[600px] mx-auto grid grid-cols-3 items-center px-5 pt-[68px] pb-4 md:pt-16",
-        className
-      )}
-    >
+    <div className={cn(PAGE_HEADER_CLASS, className)}>
       {/* Left Action */}
       <div className="flex items-center justify-start">
         {leftAction === "back" && (
@@ -105,7 +101,7 @@ export const PageHeader = ({
       {/* Center Content */}
       <div className="flex items-center justify-center">
         {title && (
-          <h1 className={cn("text-lg font-medium", isLight ? "text-white" : "text-bg-dark")}>
+          <h1 className={cn("text-center text-lg font-medium", isLight ? "text-white" : "text-bg-dark")}>
             {title}
           </h1>
         )}
