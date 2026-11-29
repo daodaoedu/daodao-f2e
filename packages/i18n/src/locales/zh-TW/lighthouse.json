@@ -821,5 +821,6 @@
   "dashboard_range_reset": "回到預設區間",
   "dashboard_range_not_started": "尚未開始",
   "dashboard_range_planned_summary": "預定期間 {from} – {to}",
-  "focus_criteria_milestone": "符合任一條件即可：\n• 該實踐目前只有 1 筆打卡，且這次打卡在最近 72 小時內\n• 距離前次打卡至少 3 天後，於最近 24 小時內再次打卡\n• 首次打卡已滿 30 天，且最近 24 小時內有打卡"
+  "focus_criteria_milestone": "符合任一條件即可：\n• 該實踐目前只有 1 筆打卡，且這次打卡在最近 72 小時內\n• 距離前次打卡至少 3 天後，於最近 24 小時內再次打卡\n• 首次打卡已滿 30 天，且最近 24 小時內有打卡",
+  "focus_comment_read_only_archived": "場次已封存，紀錄僅供檢視；恢復場次後才能留言。"
 }

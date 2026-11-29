@@ -87,7 +87,7 @@
   "outcome_col_responses": "Comments received",
   "outcome_col_last_activity": "Last activity",
   "outcome_progress_label": "{percent}%",
-  "outcome_progress_counts": "{done} check-ins / minimum target {goal}",
+  "outcome_progress_counts": "{done, plural, one {# check-in} other {# check-ins}} / minimum target {goal}",
   "outcome_checkins_done_value": "{count}",
   "outcome_responses_value": "{count}",
   "outcome_no_activity": "No activity yet",
@@ -821,5 +821,6 @@
   "dashboard_range_reset": "Back to default range",
   "dashboard_range_not_started": "Not started",
   "dashboard_range_planned_summary": "Planned {from} – {to}",
-  "focus_criteria_milestone": "Any of these qualifies:\n• The practice has exactly 1 check-in, and it was posted within the last 72 hours\n• A check-in was posted in the last 24 hours after a gap of at least 3 days\n• The first check-in was at least 30 days ago, with a check-in in the last 24 hours"
+  "focus_criteria_milestone": "Any of these qualifies:\n• The practice has exactly 1 check-in, and it was posted within the last 72 hours\n• A check-in was posted in the last 24 hours after a gap of at least 3 days\n• The first check-in was at least 30 days ago, with a check-in in the last 24 hours",
+  "focus_comment_read_only_archived": "This cohort is archived. Records are read-only; restore the cohort to comment."
 }

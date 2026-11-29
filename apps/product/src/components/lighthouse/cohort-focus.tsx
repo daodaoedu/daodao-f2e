@@ -1,6 +1,6 @@
 "use client";
 
-import { type LighthouseFocusItem, useLighthouseFocus } from "@daodao/api";
+import { type LighthouseFocusItem, useLighthouseCohort, useLighthouseFocus } from "@daodao/api";
 import { useTranslations } from "@daodao/i18n";
 import { Button } from "@daodao/ui/components/button";
 import { Popover, PopoverContent, PopoverTrigger } from "@daodao/ui/components/popover";
@@ -30,6 +30,8 @@ export function CohortFocus({ programId, cohortId }: CohortFocusProps) {
   const [detail, setDetail] = useState<CohortFocusDetailTarget | null>(null);
   const [compose, setCompose] = useState<ICohortComposeTarget | null>(null);
   const query = useLighthouseFocus(programId, cohortId);
+  // 封存場次只讀（FR-012／Q-003）：抽屜可看紀錄，但不提供撰寫入口
+  const isArchived = useLighthouseCohort(programId, cohortId).data?.data.status === "archived";
   const data = query.data?.data;
 
   if (query.isLoading && !data)
@@ -188,6 +190,7 @@ export function CohortFocus({ programId, cohortId }: CohortFocusProps) {
         cohortId={cohortId}
         timeZone={timeZone}
         target={detail}
+        readOnly={isArchived}
         onClose={() => setDetail(null)}
         onCompose={setCompose}
       />

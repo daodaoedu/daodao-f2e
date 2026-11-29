@@ -45,6 +45,8 @@ interface CohortFocusDetailDrawerProps {
   cohortId: number;
   timeZone: string;
   target: CohortFocusDetailTarget | null;
+  /** 場次已封存：只讀，不能開撰寫視窗 */
+  readOnly?: boolean;
   onClose: () => void;
   onCompose: (target: ICohortComposeTarget) => void;
 }
@@ -55,6 +57,7 @@ export function CohortFocusDetailDrawer({
   cohortId,
   timeZone,
   target,
+  readOnly = false,
   onClose,
   onCompose,
 }: CohortFocusDetailDrawerProps) {
@@ -291,6 +294,9 @@ export function CohortFocusDetailDrawer({
         </section>
 
         <div className="mt-auto border-t border-[#DDEFED] p-5">
+          {readOnly && (
+            <p className="mb-2 text-xs text-[#5E7A7D]">{t("focus_comment_read_only_archived")}</p>
+          )}
           {selected.status === "missing" && (
             <p role="alert" className="mb-2 text-xs text-[#A33A3A]">
               {t("focus_selected_checkin_missing")}
@@ -299,9 +305,9 @@ export function CohortFocusDetailDrawer({
           <Button
             type="button"
             className="w-full rounded-full"
-            disabled={!target || selected.status === "missing"}
+            disabled={readOnly || !target || selected.status === "missing"}
             onClick={() => {
-              if (!target || selected.status === "missing") return;
+              if (readOnly || !target || selected.status === "missing") return;
               onCompose({
                 userId: target.userId,
                 nickname: target.nickname,
