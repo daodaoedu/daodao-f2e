@@ -12,6 +12,7 @@ import { useState } from "react";
 import { DEFAULT_ACTIVITY_TIMEZONE } from "./cohort-activity-badge";
 import { CohortErrorState } from "./cohort-error-state";
 import { CohortParticipantsTable } from "./cohort-participants-table";
+import { formatDateOnly, practiceGroupOptionLabels } from "./focus-comment-logic";
 
 interface CohortDashboardProps {
   programId: number;
@@ -25,12 +26,10 @@ const heatColor = (count: number, max: number): string =>
 /** FRD 3.3 儀表板：實踐 chip × 日期範圍驅動所有區塊；只呈現絕對數字（TP-AG-04） */
 export function CohortDashboard({ programId, cohortId }: CohortDashboardProps) {
   const t = useTranslations("lighthouse");
-  const [practiceTitle, setPracticeTitle] = useState<string | undefined>(undefined);
+  const [practiceGroup, setPracticeGroup] = useState<string | undefined>(undefined);
   const [range, setRange] = useState<{ from?: string; to?: string }>({});
   const [selectedHeatDate, setSelectedHeatDate] = useState<string | undefined>();
-  const isAllTime = !range.from && !range.to;
-
-  const filter: LighthouseDashboardQuery = { practiceTitle, ...range };
+  const filter: LighthouseDashboardQuery = { practiceGroup, ...range };
   const query = useLighthouseDashboard(programId, cohortId, filter);
   const data = query.data?.data;
 
@@ -72,9 +71,11 @@ export function CohortDashboard({ programId, cohortId }: CohortDashboardProps) {
     });
     return { dateLabel: days.find((day) => day.inRange)?.dateKey, days };
   });
-  const overviewRows = practiceTitle
-    ? data.practiceOverview.filter((row) => row.title === practiceTitle)
+  const overviewRows = practiceGroup
+    ? data.practiceOverview.filter((row) => row.key === practiceGroup)
     : data.practiceOverview;
+  const practiceOptions = practiceGroupOptionLabels(data.practices);
+  const isDefaultRange = !range.from && !range.to;
 
   return (
     <div className="mx-auto w-full max-w-6xl px-5 py-8 md:px-10">
@@ -118,24 +119,27 @@ export function CohortDashboard({ programId, cohortId }: CohortDashboardProps) {
               data-testid="practice-filter"
             >
               <Chip
-                active={!practiceTitle}
+                active={!practiceGroup}
                 onClick={() => {
                   setSelectedHeatDate(undefined);
-                  setPracticeTitle(undefined);
+                  setPracticeGroup(undefined);
                 }}
               >
                 {t("dashboard_all_practices")}
               </Chip>
-              {data.practices.map((practice) => (
+              {practiceOptions.map((option) => (
                 <Chip
-                  key={practice.title}
-                  active={practiceTitle === practice.title}
+                  key={option.key}
+                  active={practiceGroup === option.key}
                   onClick={() => {
                     setSelectedHeatDate(undefined);
-                    setPracticeTitle(practice.title);
+                    setPracticeGroup(option.key);
                   }}
                 >
-                  {practice.title}
+                  {option.label}
+                  {option.period && (
+                    <span className="ml-1 text-[11px] opacity-75">{option.period}</span>
+                  )}
                 </Chip>
               ))}
             </fieldset>
@@ -162,24 +166,34 @@ export function CohortDashboard({ programId, cohortId }: CohortDashboardProps) {
                 }}
                 className="h-9 w-[150px] text-xs"
               />
-              <p className="text-xs text-[#78928F]" aria-live="polite">
-                {t("dashboard_range_summary", {
-                  from: data.range.from.replaceAll("-", "/"),
-                  to: data.range.to.replaceAll("-", "/"),
-                })}
+              <p className="text-xs text-[#456B68]" aria-live="polite">
+                {data.range.notStarted && (
+                  <span className="mr-2 rounded-full bg-[#FFF4E5] px-2 py-0.5 font-semibold text-[#A95D00]">
+                    {t("dashboard_range_not_started")}
+                  </span>
+                )}
+                {t(
+                  data.range.notStarted
+                    ? "dashboard_range_planned_summary"
+                    : "dashboard_range_summary",
+                  {
+                    from: formatDateOnly(data.range.from),
+                    to: formatDateOnly(data.range.to),
+                  }
+                )}
               </p>
               <Button
                 type="button"
-                variant={isAllTime ? "default" : "outline"}
+                variant="outline"
                 size="sm"
                 className="border-[#CDEBE8]"
-                aria-pressed={isAllTime}
+                disabled={isDefaultRange}
                 onClick={() => {
                   setSelectedHeatDate(undefined);
                   setRange({});
                 }}
               >
-                {t("dashboard_range_all")}
+                {t("dashboard_range_reset")}
               </Button>
             </div>
           </div>
@@ -187,15 +201,15 @@ export function CohortDashboard({ programId, cohortId }: CohortDashboardProps) {
         <ul className="mt-4 grid gap-2">
           {overviewRows.map((row) => (
             <li
-              key={row.title}
+              key={row.key}
               className="grid gap-3 rounded-2xl border border-[#DDEFED] px-4 py-3 md:grid-cols-[1.6fr_repeat(4,1fr)] md:items-center"
             >
               <div>
                 <p className="font-semibold">{row.title}</p>
                 <p className="mt-0.5 text-xs text-[#78928F]">
                   {t("dashboard_practice_period", {
-                    from: row.startDate ? row.startDate.slice(0, 10).replaceAll("-", "/") : "—",
-                    to: row.endDate ? row.endDate.slice(0, 10).replaceAll("-", "/") : "—",
+                    from: formatDateOnly(row.startDate) || "—",
+                    to: formatDateOnly(row.endDate) || "—",
                   })}
                 </p>
               </div>
@@ -349,10 +363,10 @@ export function CohortDashboard({ programId, cohortId }: CohortDashboardProps) {
       <CohortParticipantsTable
         programId={programId}
         cohortId={cohortId}
-        practices={data.practices.map((practice) => practice.title)}
+        practices={data.practices}
         defaultRange={data.range}
         appliedRange={range}
-        practiceTitle={practiceTitle}
+        practiceGroup={practiceGroup}
       />
     </div>
   );

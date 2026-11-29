@@ -1,6 +1,10 @@
 "use client";
 
-import { type LighthouseParticipantsSort, useLighthouseParticipants } from "@daodao/api";
+import {
+  type LighthouseParticipantsSort,
+  type LighthousePracticeGroup,
+  useLighthouseParticipants,
+} from "@daodao/api";
 import { useTranslations } from "@daodao/i18n";
 import { Button } from "@daodao/ui/components/button";
 import { DatePicker } from "@daodao/ui/components/date-picker";
@@ -16,45 +20,53 @@ import { cn } from "@daodao/ui/lib/utils";
 import { format, parseISO } from "date-fns";
 import { useEffect, useState } from "react";
 import { CohortCheckinDrawer } from "./cohort-checkin-drawer";
+import { formatDateOnly, practiceGroupOptionLabels } from "./focus-comment-logic";
 
 interface CohortParticipantsTableProps {
   programId: number;
   cohortId: number;
-  practices: string[];
+  practices: LighthousePracticeGroup[];
   defaultRange: { from: string; to: string };
   /** 儀表板頂部套用的日期範圍（使用者改了範圍時，表格未另設就跟著用） */
   appliedRange?: { from?: string; to?: string };
-  /** 儀表板頂部的實踐 chip 同步套用（FR-DB-01） */
-  practiceTitle?: string;
+  /** 儀表板頂部的實踐 chip 同步套用（FR-DB-01／FR-027） */
+  practiceGroup?: string;
 }
 
 type ColumnKey =
   | "nickname"
   | "email"
   | "practice"
-  | "startDate"
+  | "firstCheckinDate"
   | "checkinCount"
-  | "commentCount"
+  | "receivedCommentCount"
+  | "publishedCommentCount"
   | "reactionCount";
 type Column = { key: ColumnKey; labelKey: string; sort?: LighthouseParticipantsSort };
 
-/** FR-DB-09：欄位與預設欄寬 120 / 210 / 210 / 110 / 90 / 70 / 70，最小 60px */
+/** FR-DB-09：欄位與預設欄寬，最小 60px；FR-018 首次打卡日、FR-013 收到／發表留言 */
 const COLUMNS: Column[] = [
   { key: "nickname", labelKey: "col_participant", sort: "nickname" },
   { key: "email", labelKey: "col_email" },
   { key: "practice", labelKey: "col_practice" },
-  { key: "startDate", labelKey: "col_start_date", sort: "startDate" },
+  { key: "firstCheckinDate", labelKey: "col_first_checkin", sort: "firstCheckinDate" },
   { key: "checkinCount", labelKey: "col_checkins", sort: "checkinCount" },
-  { key: "commentCount", labelKey: "col_comments", sort: "commentCount" },
+  { key: "receivedCommentCount", labelKey: "col_comments", sort: "receivedCommentCount" },
+  {
+    key: "publishedCommentCount",
+    labelKey: "col_published_comments",
+    sort: "publishedCommentCount",
+  },
   { key: "reactionCount", labelKey: "col_reactions", sort: "reactionCount" },
 ];
 const DEFAULT_WIDTHS: Record<ColumnKey, number> = {
   nickname: 120,
   email: 210,
   practice: 210,
-  startDate: 110,
+  firstCheckinDate: 110,
   checkinCount: 90,
-  commentCount: 70,
+  receivedCommentCount: 80,
+  publishedCommentCount: 80,
   reactionCount: 70,
 };
 const MIN_WIDTH = 60;
@@ -72,7 +84,7 @@ export function CohortParticipantsTable({
   practices,
   defaultRange,
   appliedRange,
-  practiceTitle,
+  practiceGroup,
 }: CohortParticipantsTableProps) {
   const t = useTranslations("lighthouse");
   const [searchInput, setSearchInput] = useState("");
@@ -87,8 +99,8 @@ export function CohortParticipantsTable({
 
   // 頂部 chip 切換時同步 dropdown
   useEffect(() => {
-    setPractice(practiceTitle ?? ALL);
-  }, [practiceTitle]);
+    setPractice(practiceGroup ?? ALL);
+  }, [practiceGroup]);
   // 搜尋輸入 300ms 後才打 API
   useEffect(() => {
     const timer = window.setTimeout(() => setSearch(searchInput.trim()), 300);
@@ -97,7 +109,7 @@ export function CohortParticipantsTable({
 
   const query = useLighthouseParticipants(programId, cohortId, {
     search: search || undefined,
-    practiceTitle: practice === ALL ? undefined : practice,
+    practiceGroup: practice === ALL ? undefined : practice,
     from: from || appliedRange?.from || undefined,
     to: to || appliedRange?.to || undefined,
     sort,
@@ -115,7 +127,7 @@ export function CohortParticipantsTable({
   function clearFilters() {
     setSearchInput("");
     setSearch("");
-    setPractice(practiceTitle ?? ALL);
+    setPractice(practiceGroup ?? ALL);
     setFrom("");
     setTo("");
   }
@@ -163,9 +175,9 @@ export function CohortParticipantsTable({
           </SelectTrigger>
           <SelectContent>
             <SelectItem value={ALL}>{t("dashboard_all_practices")}</SelectItem>
-            {practices.map((title) => (
-              <SelectItem key={title} value={title}>
-                {title}
+            {practiceGroupOptionLabels(practices).map((option) => (
+              <SelectItem key={option.key} value={option.key}>
+                {option.period ? `${option.label}（${option.period}）` : option.label}
               </SelectItem>
             ))}
           </SelectContent>
@@ -256,7 +268,7 @@ export function CohortParticipantsTable({
             </tr>
           </thead>
           <tbody>
-            {data?.items.map((row) => (
+            {data?.items.map((row, index, rows) => (
               <tr
                 key={`${row.userId}-${row.practiceId}`}
                 className="rounded-2xl bg-white text-[#0D3036] shadow-[0_0_0_1px_#DDEFED]"
@@ -267,7 +279,7 @@ export function CohortParticipantsTable({
                 <td className="truncate px-3 py-3 text-[#456B68]">{row.email ?? "—"}</td>
                 <td className="truncate px-3 py-3">{row.practiceTitle}</td>
                 <td className="px-3 py-3 text-[#456B68]">
-                  {row.startDate ? row.startDate.slice(0, 10).replaceAll("-", "/") : "—"}
+                  {formatDateOnly(row.firstCheckinDate) || t("participants_not_checked_in")}
                 </td>
                 <td className="px-3 py-3">
                   {row.checkinCount > 0 ? (
@@ -293,7 +305,13 @@ export function CohortParticipantsTable({
                     row.checkinCount
                   )}
                 </td>
-                <td className="px-3 py-3">{row.commentCount}</td>
+                <td className="px-3 py-3">{row.receivedCommentCount}</td>
+                {/* 發表留言以人計（FR-013）：同一人多列實踐只在第一次出現的列顯示，排序後亦然 */}
+                <td className="px-3 py-3">
+                  {rows.findIndex((other) => other.userId === row.userId) === index
+                    ? row.publishedCommentCount
+                    : ""}
+                </td>
                 <td className="rounded-r-2xl px-3 py-3">{row.reactionCount}</td>
               </tr>
             ))}

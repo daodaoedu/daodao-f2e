@@ -159,8 +159,6 @@ export const lighthouseOrganizationCohortSchema = z.object({
   ...lighthouseCohortShape,
   programName: z.string(),
   joinedCount: z.number().int().nonnegative(),
-  encourageCount: z.number().int().nonnegative(),
-  celebrateCount: z.number().int().nonnegative(),
 });
 export const lighthouseOrganizationCohortListResponseSchema = apiSuccessSchema(
   z.array(lighthouseOrganizationCohortSchema)
@@ -197,19 +195,39 @@ export const lighthouseCohortEnrollmentsResponseSchema = apiSuccessSchema(
 
 const dateOnlySchema = z.string().regex(/^\d{4}-\d{2}-\d{2}$/);
 const nonNegativeInt = z.number().int().nonnegative();
-/** 儀表板（FRD 3.3）：即時查詢，所有區塊都吃 practiceTitle / from / to 篩選 */
+/**
+ * 實踐分組識別（FR-027）：`template:<templateId>` 或 `practice:<practiceId>`。
+ * 同名不同模板仍是不同組；標題只作顯示。
+ */
+const practiceGroupKeySchema = z.string().min(1);
+/** 儀表板、動態共用的實踐篩選選項 */
+export const lighthousePracticeGroupSchema = z.object({
+  key: practiceGroupKeySchema,
+  templateId: z.number().int().nullable(),
+  practiceId: z.number().int().nullable(),
+  title: z.string(),
+  startDate: z.string().nullable(),
+  endDate: z.string().nullable(),
+  practiceCount: nonNegativeInt,
+});
+export type LighthousePracticeGroup = z.infer<typeof lighthousePracticeGroupSchema>;
+/** 統計區間（FR-016）：isDefault＝實踐預設區間；notStarted＝範圍內實踐皆未開始，區間為預定期間 */
+const lighthouseStatsRangeSchema = z.object({
+  from: dateOnlySchema,
+  to: dateOnlySchema,
+  isDefault: z.boolean(),
+  notStarted: z.boolean(),
+  timezone: z.string(),
+});
+export type LighthouseStatsRange = z.infer<typeof lighthouseStatsRangeSchema>;
+
+/** 儀表板（FRD 3.3）：即時查詢，所有區塊都吃 practiceGroup / from / to 篩選 */
 export const lighthouseDashboardResponseSchema = apiSuccessSchema(
   z.object({
     computedAt: z.string().datetime(),
-    range: z.object({ from: dateOnlySchema, to: dateOnlySchema }),
-    practiceTitle: z.string().nullable(),
-    practices: z.array(
-      z.object({
-        title: z.string(),
-        startDate: z.string().nullable(),
-        endDate: z.string().nullable(),
-      })
-    ),
+    range: lighthouseStatsRangeSchema,
+    practiceGroup: practiceGroupKeySchema.nullable(),
+    practices: z.array(lighthousePracticeGroupSchema),
     kpi: z.object({
       enrolled: nonNegativeInt,
       activated: nonNegativeInt,
@@ -218,6 +236,9 @@ export const lighthouseDashboardResponseSchema = apiSuccessSchema(
     checkins: nonNegativeInt,
     practiceOverview: z.array(
       z.object({
+        key: practiceGroupKeySchema,
+        templateId: z.number().int().nullable(),
+        practiceId: z.number().int().nullable(),
         title: z.string(),
         startDate: z.string().nullable(),
         endDate: z.string().nullable(),
@@ -242,14 +263,16 @@ export const lighthouseDashboardResponseSchema = apiSuccessSchema(
       delta: z.number().int(),
     }),
     hourHistogram: z.record(z.string(), nonNegativeInt),
+    dataIssues: z.object({ practicesWithoutValidPeriod: z.array(z.number().int()) }),
   })
 );
-export type LighthouseDashboardQuery = { practiceTitle?: string; from?: string; to?: string };
+export type LighthouseDashboardQuery = { practiceGroup?: string; from?: string; to?: string };
 export type LighthouseParticipantsSort =
   | "nickname"
-  | "startDate"
+  | "firstCheckinDate"
   | "checkinCount"
-  | "commentCount"
+  | "receivedCommentCount"
+  | "publishedCommentCount"
   | "viewCount"
   | "reactionCount";
 export type LighthouseParticipantsQuery = LighthouseDashboardQuery & {
@@ -260,7 +283,7 @@ export type LighthouseParticipantsQuery = LighthouseDashboardQuery & {
 /** 參與者明細表（FR-DB-09）：一列＝參與者 × 實踐 */
 export const lighthouseParticipantsResponseSchema = apiSuccessSchema(
   z.object({
-    range: z.object({ from: dateOnlySchema, to: dateOnlySchema }),
+    range: lighthouseStatsRangeSchema,
     total: nonNegativeInt,
     items: z.array(
       z.object({
@@ -268,10 +291,13 @@ export const lighthouseParticipantsResponseSchema = apiSuccessSchema(
         nickname: z.string().nullable(),
         email: z.string().nullable(),
         practiceId: z.number().int(),
+        practiceGroup: practiceGroupKeySchema,
         practiceTitle: z.string(),
-        startDate: z.string().nullable(),
+        /** 該實踐完整歷史第一筆打卡日（FR-018），不隨篩選改變；null＝未打卡 */
+        firstCheckinDate: dateOnlySchema.nullable(),
         checkinCount: nonNegativeInt,
-        commentCount: nonNegativeInt,
+        receivedCommentCount: nonNegativeInt,
+        publishedCommentCount: nonNegativeInt,
         viewCount: nonNegativeInt,
         reactionCount: nonNegativeInt,
       })
@@ -279,56 +305,62 @@ export const lighthouseParticipantsResponseSchema = apiSuccessSchema(
   })
 );
 
-const lighthouseFocusPersonSchema = z.object({
+export const LIGHTHOUSE_FOCUS_REASONS = ["no_recent_checkin", "recent_progress"] as const;
+export type LighthouseFocusReason = (typeof LIGHTHOUSE_FOCUS_REASONS)[number];
+export const LIGHTHOUSE_FOCUS_EVENT_KINDS = [
+  "first_checkin",
+  "return_after_break",
+  "month_milestone",
+] as const;
+export type LighthouseFocusEventKind = (typeof LIGHTHOUSE_FOCUS_EVENT_KINDS)[number];
+const lighthouseFocusItemSchema = z.object({
   userId: z.number().int().positive(),
   nickname: z.string().nullable(),
   avatar: z.string().nullable(),
   practiceId: z.number().int().positive(),
   practiceTitle: z.string(),
-  messageCount: z.number().int().nonnegative(),
+  templateId: z.number().int().nullable(),
+  reason: z.enum(LIGHTHOUSE_FOCUS_REASONS),
+  lastCheckinAt: z.string().datetime(),
+  /** checkin_date（DATE 欄位，序列化為 UTC 午夜 ISO）；顯示取日期部分 */
+  lastCheckinDate: z.string(),
+  hoursSinceLastCheckin: z.number().nonnegative(),
+  events: z.array(
+    z.object({
+      kind: z.enum(LIGHTHOUSE_FOCUS_EVENT_KINDS),
+      checkinId: z.number().int().positive(),
+      occurredAt: z.string().datetime(),
+      firstCheckinAt: z.string().datetime(),
+    })
+  ),
+  /** 後端決定的預設留言目標（FR-004）；null＝對實踐留言 */
+  defaultCheckinId: z.number().int().positive().nullable(),
+  /** 該參與者 × 實踐完整可見留言數（FR-013） */
+  commentCount: nonNegativeInt,
 });
+export type LighthouseFocusItem = z.infer<typeof lighthouseFocusItemSchema>;
 
-/** 今日焦點（FRD 3.5）：以參與者 × 實踐為列 */
+/** 今日焦點（FR-001～005）：以參與者 × 實踐為列，日期依 evaluatedAt + timezone 顯示 */
 export const lighthouseFocusResponseSchema = apiSuccessSchema(
   z.object({
-    needsEncouragement: z.array(
-      lighthouseFocusPersonSchema.extend({
-        lastCheckinAt: z.string().datetime(),
-        lastCheckinDate: z.string(),
-        lastCheckinPreview: z.string().nullable(),
-        interruptedDays: z.number().int().nonnegative(),
-      })
-    ),
-    celebrations: z.array(
-      lighthouseFocusPersonSchema.extend({
-        moment: z.enum(["first_checkin", "return_after_break", "month_milestone"]),
-        momentDescription: z.string(),
-        occurredAt: z.string().datetime(),
-        firstCheckinAt: z.string().datetime(),
-      })
-    ),
+    evaluatedAt: z.string().datetime(),
+    timezone: z.string(),
+    items: z.array(lighthouseFocusItemSchema),
   })
 );
-export type LighthouseFocusEncouragementType = z.infer<
-  typeof lighthouseFocusResponseSchema
->["data"]["needsEncouragement"][number];
-export type LighthouseFocusCelebrationType = z.infer<
-  typeof lighthouseFocusResponseSchema
->["data"]["celebrations"][number];
 
 const lighthouseParticipantSchema = z.object({
   userId: z.number().int().positive(),
   nickname: z.string().nullable(),
   avatar: z.string().nullable(),
 });
-/** 打卡紀錄抽屜（FR-TF-04） */
+/** 參與者 × 實踐的打卡紀錄（FR-006）：新到舊、cursor 分頁 */
 export const lighthouseParticipantCheckinsResponseSchema = apiSuccessSchema(
   z.object({
     participant: lighthouseParticipantSchema,
     practice: z.object({
       id: z.number().int(),
-      // Newer server builds may include the public identifier for a participant-page link.
-      externalId: z.string().uuid().nullable().optional(),
+      externalId: z.string().uuid().nullable(),
       title: z.string(),
       startDate: z.string().nullable(),
       endDate: z.string().nullable(),
@@ -337,56 +369,54 @@ export const lighthouseParticipantCheckinsResponseSchema = apiSuccessSchema(
     items: z.array(
       z.object({
         id: z.number().int(),
+        /** checkin_date（DATE 欄位，序列化為 UTC 午夜 ISO）；顯示取日期部分 */
         checkinDate: z.string(),
-        mood: z.string().nullable(),
-        note: z.string().nullable(),
-        imageUrls: z.array(z.string()),
         createdAt: z.string().datetime().nullable(),
+        note: z.string().nullable(),
+        mood: z.string().nullable(),
+        imageUrls: z.array(z.string()),
       })
     ),
+    nextCursor: z.string().nullable(),
   })
 );
-export const lighthouseMessageCategorySchema = z.enum(["encourage", "celebrate"]);
-export type LighthouseMessageCategory = z.infer<typeof lighthouseMessageCategorySchema>;
+export type LighthouseParticipantCheckinsPage = z.infer<
+  typeof lighthouseParticipantCheckinsResponseSchema
+>["data"];
+export type LighthouseParticipantCheckin = LighthouseParticipantCheckinsPage["items"][number];
+
+export const LIGHTHOUSE_MESSAGE_SOURCES = ["practice", "checkin", "lighthouse"] as const;
+export const LIGHTHOUSE_AUTHOR_ROLES = ["coach", "participant", "unknown"] as const;
+export type LighthouseAuthorRole = (typeof LIGHTHOUSE_AUTHOR_ROLES)[number];
+/** 參與者 × 實踐的整合留言（FR-007／008／013） */
 export const lighthouseMessageSchema = z.object({
-  id: z.number().int(),
-  cohortId: z.number().int(),
-  recipientUserId: z.number().int().nullable(),
+  /** 'c:<commentId>' 或 'm:<messageId>'，跨來源不會撞號 */
+  id: z.string(),
+  commentId: z.number().int().nullable(),
+  messageId: z.number().int().nullable(),
+  source: z.enum(LIGHTHOUSE_MESSAGE_SOURCES),
+  practiceId: z.number().int(),
+  checkinId: z.number().int().nullable(),
+  /** 回覆的父留言 commentId */
+  parentId: z.number().int().nullable(),
+  body: z.string(),
   senderUserId: z.number().int().nullable(),
   senderNickname: z.string().nullable(),
-  practiceId: z.number().int().nullable(),
-  practiceTitle: z.string().nullable(),
-  templateId: z.number().int().nullable(),
-  category: lighthouseMessageCategorySchema,
-  body: z.string(),
-  sentAt: z.string().datetime(),
+  sentAt: nullableDateTimeSchema,
+  authorRole: z.enum(LIGHTHOUSE_AUTHOR_ROLES),
+  /** checkinId 指向的打卡已無法查看時為 false；仍保留 checkinId，不改成實踐留言 */
+  targetAvailable: z.boolean(),
 });
-/** 訊息紀錄（FR-TF-05） */
+export type LighthouseMessage = z.infer<typeof lighthouseMessageSchema>;
 export const lighthouseMessageListResponseSchema = apiSuccessSchema(
   z.object({
     participant: lighthouseParticipantSchema,
+    practiceId: z.number().int(),
     total: z.number().int().nonnegative(),
     items: z.array(lighthouseMessageSchema),
   })
 );
 export const lighthouseMessageResponseSchema = apiSuccessSchema(lighthouseMessageSchema);
-export const lighthouseMessageTemplateSchema = z.object({
-  id: z.number().int(),
-  organizationId: z.number().int(),
-  createdBy: z.number().int().nullable(),
-  category: lighthouseMessageCategorySchema,
-  title: z.string(),
-  body: z.string(),
-  createdAt: z.string().datetime(),
-  updatedAt: nullableDateTimeSchema,
-});
-/** 訊息範本（FR-TF-06） */
-export const lighthouseMessageTemplateListResponseSchema = apiSuccessSchema(
-  z.array(lighthouseMessageTemplateSchema)
-);
-export const lighthouseMessageTemplateResponseSchema = apiSuccessSchema(
-  lighthouseMessageTemplateSchema
-);
 
 const cohortFeedCommentPreviewUserSchema = z.object({
   id: z.string(),
@@ -661,40 +691,23 @@ export const resumeLighthouseJoining = async (programId: number, cohortId: numbe
     params: { path: { programId, cohortId } },
   });
 
-type SendCohortMessageBody = NonNullable<
+export type SendLighthouseMessageBody = NonNullable<
   paths["/api/v1/lighthouse/programs/{programId}/cohorts/{cohortId}/participants/{userId}/messages"]["post"]["requestBody"]
 >["content"]["application/json"];
-type CreateMessageTemplateBody = NonNullable<
-  paths["/api/v1/lighthouse/organizations/{organizationId}/message-templates"]["post"]["requestBody"]
->["content"]["application/json"];
 
-/** 送出鼓勵／慶祝訊息給參與者（FR-TF-06） */
+/**
+ * 送出留言給參與者（FR-010／011／023）：省略 checkinId＝實踐留言。
+ * submissionId 識別同一次邏輯提交；重試沿用同一個，後端回 200 重放既有結果。
+ */
 export const sendLighthouseMessage = async (
   programId: number,
   cohortId: number,
   userId: number,
-  body: SendCohortMessageBody
+  body: SendLighthouseMessageBody
 ) =>
   client.POST(
     "/api/v1/lighthouse/programs/{programId}/cohorts/{cohortId}/participants/{userId}/messages",
     { params: { path: { programId, cohortId, userId } }, body }
-  );
-
-export const createLighthouseMessageTemplate = async (
-  organizationId: number,
-  body: CreateMessageTemplateBody
-) =>
-  client.POST("/api/v1/lighthouse/organizations/{organizationId}/message-templates", {
-    params: { path: { organizationId } },
-    body,
-  });
-
-export const deleteLighthouseMessageTemplate = async (organizationId: number, templateId: number) =>
-  client.DELETE(
-    "/api/v1/lighthouse/organizations/{organizationId}/message-templates/{templateId}",
-    {
-      params: { path: { organizationId, templateId } },
-    }
   );
 
 export const getLighthouseOrganizationCohorts = async (organizationId: number) =>
@@ -991,7 +1004,12 @@ export const lighthouseOutcomeSchema = z.object({
   }),
   practiceOutcomes: z.array(
     z.object({
+      key: z.string().min(1),
+      templateId: z.number().int().nullable(),
+      practiceId: z.number().int().nullable(),
       title: z.string(),
+      startDate: z.string().nullable(),
+      endDate: z.string().nullable(),
       participants: z.number().int().nonnegative(),
       started: z.number().int().nonnegative(),
       completed: z.number().int().nonnegative(),
@@ -1005,15 +1023,15 @@ export const lighthouseOutcomeSchema = z.object({
       nickname: z.string().nullable(),
       avatar: z.string().nullable(),
       practiceId: z.number().int(),
+      practiceGroup: z.string().min(1),
       practiceTitle: z.string(),
       practiceStatus: z.string(),
-      completedCount: z.number().int().nonnegative(),
-      targetCount: z.number().int().nonnegative(),
-      progressPercentage: z.number().int().nonnegative(),
+      /** 與實踐詳情頁相同的既有進度值（FR-019），可能非整數、可能超過 100 */
+      progressPercentage: z.number().nonnegative(),
       checkinCount: z.number().int().nonnegative(),
-      responseCount: z.number().int().nonnegative(),
-      // Older local API builds may omit authored comment counts.
-      publishedCommentCount: z.number().int().nonnegative().optional(),
+      minimumTargetCount: z.number().int().nonnegative(),
+      receivedCommentCount: z.number().int().nonnegative(),
+      publishedCommentCount: z.number().int().nonnegative(),
       lastActivityAt: nullableDateTimeSchema,
     })
   ),
@@ -1091,7 +1109,7 @@ export type LighthouseActivityQuery = {
   from?: string;
   to?: string;
   type?: LighthouseActivityType;
-  practiceTitle?: string;
+  practiceGroup?: string;
   q?: string;
   hasText?: boolean;
   limit?: number;
@@ -1124,11 +1142,11 @@ export const lighthouseActivityResponseSchema = apiSuccessSchema(
     }),
     filters: z.object({
       type: z.enum(LIGHTHOUSE_ACTIVITY_TYPES).nullable(),
-      practiceTitle: z.string().nullable(),
+      practiceGroup: z.string().nullable(),
       q: z.string().nullable(),
       hasText: z.boolean(),
     }),
-    practices: z.array(z.object({ title: z.string() })),
+    practices: z.array(lighthousePracticeGroupSchema),
     stats: z.object({
       checkins: z.number().int().nonnegative(),
       comments: z.number().int().nonnegative(),

@@ -113,6 +113,7 @@ export function mapReply(reply: ApiCommentNode, options: CommentFormatOptions = 
     },
     content: reply.content || "",
     time: formatCommentTime(reply.createdAt, options),
+    isCoach: reply.authorRole === "coach",
   };
 }
 
@@ -131,6 +132,7 @@ export function mapComment(comment: ApiCommentNode, options: CommentFormatOption
     },
     content: comment.content || "",
     time: formatCommentTime(comment.createdAt, options),
+    isCoach: comment.authorRole === "coach",
     replies: mappedReplies,
   };
 }
@@ -295,16 +297,7 @@ export const CheckInDetail = ({
 }: ICheckInDetailProps) => {
   const t = useTranslations("check_in");
   const locale = useLocale();
-  const {
-    date,
-    mood,
-    content,
-    tags,
-    images,
-    practiceTitle,
-    authorName,
-    viewCount,
-  } = checkInData;
+  const { date, mood, content, tags, images, practiceTitle, authorName, viewCount } = checkInData;
   const checkInId = checkInData.id;
 
   const [lightboxOpen, setLightboxOpen] = React.useState(false);
@@ -564,9 +557,7 @@ export const CheckInDetail = ({
                 </p>
               )}
               {authorName && !visitorView && (
-                <p className="mt-0.5 max-w-[230px] truncate text-xs">
-                  {authorName}
-                </p>
+                <p className="mt-0.5 max-w-[230px] truncate text-xs">{authorName}</p>
               )}
             </div>
           ) : undefined
