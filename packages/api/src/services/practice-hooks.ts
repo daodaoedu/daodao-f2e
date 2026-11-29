@@ -225,14 +225,22 @@ export const useAllPracticeCheckIns = (id: string, enabled: boolean) => {
       if (!enabled || (previousPage && !previousPage.pagination.hasNext)) return null;
       return allCheckInsPageInit(id, index);
     },
-    { revalidateOnFocus: false }
+    // A check-in write can shift records across page boundaries, so revalidate every loaded page,
+    // not only the first one (SWR Infinite's default for revalidations outside its bound mutate).
+    { revalidateOnFocus: false, revalidateAll: true }
   );
-  const hasNext = result.data?.at(-1)?.pagination.hasNext ?? false;
+  const lastPage = result.data?.at(-1);
+  const hasNext = lastPage?.pagination.hasNext ?? false;
+  // Jump straight to the reported page count: growing one page at a time would make
+  // revalidateAll refetch every earlier page on each step.
+  const targetSize = hasNext
+    ? Math.max(lastPage?.pagination.totalPages ?? 0, result.size + 1)
+    : result.size;
   useEffect(() => {
-    if (hasNext && !result.isValidating && !result.error) {
-      void result.setSize(result.size + 1);
+    if (targetSize > result.size && !result.isValidating && !result.error) {
+      void result.setSize(targetSize);
     }
-  }, [hasNext, result.error, result.isValidating, result.setSize, result.size]);
+  }, [targetSize, result.error, result.isValidating, result.setSize, result.size]);
   return {
     ...result,
     data: mergeCheckInPages(result.data),
@@ -605,8 +613,11 @@ export const useCreatePracticeCheckIn = (practiceId: string) => {
       },
     ] as const);
 
-    // 完整打卡列表（SWR Infinite）不在上面的 key 比對範圍內，另外刷新
-    await swrMutate(allCheckInsCacheKey(practiceId));
+    // 完整打卡列表（SWR Infinite）不在上面的 key 比對範圍內，另外刷新；
+    // 寫入已成功，刷新失敗不可讓呼叫端誤判為打卡失敗而重送
+    await swrMutate(allCheckInsCacheKey(practiceId)).catch((error: unknown) => {
+      console.warn("Failed to refresh complete check-in list cache:", error);
+    });
 
     // 刷新實踐相關的 cache
     await refreshPracticeCaches(mutate, practiceId);
@@ -649,8 +660,11 @@ export const useUpdatePracticeCheckIn = (practiceId: string, checkInId?: string)
       },
     ] as const);
 
-    // 完整打卡列表（SWR Infinite）不在上面的 key 比對範圍內，另外刷新
-    await swrMutate(allCheckInsCacheKey(practiceId));
+    // 完整打卡列表（SWR Infinite）不在上面的 key 比對範圍內，另外刷新；
+    // 寫入已成功，刷新失敗不可讓呼叫端誤判為打卡失敗而重送
+    await swrMutate(allCheckInsCacheKey(practiceId)).catch((error: unknown) => {
+      console.warn("Failed to refresh complete check-in list cache:", error);
+    });
 
     // 刷新實踐相關的 cache
     await refreshPracticeCaches(mutate, practiceId);
