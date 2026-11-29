@@ -38,12 +38,14 @@ import {
 import { BackgroundAnimation, WithLayoutFrame } from "@/components/layout";
 import { PracticeDetailShell } from "@/components/practice";
 import { CohortParticipantNav } from "@/components/practice/detail/cohort-participant-nav";
+import { PracticeExpectedOutcome } from "@/components/practice/detail/practice-expected-outcome";
 import { PRACTICE_DETAIL_CLOSE_PATH } from "@/constants/home-navigation";
 import {
   type ExecutionTiming,
   ExecutionTiming as ExecutionTimingConst,
   PracticeTimePeriodToExecutionTimingMap,
 } from "@/constants/practice-form";
+import { PracticeStatus } from "@/constants/practice-status";
 import {
   ArchivePracticeResult,
   useArchivePracticeDialog,
@@ -229,7 +231,8 @@ export default function PracticeDetailPage() {
     targetId: practiceId,
   });
 
-  const isOwner = practiceData?.data?.user?.id === currentUserData?.data?.id;
+  const viewerId = currentUserData?.data?.id;
+  const isOwner = Boolean(viewerId) && practiceData?.data?.user?.id === viewerId;
   const isCohortPractice =
     practiceData?.data?.isCohortPractice === true && practiceData?.data?.isChallenge !== true;
   const practiceStatus = getCohortPracticeDisplayStatus(
@@ -574,6 +577,10 @@ export default function PracticeDetailPage() {
   }
 
   let creatorDate: string | undefined;
+  const detail = practiceData?.data;
+  const sharing =
+    detail && "expectedOutcomeShared" in detail ? detail.expectedOutcomeShared : undefined;
+  const outcome = detail && "expectedOutcome" in detail ? detail.expectedOutcome : undefined;
   if (!isOwner && practiceData?.data?.startDate) {
     const parsedStartDate = parseISO(practiceData.data.startDate);
     if (isValid(parsedStartDate)) creatorDate = format(parsedStartDate, "yyyy/MM/dd");
@@ -651,6 +658,34 @@ export default function PracticeDetailPage() {
           practiceId={practiceId}
           isOwner={isOwner}
           readOnly={isReadOnlyCohortView}
+          expectedOutcomeCard={
+            typeof sharing === "boolean" && (
+              <PracticeExpectedOutcome
+                key={practiceId}
+                authorId={isOwner ? currentUserData?.data?.id : undefined}
+                isOwner={isOwner}
+                canEdit={
+                  isOwner && !isReadOnlyCohortView && practiceStatus !== PracticeStatus.archived
+                }
+                value={typeof outcome === "string" ? outcome : undefined}
+                shared={sharing}
+                onSave={async (value, shared) => {
+                  const result = await updatePractice(practiceId, {
+                    expectedOutcome: value || null,
+                    expectedOutcomeShared: shared,
+                  });
+                  if (!result.response.ok) {
+                    throw new Error(
+                      serverErrorMessage(result.error, t("operation_failed"), {
+                        status: result.response.status,
+                      })
+                    );
+                  }
+                  await mutatePractice();
+                }}
+              />
+            )
+          }
           checkInsData={checkInsData}
           isLoadingCheckIns={isLoadingCheckIns}
           checkInsError={isReadOnlyCohortView && Boolean(allCheckIns.error)}
@@ -697,7 +732,10 @@ export default function PracticeDetailPage() {
           }}
           footer={
             isOwner ? (
-              <footer className="fixed bottom-[calc(4.5rem+env(safe-area-inset-bottom))] left-0 right-0 flex justify-center gap-6 border-t border-light-gray bg-very-light-gray p-6 z-20 md:bottom-0">
+              <footer
+                data-practice-check-in-bar
+                className="fixed bottom-[calc(4.5rem+env(safe-area-inset-bottom))] left-0 right-0 flex justify-center gap-6 border-t border-light-gray bg-very-light-gray p-6 z-20 md:bottom-0"
+              >
                 <CheckInButton
                   variant="orange"
                   className="w-full sm:max-w-[288px]"

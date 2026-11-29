@@ -15,6 +15,7 @@ const expectedStorageKeys: Record<keyof typeof StorageEnum, string> = {
   PwaInstallDismissedAt: "_pwainstalldismissedat",
   LighthouseSidebarCollapsed: "_lighthousesidebarcollapsed",
   ChatPinBannerDismissed: "_chatpinbannerdismissed",
+  PracticeExpectationHintSeen: "_practiceexpectationhintseen",
 };
 
 describe("getStorageKey", () => {
