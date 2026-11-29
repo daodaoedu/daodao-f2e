@@ -7,14 +7,18 @@ import { buildMoodDistribution } from "./mood-distribution";
 import { MoodDistributionChart } from "./mood-distribution-chart";
 
 interface ICheckInRecordCardProps {
+  /** Every check-in of the practice; a partial page would misstate the distribution. */
   checkInsData?: PracticeCheckInsResponse;
   isLoading?: boolean;
+  /** Loading stopped before all pages arrived; show an error instead of a partial chart. */
+  hasError?: boolean;
   hideTitle?: boolean;
 }
 
 export const CheckInRecordCard = ({
   checkInsData,
   isLoading = false,
+  hasError = false,
   hideTitle = false,
 }: ICheckInRecordCardProps) => {
   const t = useTranslations("check_in");
@@ -31,7 +35,11 @@ export const CheckInRecordCard = ({
         ) : (
           <>
             <h4 className="text-xs font-medium text-text-dark">{t("mood")}</h4>
-            <MoodDistributionChart moods={moodStats} />
+            {hasError ? (
+              <p className="mt-3 text-sm text-logo-gray">{t("checkin_history_error")}</p>
+            ) : (
+              <MoodDistributionChart moods={moodStats} />
+            )}
           </>
         )}
       </section>

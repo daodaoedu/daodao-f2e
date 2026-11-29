@@ -18,6 +18,14 @@ describe("historical check-in mood compatibility", () => {
     expect(markup).not.toContain("moods.happy");
   });
 
+  it("shows an error instead of a partial chart when loading stopped early", () => {
+    const data = { data: [{ mood: "happy" }] } as PracticeCheckInsResponse;
+    const markup = renderToStaticMarkup(<CheckInRecordCard checkInsData={data} hasError />);
+    expect(markup).toContain("checkin_history_error");
+    expect(markup).not.toContain("moods.happy");
+    expect(markup).not.toContain("width:");
+  });
+
   it("preserves existing six-value API roundtrip without adding bored to five new choices", () => {
     expect(mapMoodTypeToApiMood(mapApiMoodToMoodType("bored"))).toBe("bored");
     expect(CHECK_IN_MOOD_OPTIONS.map((option) => option.id)).toEqual([
