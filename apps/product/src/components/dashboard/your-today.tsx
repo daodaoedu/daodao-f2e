@@ -203,7 +203,6 @@ function YourTodayContent() {
                     practiceId={card.id}
                     practiceStatus={TaskStatus.inProgress}
                     isChallenge={card.type === "challenge"}
-                    lastCheckInDate={card.lastCheckInDate}
                     startDate={card.startDate}
                     endDate={card.endDate}
                     disableBeforeStartDate={card.usesCohortWindow}
