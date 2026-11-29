@@ -69,8 +69,8 @@ export const CheckInStack = ({ checkInsData, onCheckInPress }: ICheckInStackProp
     return checkInsData.data.map((checkIn) => ({
       id: String(checkIn.id),
       date: formatCheckInDate(checkIn.checkinDate),
-      // NULL mood fallback 到 neutral，避免整筆被隱藏（對齊 product）
-      mood: mapApiMoodToMoodType(checkIn.mood) ?? MoodType.neutral,
+      // 沒選心情的打卡照樣顯示，只是不放心情圖示（對齊 product）
+      mood: mapApiMoodToMoodType(checkIn.mood),
       content: checkIn.note || "",
     }));
   }, [checkInsData]);
@@ -96,8 +96,9 @@ export const CheckInStack = ({ checkInsData, onCheckInPress }: ICheckInStackProp
         const height = Math.round((SHAPE_WIDTH * shape.height) / shape.width);
         const rotation = ROTATIONS[index % ROTATIONS.length];
         const isLeft = index % 2 === 0;
-        const MoodIcon = MOOD_EMOJI_SVG[item.mood];
-        const contentPaddingBottom = shapeIndex === SPEECH_BUBBLE_INDEX ? Math.round(height * 0.28) : 0;
+        const MoodIcon = item.mood ? MOOD_EMOJI_SVG[item.mood] : undefined;
+        const contentPaddingBottom =
+          shapeIndex === SPEECH_BUBBLE_INDEX ? Math.round(height * 0.28) : 0;
 
         return (
           <Pressable

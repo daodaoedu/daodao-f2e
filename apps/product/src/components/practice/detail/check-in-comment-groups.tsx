@@ -81,8 +81,8 @@ function CheckInCommentGroup({
     return null;
   }
 
-  const mood = mapApiMoodToMoodType(checkIn.mood) ?? MoodType.neutral;
-  const Emoji = MOOD_DISPLAY_OPTIONS.find((option) => option.id === mood)?.emoji;
+  const mood = mapApiMoodToMoodType(checkIn.mood);
+  const Emoji = mood ? MOOD_DISPLAY_OPTIONS.find((option) => option.id === mood)?.emoji : undefined;
 
   return (
     <li className={isVisible ? "overflow-hidden rounded-xl bg-white shadow-sm" : "hidden"}>
@@ -96,7 +96,7 @@ function CheckInCommentGroup({
             <time dateTime={checkIn.checkinDate} className="font-medium tabular-nums">
               {formatCheckInDate(checkIn.checkinDate)}
             </time>
-            <span>{t(`moods.${mood}`)}</span>
+            {mood && <span>{t(`moods.${mood}`)}</span>}
           </div>
           {checkIn.note && (
             <p className="mt-0.5 line-clamp-2 text-sm text-text-dark">
