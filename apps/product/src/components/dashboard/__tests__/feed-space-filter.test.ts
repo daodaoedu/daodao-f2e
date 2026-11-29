@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   buildHomeFeedQuery,
   buildSpaceFilterOptions,
+  getDefaultCohortFilters,
   getSpaceFilterSummary,
   MAX_SPACE_FILTERS,
   parseSpaceFilterParams,
@@ -80,6 +81,50 @@ describe("buildSpaceFilterOptions", () => {
   });
 });
 
+describe("home cohort defaults", () => {
+  const now = new Date("2026-11-29T16:00:00Z");
+  const cohort = {
+    cohortId: 1,
+    status: "published",
+    timezone: "Asia/Taipei",
+    startDate: "2026-11-30T00:00:00Z",
+    endDate: "2026-11-30T00:00:00Z",
+  };
+  const options = buildSpaceFilterOptions(
+    Array.from({ length: 7 }, (_, i) => ({
+      kind: "event_course",
+      id: String(i + 1),
+      name: String(i + 1),
+    }))
+  );
+
+  it("selects all joined course spaces on their inclusive local dates", () => {
+    expect(
+      getDefaultCohortFilters(
+        options,
+        [
+          cohort,
+          { ...cohort, cohortId: 2, endDate: "2026-12-01" },
+          { ...cohort, cohortId: 3, timezone: "Pacific/Honolulu" },
+          { ...cohort, cohortId: 4, startDate: "2026-11-01", endDate: "2026-11-29" },
+          { ...cohort, cohortId: 5, status: "archived" },
+          { ...cohort, cohortId: 6, status: "draft" },
+          { ...cohort, cohortId: 99 },
+          cohort,
+        ],
+        now
+      )
+    ).toEqual(["cohort:1", "cohort:2"]);
+  });
+
+  it("defaults to All when none qualify, even if the user manages course spaces", () => {
+    expect(getDefaultCohortFilters(options, [], now)).toEqual([]);
+    expect(getDefaultCohortFilters(options, [cohort], new Date("2026-11-30T16:00:00Z"))).toEqual(
+      []
+    );
+  });
+});
+
 describe("toggleSpaceFilter", () => {
   it("adds an unselected space and removes a selected one", () => {
     expect(toggleSpaceFilter([], "personal")).toEqual(["personal"]);
@@ -128,6 +173,13 @@ describe("buildHomeFeedQuery", () => {
   });
 
   it("is empty when nothing is set", () => {
-    expect(buildHomeFeedQuery({ keyword: "", tags: [], spaces: [] })).toBe("");
+    expect(buildHomeFeedQuery({ keyword: "", tags: [] })).toBe("");
+  });
+
+  it("distinguishes an explicit All from a fresh visit, including when searching", () => {
+    expect(buildHomeFeedQuery({ keyword: "abc", tags: [], spaces: [] })).toBe(
+      "keyword=abc&spaces=all"
+    );
+    expect(buildHomeFeedQuery({ keyword: "abc", tags: [] })).toBe("keyword=abc");
   });
 });
