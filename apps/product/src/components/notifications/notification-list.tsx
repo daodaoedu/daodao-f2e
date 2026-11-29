@@ -4,7 +4,7 @@ import { useLocale } from "@daodao/i18n";
 import { useRouter } from "@daodao/i18n/navigation";
 import { Button } from "@daodao/ui/components/button";
 import { toast } from "@daodao/ui/components/sonner";
-import { useMemo, useState } from "react";
+import { type ReactNode, useMemo, useState } from "react";
 import { mutate as globalMutate } from "swr";
 import { NotificationType } from "@/constants/notification-type";
 import type { NotificationApiItem } from "@/hooks/use-notifications";
@@ -31,6 +31,8 @@ import { NotificationItem } from "./notification-item";
 
 interface NotificationSectionProps {
   title: string;
+  /** 顯示在區塊標題同一行右側的操作 */
+  action?: ReactNode;
   notifications: INotificationData[];
   onConnectAgree: (id: string) => void;
   onConnectReject: (id: string) => void;
@@ -39,6 +41,7 @@ interface NotificationSectionProps {
 
 function NotificationSection({
   title,
+  action,
   notifications,
   onConnectAgree,
   onConnectReject,
@@ -48,7 +51,10 @@ function NotificationSection({
 
   return (
     <section className="flex flex-col gap-2">
-      <p className="text-sm text-text-dark py-2">{title}</p>
+      <div className="flex items-center justify-between gap-2">
+        <p className="text-sm text-text-dark py-2">{title}</p>
+        {action}
+      </div>
       <div className="flex flex-col gap-1">
         {notifications.map((notification) => (
           <NotificationItem
@@ -203,21 +209,20 @@ export function NotificationList() {
 
   return (
     <div className="flex flex-col gap-4">
-      {hasUnread && (
-        <div className="flex justify-end">
-          <Button
-            variant="ghost"
-            size="sm"
-            className="text-xs text-text-dark/60 hover:text-text-dark"
-            onClick={handleMarkAllRead}
-          >
-            {t("notifications_mark_all_read")}
-          </Button>
-        </div>
-      )}
-
       <NotificationSection
         title={t("notifications_latest")}
+        action={
+          hasUnread && (
+            <Button
+              variant="ghost"
+              size="sm"
+              className="text-xs text-text-dark/60 hover:text-text-dark"
+              onClick={handleMarkAllRead}
+            >
+              {t("notifications_mark_all_read")}
+            </Button>
+          )
+        }
         notifications={latest}
         onConnectAgree={handleConnectAgree}
         onConnectReject={handleConnectReject}
