@@ -175,6 +175,7 @@ interface IPracticeDetailShellProps {
   ) => Promise<unknown> | unknown;
   onDeleteComment: (id: string) => Promise<unknown> | unknown;
   footer?: React.ReactNode;
+  expectedOutcomeCard?: React.ReactNode;
   browseActivity?: IBrowseActivityData;
 }
 
@@ -280,6 +281,7 @@ export function PracticeDetailShell({
   practiceId,
   isOwner,
   readOnly = false,
+  expectedOutcomeCard,
   hasTopBar = false,
   checkInsData,
   isLoadingCheckIns,
@@ -885,6 +887,7 @@ export function PracticeDetailShell({
             </div>
           </div>
 
+          {expectedOutcomeCard}
           <div
             ref={practiceCommentsRef}
             className="mb-4 overflow-hidden rounded-xl bg-white shadow-sm"

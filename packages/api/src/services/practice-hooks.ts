@@ -417,7 +417,13 @@ export const batchCreatePracticeTemplates = async (
 /**
  * 更新實踐的函數（用於 Client Components）
  */
-export const updatePractice = async (id: string, data: UpdatePracticeRequestType) => {
+export const updatePractice = async (
+  id: string,
+  data: UpdatePracticeRequestType & {
+    expectedOutcome?: string | null;
+    expectedOutcomeShared?: boolean;
+  }
+) => {
   return client.PUT("/api/v1/practices/{id}", {
     params: {
       path: {

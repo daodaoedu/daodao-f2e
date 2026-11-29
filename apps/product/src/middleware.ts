@@ -159,6 +159,9 @@ function normalizeRedirectLocation(request: NextRequest, response: NextResponse)
 
 export default async function middleware(request: NextRequest) {
   const { pathname } = request.nextUrl;
+  if (pathname === "/zh-TW/dev/practice-expectations" && getEnv("NODE_ENV") === "development") {
+    return NextResponse.next();
+  }
   if (pathname.toLowerCase() === "/zh-tw/survey/preview/session-feedback") {
     const previewUrl = request.nextUrl.clone();
     previewUrl.pathname = "/en/survey/preview/session-feedback";
