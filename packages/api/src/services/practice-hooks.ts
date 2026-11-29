@@ -6,8 +6,9 @@
  */
 
 import { useEffect } from "react";
-import useSWR from "swr";
-import { client, getApiBaseUrl, unauthorizedHandler } from "../client";
+import useSWR, { useSWRConfig } from "swr";
+import { unstable_serialize } from "swr/infinite";
+import { client, getApiBaseUrl, getSwrKey, unauthorizedHandler } from "../client";
 import { apiErrorFromBody } from "../errors";
 import { useInfinite, useMutate, useQuery } from "../hooks";
 import type { components, paths } from "../types";
@@ -203,13 +204,26 @@ export const usePracticeCheckIns = (
   );
 };
 
-/** Complete check-in list for cohort review; errors keep the list explicitly incomplete. */
+const allCheckInsPageInit = (id: string, index: number) => ({
+  params: { path: { id }, query: { page: index + 1, limit: 100 } },
+});
+
+/**
+ * Cache key of the complete check-in list. Mutating ordinary query keys never reaches
+ * SWR Infinite entries, so check-in writes revalidate this key explicitly.
+ */
+const allCheckInsCacheKey = (id: string) =>
+  unstable_serialize(() =>
+    getSwrKey("/api/v1/practices/{id}/checkins", allCheckInsPageInit(id, 0))
+  );
+
+/** Complete check-in list (cohort review and mood distribution); errors keep the list explicitly incomplete. */
 export const useAllPracticeCheckIns = (id: string, enabled: boolean) => {
   const result = useInfinite(
     "/api/v1/practices/{id}/checkins",
     (index, previousPage) => {
       if (!enabled || (previousPage && !previousPage.pagination.hasNext)) return null;
-      return { params: { path: { id }, query: { page: index + 1, limit: 100 } } };
+      return allCheckInsPageInit(id, index);
     },
     { revalidateOnFocus: false }
   );
@@ -572,6 +586,7 @@ const refreshPracticeCaches = async (
  */
 export const useCreatePracticeCheckIn = (practiceId: string) => {
   const mutate = useMutate();
+  const { mutate: swrMutate } = useSWRConfig();
 
   const createCheckIn = async (formData: ICheckInFormData) => {
     // 創建打卡記錄（函數會直接拋出錯誤）
@@ -590,6 +605,9 @@ export const useCreatePracticeCheckIn = (practiceId: string) => {
       },
     ] as const);
 
+    // 完整打卡列表（SWR Infinite）不在上面的 key 比對範圍內，另外刷新
+    await swrMutate(allCheckInsCacheKey(practiceId));
+
     // 刷新實踐相關的 cache
     await refreshPracticeCaches(mutate, practiceId);
 
@@ -607,6 +625,7 @@ export const useCreatePracticeCheckIn = (practiceId: string) => {
  */
 export const useUpdatePracticeCheckIn = (practiceId: string, checkInId?: string) => {
   const mutate = useMutate();
+  const { mutate: swrMutate } = useSWRConfig();
 
   const updateCheckIn = async (
     formData: Partial<ICheckInFormData>,
@@ -629,6 +648,9 @@ export const useUpdatePracticeCheckIn = (practiceId: string, checkInId?: string)
         },
       },
     ] as const);
+
+    // 完整打卡列表（SWR Infinite）不在上面的 key 比對範圍內，另外刷新
+    await swrMutate(allCheckInsCacheKey(practiceId));
 
     // 刷新實踐相關的 cache
     await refreshPracticeCaches(mutate, practiceId);
