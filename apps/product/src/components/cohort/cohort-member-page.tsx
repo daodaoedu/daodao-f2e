@@ -32,7 +32,7 @@ import { CohortQueryScope } from "./cohort-query-scope";
 /** 與「我的」頁一致的預設卡片主題色 */
 const DEFAULT_PRACTICE_THEME = "#FCDD84";
 
-function isNotMemberError(error: unknown): boolean {
+export function isNotMemberError(error: unknown): boolean {
   if (typeof error !== "object" || error === null || !("error" in error)) return false;
   const inner = (error as { error: unknown }).error;
   return (
@@ -137,7 +137,7 @@ function CohortMemberContent({ cohortId }: { cohortId: number }) {
       <main className="relative z-[25] pb-[72px] bg-very-light-gray">
         <div className="max-w-[640px] px-4 mx-auto pt-4">
           <div className="mb-4 flex items-start justify-between gap-3">
-            <div>
+            <div className="min-w-0 flex-1">
               <p className="text-xs font-medium text-logo-cyan">{home?.organization.name}</p>
               <h1 className="mt-1 text-lg font-bold text-text-dark">
                 {home?.displayName ?? t("cohort_home")}
