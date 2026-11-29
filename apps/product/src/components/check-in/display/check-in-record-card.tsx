@@ -3,8 +3,7 @@
 import type { PracticeCheckInsResponse } from "@daodao/api";
 import { useTranslations } from "@daodao/i18n";
 import { useMemo } from "react";
-import { MoodType, mapApiMoodToMoodType } from "@/constants/mood";
-import type { IMoodStat } from "../types";
+import { buildMoodDistribution } from "./mood-distribution";
 import { MoodDistributionChart } from "./mood-distribution-chart";
 
 interface ICheckInRecordCardProps {
@@ -21,17 +20,7 @@ export const CheckInRecordCard = ({
   const t = useTranslations("check_in");
 
   const checkIns = checkInsData?.data;
-  const moodStats: IMoodStat[] = useMemo(() => {
-    const counts = new Map<MoodType, number>();
-    for (const checkIn of checkIns ?? []) {
-      const mood = mapApiMoodToMoodType(checkIn.mood) ?? MoodType.neutral;
-      counts.set(mood, (counts.get(mood) ?? 0) + 1);
-    }
-
-    return Array.from(counts, ([mood, count]) => ({ mood, count })).sort(
-      (first, second) => second.count - first.count
-    );
-  }, [checkIns]);
+  const moodStats = useMemo(() => buildMoodDistribution(checkIns), [checkIns]);
 
   return (
     <div>

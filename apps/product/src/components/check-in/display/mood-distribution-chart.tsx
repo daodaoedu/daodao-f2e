@@ -4,6 +4,7 @@ import { useTranslations } from "@daodao/i18n";
 import { motion, useReducedMotion } from "motion/react";
 import { MOOD_DISPLAY_OPTIONS, type MoodType } from "@/constants/mood";
 import type { IMoodStat } from "../types";
+import { moodSegmentPercent } from "./mood-distribution";
 
 /** Match each segment to the background of its mood icon. */
 const MOOD_BAR_COLORS: Record<MoodType, string> = {
@@ -39,24 +40,26 @@ export function MoodDistributionChart({ moods }: { moods: readonly IMoodStat[] }
               delay: prefersReducedMotion ? 0 : 0.12 + index * 0.1,
               ease: "easeOut",
             }}
-            style={{ width: `${(count / total) * 100}%`, transformOrigin: "left center" }}
+            style={{
+              width: `${moodSegmentPercent(count, total)}%`,
+              transformOrigin: "left center",
+            }}
             className={MOOD_BAR_COLORS[mood]}
           />
         ))}
       </ul>
       <figcaption className="mt-3">
-        <ul
-          className="grid text-[0.6875rem] text-logo-gray"
-          style={{
-            gridTemplateColumns: visibleMoods
-              .map(({ count }) => `minmax(min-content, ${count}fr)`)
-              .join(" "),
-          }}
-        >
+        <ul className="flex text-[0.6875rem] text-logo-gray">
           {visibleMoods.map(({ mood, count }) => {
             const Icon = MOOD_DISPLAY_OPTIONS.find(({ id }) => id === mood)?.emoji;
+            // Labels keep their natural width and share spare space by count;
+            // when space runs out they wrap between words, never inside a CJK word.
             return (
-              <li key={mood} className="flex flex-col items-center gap-1 px-0.5 text-center">
+              <li
+                key={mood}
+                style={{ flex: `${count} 1 auto` }}
+                className="flex flex-col items-center gap-1 break-keep px-0.5 text-center"
+              >
                 {Icon && <Icon className="size-4 shrink-0" aria-hidden="true" />}
                 {checkInT(`moods.${mood}`)}
                 <small className="sr-only">{` (${count})`}</small>
