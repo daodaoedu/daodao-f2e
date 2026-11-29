@@ -204,7 +204,7 @@ export const InProgressTaskCard = ({
         {/* Check-in Button — always visible at bottom, separated from content */}
         {/* biome-ignore lint/a11y/noStaticElementInteractions: 此處用於阻止事件冒泡到父元素 */}
         <span
-          className={cn("mt-3 shrink-0 block", presentation !== "default" && "flex justify-end")}
+          className={cn("mt-3 shrink-0 block", presentation !== "default" && "w-fit ml-auto")}
           onClick={(e) => {
             e.preventDefault();
             e.stopPropagation();
