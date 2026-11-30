@@ -163,14 +163,8 @@ export const useRandomPracticeTemplates = (params?: IGetRandomPracticeTemplatesP
 /**
  * 獲取單一實踐詳情的 Hook
  */
-export const usePracticeById = (id: string) => {
-  return useQuery("/api/v1/practices/{id}", {
-    params: {
-      path: {
-        id,
-      },
-    },
-  });
+export const usePracticeById = (id?: string) => {
+  return useQuery("/api/v1/practices/{id}", id ? { params: { path: { id } } } : null);
 };
 
 /**

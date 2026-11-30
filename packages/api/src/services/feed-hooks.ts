@@ -9,6 +9,7 @@
 import { getEnv } from "@daodao/config";
 import { useCallback, useMemo } from "react";
 import useSWRInfinite from "swr/infinite";
+import type { CohortFeedItem } from "./cohort";
 import type { IReactionCountItem, IShowcasePractice } from "./showcase-hooks";
 import { fetchAiBackend } from "./showcase-hooks";
 
@@ -17,6 +18,27 @@ import { fetchAiBackend } from "./showcase-hooks";
 // ============================================================================
 
 export type ApiMoodType = "give_up" | "frustrated" | "bored" | "neutral" | "good" | "happy";
+
+export function toShowcaseCheckIn(item: CohortFeedItem): IShowcaseCheckIn {
+  return {
+    id: item.id,
+    checkin_date: item.checkinDate,
+    created_at: item.createdAt,
+    mood: (item.mood ?? "neutral") as ApiMoodType,
+    note: item.note,
+    tags: item.tags,
+    image_urls: item.imageUrls,
+    practice: item.practice,
+    user: item.user && { ...item.user, photo_url: item.user.photoUrl },
+    comment_count: item.commentCount,
+    comment_preview: item.commentPreview.map((comment) => ({
+      id: comment.id,
+      content: comment.content,
+      created_at: comment.createdAt,
+      user: comment.user && { ...comment.user, photo_url: comment.user.photoUrl },
+    })),
+  };
+}
 
 export interface IShowcaseCheckIn {
   id: string;
