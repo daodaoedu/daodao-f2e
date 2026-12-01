@@ -187,7 +187,8 @@ export default function PracticeDetailPage() {
     previousParticipantCheckins.data?.data.practice.externalId;
   let cohortListingHref: string | undefined;
   if (isReadOnlyCohortView && cohortProgramId > 0 && cohortId > 0) {
-    cohortListingHref = `/cohorts/${cohortId}?programId=${cohortProgramId}`;
+    const returnToPreview = searchParams.get("from") === "participant-preview";
+    cohortListingHref = `/cohorts/${cohortId}?programId=${cohortProgramId}${returnToPreview ? "&view=participant" : ""}`;
   } else if (isCohortMemberView && cohortId > 0) {
     cohortListingHref = `/cohorts/${cohortId}`;
   }

@@ -21,7 +21,8 @@ export type ApiMoodType = "give_up" | "frustrated" | "bored" | "neutral" | "good
 export interface IShowcaseCheckIn {
   id: string;
   checkin_date: string;
-  mood: ApiMoodType;
+  /** 沒選心情的打卡為 null，不可當成「普通」顯示 */
+  mood: ApiMoodType | null;
   note: string | null;
   tags: string[];
   image_urls: string[];
