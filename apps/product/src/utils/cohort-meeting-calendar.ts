@@ -40,15 +40,19 @@ export function groupMeetingSessions(sessions: MeetingSessionType[], timezone: s
   };
 }
 
+export function getCohortCalendarDay(timezone: string, now: Date): string {
+  // TZDate's ISO retains the cohort zone; date-fns v3 format would clone into the host zone.
+  return new TZDate(now, resolveParticipantTimezone(timezone, undefined))
+    .toISOString()
+    .slice(0, 10);
+}
+
 /** Membership comes from useMyCohorts; lifecycle and end date do not remove a joined cohort. */
 export function isCohortQuickAccessVisible(
   cohort: { startDate: string; timezone: string },
   now = new Date()
 ): boolean {
-  const timezone = resolveParticipantTimezone(cohort.timezone, undefined);
-  // TZDate's ISO retains the cohort zone; date-fns v3 format would clone into the host zone.
-  const cohortToday = new TZDate(now, timezone).toISOString().slice(0, 10);
-  return cohort.startDate.slice(0, 10) <= cohortToday;
+  return cohort.startDate.slice(0, 10) <= getCohortCalendarDay(cohort.timezone, now);
 }
 
 /** Keep the hint's source aligned with the valid account/device zone actually selected. */

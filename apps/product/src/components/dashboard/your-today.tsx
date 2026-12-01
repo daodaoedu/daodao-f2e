@@ -8,7 +8,6 @@ import { cn } from "@daodao/ui/lib/utils";
 import { differenceInMilliseconds, format, startOfTomorrow } from "date-fns";
 import { ChevronDown, ChevronRight, ChevronUp, Users } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
-import { CohortQueryScope } from "@/components/cohort/cohort-query-scope";
 import { isCohortQuickAccessVisible } from "@/utils/cohort-meeting-calendar";
 import { isPracticeVisibleByDate } from "@/utils/practice-card";
 import { resolvePracticeDurationDays } from "@/utils/practice-period";
@@ -30,14 +29,6 @@ interface PracticeCard {
 }
 
 export function YourToday() {
-  return (
-    <CohortQueryScope>
-      <YourTodayContent />
-    </CohortQueryScope>
-  );
-}
-
-function YourTodayContent() {
   const t = useTranslations("dashboard");
   const { user } = useAuth();
   const [isExpanded, setIsExpanded] = useState(true);
@@ -59,7 +50,7 @@ function YourTodayContent() {
     data: cohortsData,
     error: cohortsError,
     validationError: cohortsValidationError,
-  } = useMyCohorts();
+  } = useMyCohorts(!!user);
   const quickAccessCohorts = (
     cohortsError || cohortsValidationError ? [] : (cohortsData?.data ?? [])
   ).filter((cohort) => isCohortQuickAccessVisible(cohort));
