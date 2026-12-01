@@ -42,7 +42,6 @@ import { PracticeExpectedOutcome } from "@/components/practice/detail/practice-e
 import { PRACTICE_DETAIL_CLOSE_PATH } from "@/constants/home-navigation";
 import {
   type ExecutionTiming,
-  ExecutionTiming as ExecutionTimingConst,
   PracticeTimePeriodToExecutionTimingMap,
 } from "@/constants/practice-form";
 import { PracticeStatus } from "@/constants/practice-status";
@@ -189,7 +188,8 @@ export default function PracticeDetailPage() {
     previousParticipantCheckins.data?.data.practice.externalId;
   let cohortListingHref: string | undefined;
   if (isReadOnlyCohortView && cohortProgramId > 0 && cohortId > 0) {
-    cohortListingHref = `/cohorts/${cohortId}?programId=${cohortProgramId}`;
+    const returnToPreview = searchParams.get("from") === "participant-preview";
+    cohortListingHref = `/cohorts/${cohortId}?programId=${cohortProgramId}${returnToPreview ? "&view=participant" : ""}`;
   } else if (isCohortMemberView && cohortId > 0) {
     cohortListingHref = `/cohorts/${cohortId}`;
   }
@@ -232,8 +232,11 @@ export default function PracticeDetailPage() {
     targetId: practiceId,
   });
 
-  const viewerId = currentUserData?.data?.id;
-  const isOwner = Boolean(viewerId) && practiceData?.data?.user?.id === viewerId;
+  // Visitor preview only removes owner controls; API permissions remain unchanged.
+  const isOwner =
+    searchParams.get("view") !== "visitor" &&
+    !!currentUserData?.data?.id &&
+    practiceData?.data?.user?.id === currentUserData.data.id;
   const isCohortPractice =
     practiceData?.data?.isCohortPractice === true && practiceData?.data?.isChallenge !== true;
   const practiceStatus = getCohortPracticeDisplayStatus(
@@ -303,9 +306,6 @@ export default function PracticeDetailPage() {
       .map((period: string) => PracticeTimePeriodToExecutionTimingMap[period])
       .filter((timing): timing is ExecutionTiming => timing !== undefined);
 
-    const finalExecutionTiming =
-      executionTiming.length > 0 ? executionTiming : [ExecutionTimingConst.morning];
-
     const resources = (data.resources || []).map((resource) => {
       const dayNumber = "dayNumber" in resource ? resource.dayNumber : null;
       const isLocked = "isLocked" in resource && resource.isLocked === true;
@@ -345,7 +345,8 @@ export default function PracticeDetailPage() {
       startDate: data.startDate || "",
       durationDays,
       frequency,
-      executionTiming: finalExecutionTiming,
+      // 未設定時機時保持空陣列，資訊卡顯示「未設定」而不是假定早餐前（daodao#574 AC-07）
+      executionTiming,
       customTiming: data.otherContext || "",
       tags: data.tags || [],
       resources: resources.length > 0 ? resources : demoResources,

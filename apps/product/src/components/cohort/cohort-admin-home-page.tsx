@@ -33,6 +33,8 @@ import {
   type RosterSortFieldType,
 } from "@/lib/cohort-admin-roster";
 
+import { CohortCheckinsLink } from "./cohort-checkins-link";
+
 const ALL_PRACTICES = "__all_practices__";
 
 function formatDate(date: string | null | undefined) {
@@ -151,19 +153,27 @@ export function CohortAdminHomePage({
               <h1 className="text-lg font-bold text-text-dark">
                 {cohort?.displayName ?? t("cohort_home")}
               </h1>
-              <Button
-                asChild
-                variant="outline"
-                size="sm"
-                className="shrink-0 gap-2 border-[#CDEBE8] text-[#0D7773] hover:border-logo-cyan hover:bg-logo-cyan hover:text-white"
-              >
-                <CustomLink
-                  href={`/lighthouse/programs/${programId}/cohorts/${cohortId}/dashboard`}
+              <nav aria-label={t("cohort_home")} className="flex flex-wrap items-center gap-2">
+                <CohortCheckinsLink cohortId={cohortId} />
+                <Button asChild variant="outline" size="sm">
+                  <CustomLink href={`/cohorts/${cohortId}?programId=${programId}&view=participant`}>
+                    {t("participant_preview")}
+                  </CustomLink>
+                </Button>
+                <Button
+                  asChild
+                  variant="outline"
+                  size="sm"
+                  className="shrink-0 gap-2 border-[#CDEBE8] text-[#0D7773] hover:border-logo-cyan hover:bg-logo-cyan hover:text-white"
                 >
-                  {lighthouseT("manage_cohort")}
-                  <ArrowUpRight aria-hidden="true" className="size-4" />
-                </CustomLink>
-              </Button>
+                  <CustomLink
+                    href={`/lighthouse/programs/${programId}/cohorts/${cohortId}/dashboard`}
+                  >
+                    {lighthouseT("manage_cohort")}
+                    <ArrowUpRight aria-hidden="true" className="size-4" />
+                  </CustomLink>
+                </Button>
+              </nav>
             </div>
           </header>
 

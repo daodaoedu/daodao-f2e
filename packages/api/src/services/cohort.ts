@@ -423,6 +423,8 @@ const cohortFeedItemSchema = z.object({
   commentPreview: z.array(cohortFeedCommentPreviewSchema),
 });
 
+export type CohortFeedItem = z.infer<typeof cohortFeedItemSchema>;
+
 const cohortFeedDataSchema = z.object({
   perspective: z.enum(["coach", "learner"]),
   items: z.array(cohortFeedItemSchema),

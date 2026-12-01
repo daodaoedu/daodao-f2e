@@ -1,14 +1,16 @@
 import type { PracticeCheckInsResponse } from "@daodao/api";
-import { MOOD_DISPLAY_OPTIONS, MoodType, mapApiMoodToMoodType } from "@/constants/mood";
+import { MOOD_DISPLAY_OPTIONS, type MoodType, mapApiMoodToMoodType } from "@/constants/mood";
 import type { IMoodStat } from "../types";
 
-type CheckInMoodRecord = Pick<NonNullable<PracticeCheckInsResponse["data"]>[number], "mood">;
+type CheckInMoodRecord = {
+  mood?: NonNullable<PracticeCheckInsResponse["data"]>[number]["mood"] | null;
+};
 
 const DISPLAY_ORDER = new Map(MOOD_DISPLAY_OPTIONS.map(({ id }, index) => [id, index]));
 
 /**
  * Count check-in moods for the distribution chart.
- * Moods without records are omitted; records without a mood count as neutral.
+ * Moods without records and records without a selected mood are omitted.
  * Sorted by count descending, ties follow the mood display order.
  */
 export function buildMoodDistribution(
@@ -16,7 +18,8 @@ export function buildMoodDistribution(
 ): IMoodStat[] {
   const counts = new Map<MoodType, number>();
   for (const { mood } of checkIns ?? []) {
-    const moodType = mapApiMoodToMoodType(mood) ?? MoodType.neutral;
+    const moodType = mapApiMoodToMoodType(mood ?? undefined);
+    if (!moodType) continue;
     counts.set(moodType, (counts.get(moodType) ?? 0) + 1);
   }
 
