@@ -41,7 +41,6 @@ import { CohortParticipantNav } from "@/components/practice/detail/cohort-partic
 import { PRACTICE_DETAIL_CLOSE_PATH } from "@/constants/home-navigation";
 import {
   type ExecutionTiming,
-  ExecutionTiming as ExecutionTimingConst,
   PracticeTimePeriodToExecutionTimingMap,
 } from "@/constants/practice-form";
 import {
@@ -231,7 +230,11 @@ export default function PracticeDetailPage() {
     targetId: practiceId,
   });
 
-  const isOwner = practiceData?.data?.user?.id === currentUserData?.data?.id;
+  // Visitor preview only removes owner controls; API permissions remain unchanged.
+  const isOwner =
+    searchParams.get("view") !== "visitor" &&
+    !!currentUserData?.data?.id &&
+    practiceData?.data?.user?.id === currentUserData.data.id;
   const isCohortPractice =
     practiceData?.data?.isCohortPractice === true && practiceData?.data?.isChallenge !== true;
   const practiceStatus = getCohortPracticeDisplayStatus(
@@ -301,9 +304,6 @@ export default function PracticeDetailPage() {
       .map((period: string) => PracticeTimePeriodToExecutionTimingMap[period])
       .filter((timing): timing is ExecutionTiming => timing !== undefined);
 
-    const finalExecutionTiming =
-      executionTiming.length > 0 ? executionTiming : [ExecutionTimingConst.morning];
-
     const resources = (data.resources || []).map((resource) => {
       const dayNumber = "dayNumber" in resource ? resource.dayNumber : null;
       const isLocked = "isLocked" in resource && resource.isLocked === true;
@@ -343,7 +343,8 @@ export default function PracticeDetailPage() {
       startDate: data.startDate || "",
       durationDays,
       frequency,
-      executionTiming: finalExecutionTiming,
+      // 未設定時機時保持空陣列，資訊卡顯示「未設定」而不是假定早餐前（daodao#574 AC-07）
+      executionTiming,
       customTiming: data.otherContext || "",
       tags: data.tags || [],
       resources: resources.length > 0 ? resources : demoResources,

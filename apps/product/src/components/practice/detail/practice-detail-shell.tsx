@@ -13,6 +13,7 @@ import {
 import {
   BookSvg,
   ChartColumnIncreasingSvg,
+  DefaultAvatarSvg,
   DialogOutlineSvg,
   FlagOutlineSvg,
   TelescopeSvg,
@@ -21,6 +22,7 @@ import type { MentionCandidate } from "@daodao/features-mention";
 import { useTranslations } from "@daodao/i18n";
 import { usePathname, useRouter, useSearchParams } from "@daodao/i18n/navigation";
 import { useSheetManager } from "@daodao/ui/components/animate-ui/components/radix/sheet";
+import { Avatar, AvatarFallback, AvatarImage } from "@daodao/ui/components/avatar";
 import { Badge } from "@daodao/ui/components/badge";
 import { Button } from "@daodao/ui/components/button";
 import { Image } from "@daodao/ui/components/image";
@@ -55,13 +57,12 @@ import { LottieEmoji } from "@/components/check-in/reactions/lottie-emoji";
 import { PracticeOverviewCard } from "@/components/practice";
 import { CheckInCommentGroups } from "@/components/practice/detail/check-in-comment-groups";
 import { PracticeDetailTitle } from "@/components/practice/detail/practice-detail-title";
-import { PracticeScheduleDetails } from "@/components/practice/detail/practice-schedule-details";
 import {
   BrowseActivityContent,
   type IBrowseActivityFollower,
 } from "@/components/practice/shared/browse-activity-content";
 import type { ExecutionTiming } from "@/constants/practice-form";
-import { PracticeStatus } from "@/constants/practice-status";
+import type { PracticeStatus } from "@/constants/practice-status";
 import {
   PICKER_REACTIONS,
   REACTION_CONFIG,
@@ -246,16 +247,10 @@ function PracticeResourceListCard({ startDate, resource }: IPracticeResourceList
       </div>
 
       <div className="flex-1 min-w-0 py-1 overflow-hidden whitespace-normal">
-        {(!resource.isLocked || resource.dayNumber != null) && (
+        {resource.dayNumber != null && (
           <span className="inline-block mb-1 rounded-full bg-[#E7FAF7] px-2 py-0.5 text-[11px] font-semibold text-[#0D7773]">
-            {resource.dayNumber == null ? (
-              t("resource_usage_all")
-            ) : (
-              <>
-                {getResourceDate(startDate || "", resource.dayNumber)?.replaceAll("-", "/")} (
-                {t("resource_day_badge", { day: resource.dayNumber })})
-              </>
-            )}
+            {getResourceDate(startDate || "", resource.dayNumber)?.replaceAll("-", "/")} (
+            {t("resource_day_badge", { day: resource.dayNumber })})
           </span>
         )}
         <p className="text-sm font-semibold text-[#295E5C] leading-snug line-clamp-2">
@@ -322,9 +317,7 @@ export function PracticeDetailShell({
   const { copyPractice } = useCopyPractice();
   const [isCopying, setIsCopying] = useState(false);
   const [activeTab, setActiveTab] = useState<TabType>("checkins");
-  const [checkInView, setCheckInView] = useState<CheckInViewType>(
-    readOnly ? CheckInView.list : CheckInView.bubbles
-  );
+  const [checkInView, setCheckInView] = useState<CheckInViewType>(CheckInView.list);
   // 各打卡的留言數（由 CheckInCommentGroups 回報），用於留言分頁的總數
   const [checkInCommentCounts, setCheckInCommentCounts] = useState<Record<string, number | null>>(
     {}
@@ -353,9 +346,14 @@ export function PracticeDetailShell({
         (checkIn) => checkInCommentCounts[String(checkIn.id)] == null
       ));
   const practiceCommentCount = commentCount ?? comments.length;
-  // 進行中的實踐：手機版先看到打卡，實踐資訊卡預設收合（桌機版兩欄並排，不受影響）
-  const isOverviewCollapsible = practice.status === PracticeStatus.active;
-  const [overviewOpenOnMobile, setOverviewOpenOnMobile] = useState(false);
+  // 手機／平板的資訊卡不分實踐狀態都可收合（daodao#574 AC-03）；桌機持續展開
+  // 收合摘要要能辨識建立者：訪客看 creator，擁有者本人看自己的名稱與頭像
+  const summaryCreator =
+    practice.creator ??
+    (isOwner && currentUserName
+      ? { name: currentUserName, photoURL: currentUserPhotoURL }
+      : undefined);
+  const [overviewOpenOnMobile, setOverviewOpenOnMobile] = useState(true);
   const [practiceMenuOpen, setPracticeMenuOpen] = useState(false);
   const [isFollowingPractice, setIsFollowingPractice] = useState(false);
   const commentsRef = useRef<HTMLDivElement>(null);
@@ -365,10 +363,10 @@ export function PracticeDetailShell({
   useEffect(() => {
     if (!practice.id) return;
     setActiveTab("checkins");
-    setCheckInView(readOnly ? CheckInView.list : CheckInView.bubbles);
-    setOverviewOpenOnMobile(false);
+    setCheckInView(CheckInView.list);
+    setOverviewOpenOnMobile(true);
     setPracticeMenuOpen(false);
-  }, [practice.id, readOnly]);
+  }, [practice.id]);
 
   useEffect(() => {
     if (!practiceMenuOpen) return;
@@ -696,33 +694,38 @@ export function PracticeDetailShell({
             nextLabel={nextLabel}
           />
 
-          {isOverviewCollapsible && (
+          {!overviewOpenOnMobile && (
             <div className="-mt-3 mb-3 flex w-full items-center gap-2 rounded-lg bg-white px-4 py-3 shadow-sm md:hidden">
               <Button
                 type="button"
                 variant="ghost"
                 aria-expanded={overviewOpenOnMobile}
                 aria-controls="practice-overview-card"
-                onClick={() => setOverviewOpenOnMobile((value) => !value)}
+                aria-label={t("show_practice_details")}
+                onClick={() => setOverviewOpenOnMobile(true)}
                 className="flex h-auto min-w-0 flex-1 items-center justify-between gap-3 rounded-lg p-0 text-left cursor-pointer hover:bg-white"
               >
+                {summaryCreator && (
+                  <Avatar className="size-8 shrink-0">
+                    {summaryCreator.photoURL && (
+                      <AvatarImage src={summaryCreator.photoURL} alt={summaryCreator.name} />
+                    )}
+                    <AvatarFallback>
+                      <DefaultAvatarSvg aria-hidden="true" />
+                    </AvatarFallback>
+                  </Avatar>
+                )}
                 <span className="min-w-0 flex-1">
                   <span className="block text-xs font-medium text-[#6B8789]">
-                    {overviewOpenOnMobile
-                      ? t("hide_practice_details")
-                      : (practice.creator?.name ?? t("show_practice_details"))}
+                    {summaryCreator?.name ?? t("show_practice_details")}
                   </span>
-                  {!overviewOpenOnMobile && practice.actionDescription && (
+                  {practice.actionDescription && (
                     <span className="mt-0.5 block truncate text-sm font-normal text-text-dark">
                       {practice.actionDescription}
                     </span>
                   )}
                 </span>
-                {overviewOpenOnMobile ? (
-                  <ChevronUp aria-hidden="true" className="size-4 shrink-0 text-[#9FB5B8]" />
-                ) : (
-                  <ChevronDown aria-hidden="true" className="size-4 shrink-0 text-[#9FB5B8]" />
-                )}
+                <ChevronDown aria-hidden="true" className="size-4 shrink-0 text-[#9FB5B8]" />
               </Button>
               {!overviewOpenOnMobile && (
                 <div className="w-28 shrink-0">
@@ -744,8 +747,8 @@ export function PracticeDetailShell({
           <div
             id="practice-overview-card"
             className={cn(
-              "bg-white rounded-lg shadow-sm mb-4",
-              isOverviewCollapsible && !overviewOpenOnMobile && "hidden md:block"
+              "bg-very-light-blue rounded-lg shadow-sm mb-4",
+              !overviewOpenOnMobile && "hidden md:block"
             )}
           >
             <PracticeOverviewCard
@@ -756,6 +759,27 @@ export function PracticeDetailShell({
               progress={practice.progress}
               showProgress
               creator={practice.creator}
+              schedule={{
+                startDate: practice.startDate,
+                durationDays: practice.durationDays,
+                executionTiming: practice.executionTiming,
+                customTiming: practice.customTiming,
+              }}
+              headerActionMobileOnly
+              headerAction={
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="icon"
+                  aria-label={t("hide_practice_details")}
+                  aria-expanded={overviewOpenOnMobile}
+                  aria-controls="practice-overview-card"
+                  onClick={() => setOverviewOpenOnMobile(false)}
+                  className="text-light-gray md:hidden"
+                >
+                  <ChevronUp aria-hidden="true" className="size-4" />
+                </Button>
+              }
             />
 
             <div className="px-4">
@@ -789,12 +813,6 @@ export function PracticeDetailShell({
                     {isCopying ? t("action_copying") : t("action_also_practice")}
                   </Button>
                 )}
-              <PracticeScheduleDetails
-                executionTiming={practice.executionTiming}
-                customTiming={practice.customTiming}
-                durationDays={practice.durationDays}
-                startDate={practice.startDate}
-              />
               <div className="flex flex-wrap items-center justify-between gap-2 pb-3">
                 <div className="flex items-center gap-2">
                   <div className="flex w-fit rounded-xl py-1 transition-colors hover:bg-gray-100">
@@ -1032,7 +1050,7 @@ export function PracticeDetailShell({
                   hasError={moodCheckInsError}
                 />
               </div>
-              {readOnly && (checkInsData?.data?.length ?? 0) > 0 && (
+              {(checkInsData?.data?.length ?? 0) > 0 && (
                 <fieldset className="mx-4 mt-4 hidden justify-end md:flex">
                   <legend className="sr-only">{t("checkin_view_label")}</legend>
                   <div className="flex rounded-full bg-[#E4EAE9] p-0.5">
