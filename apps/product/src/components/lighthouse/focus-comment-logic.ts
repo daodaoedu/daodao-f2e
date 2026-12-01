@@ -195,6 +195,7 @@ export interface ICheckinSelectionState {
 export type CheckinSelectionActionType =
   | { type: "open"; contextKey: string; defaultCheckinId: number | null }
   | { type: "toggle"; checkinId: number; checked: boolean }
+  | { type: "clear" }
   | { type: "close" };
 
 export const INITIAL_CHECKIN_SELECTION: ICheckinSelectionState = {
@@ -215,6 +216,9 @@ export function checkinSelectionReducer(
       return state.selectedCheckinId === action.checkinId
         ? { ...state, selectedCheckinId: null }
         : state;
+    case "clear":
+      // 選取的打卡已無法查看時沒有可取消的勾選框，改由「取消選取」清除（TP-006）
+      return { ...state, selectedCheckinId: null };
     case "close":
       return INITIAL_CHECKIN_SELECTION;
     default:

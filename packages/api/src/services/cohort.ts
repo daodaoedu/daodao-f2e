@@ -703,11 +703,12 @@ export const sendLighthouseMessage = async (
   programId: number,
   cohortId: number,
   userId: number,
-  body: SendLighthouseMessageBody
+  body: SendLighthouseMessageBody,
+  options?: { signal?: AbortSignal }
 ) =>
   client.POST(
     "/api/v1/lighthouse/programs/{programId}/cohorts/{cohortId}/participants/{userId}/messages",
-    { params: { path: { programId, cohortId, userId } }, body }
+    { params: { path: { programId, cohortId, userId } }, body, signal: options?.signal }
   );
 
 export const getLighthouseOrganizationCohorts = async (organizationId: number) =>

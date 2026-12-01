@@ -802,6 +802,7 @@
   "comment_date_unknown": "Date not available",
   "coach_comment_sr": "(facilitator)",
   "focus_selected_checkin_missing": "The selected check-in is no longer available. Clear the selection to comment.",
+  "focus_clear_selected_checkin": "Clear selection",
   "focus_comment_without_checkin": "Comment without selecting a check-in",
   "focus_comment_selected_checkin": "Comment on {date} check-in",
   "focus_comment_selected_checkin_generic": "Comment on this check-in",

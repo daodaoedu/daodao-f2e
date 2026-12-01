@@ -298,9 +298,20 @@ export function CohortFocusDetailDrawer({
             <p className="mb-2 text-xs text-[#5E7A7D]">{t("focus_comment_read_only_archived")}</p>
           )}
           {selected.status === "missing" && (
-            <p role="alert" className="mb-2 text-xs text-[#A33A3A]">
-              {t("focus_selected_checkin_missing")}
-            </p>
+            <div className="mb-2 flex items-center justify-between gap-2">
+              <p role="alert" className="text-xs text-[#A33A3A]">
+                {t("focus_selected_checkin_missing")}
+              </p>
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                className="shrink-0 rounded-full"
+                onClick={() => dispatch({ type: "clear" })}
+              >
+                {t("focus_clear_selected_checkin")}
+              </Button>
+            </div>
           )}
           <Button
             type="button"

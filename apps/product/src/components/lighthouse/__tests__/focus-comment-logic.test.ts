@@ -183,6 +183,20 @@ describe("groupCommentsByCheckin (FR-007)", () => {
 });
 
 describe("checkinSelectionReducer (FR-009)", () => {
+  it("clears a selected check-in that is no longer listed, so the row can still be commented on (TP-006)", () => {
+    const opened = checkinSelectionReducer(INITIAL_CHECKIN_SELECTION, {
+      type: "open",
+      contextKey: "7-100",
+      defaultCheckinId: 999,
+    });
+    const cleared = checkinSelectionReducer(opened, { type: "clear" });
+    expect(cleared.selectedCheckinId).toBeNull();
+    expect(cleared.contextKey).toBe("7-100");
+    expect(resolveSelectedCheckin(cleared.selectedCheckinId, [], false)).toEqual({
+      status: "none",
+    });
+  });
+
   it("starts from the backend default target when a drawer opens", () => {
     const state = checkinSelectionReducer(INITIAL_CHECKIN_SELECTION, {
       type: "open",
@@ -256,6 +270,11 @@ describe("canSubmitComment (FR-010)", () => {
     expect(canSubmitComment("a".repeat(4999))).toBe(true);
     expect(canSubmitComment(`  ${"a".repeat(5000)}  `)).toBe(true);
     expect(canSubmitComment("a".repeat(5001))).toBe(false);
+  });
+
+  it("counts surrogate-pair emojis consistently with UTF-16 code units (TP-012)", () => {
+    expect(canSubmitComment("🌱".repeat(2500))).toBe(true);
+    expect(canSubmitComment(`${"🌱".repeat(2500)}a`)).toBe(false);
   });
 });
 

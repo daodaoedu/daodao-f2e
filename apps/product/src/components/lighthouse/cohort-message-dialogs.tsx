@@ -52,6 +52,7 @@ interface ComposeProps {
 }
 
 const HTTP_CONFLICT = 409;
+const SEND_TIMEOUT_MS = 25_000;
 const createSubmissionId = () => crypto.randomUUID();
 
 /**
@@ -95,20 +96,30 @@ export function CohortMessageComposeDialog({
     );
     setSubmission(prepared);
     setBusy(true);
+    const controller = new AbortController();
+    const timeoutId = setTimeout(() => controller.abort(), SEND_TIMEOUT_MS);
     let response: Awaited<ReturnType<typeof sendLighthouseMessage>>;
     try {
-      response = await sendLighthouseMessage(programId, cohortId, target.userId, {
-        practiceId: target.practiceId,
-        ...(target.checkinId !== null ? { checkinId: target.checkinId } : {}),
-        body: body.trim(),
-        submissionId: prepared.submissionId,
-      });
+      response = await sendLighthouseMessage(
+        programId,
+        cohortId,
+        target.userId,
+        {
+          practiceId: target.practiceId,
+          ...(target.checkinId !== null ? { checkinId: target.checkinId } : {}),
+          body: body.trim(),
+          submissionId: prepared.submissionId,
+        },
+        { signal: controller.signal }
+      );
     } catch (error) {
       // 網路例外／逾時：結果不明，保留文字與目標；再按送出會帶同一個 submissionId，由後端回放既有結果
       console.error("Failed to send lighthouse message:", error);
       setBusy(false);
       toast.error(t("message_send_retryable"));
       return;
+    } finally {
+      clearTimeout(timeoutId);
     }
     setBusy(false);
     if (response.error) {
