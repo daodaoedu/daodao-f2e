@@ -259,11 +259,11 @@ export const useMyCohorts = (enabled = true) => {
   return useValidatedResponse(query, myCohortsResponseSchema);
 };
 
-export const useCohortJoinInfo = (joinToken: string) => {
+export const useCohortJoinInfo = (joinToken?: string | null) => {
   // 回到分頁時重新取：教練可能在頁面開著期間設了截止或暫停加入（daodao#281）
   const query = useQuery(
     "/api/v1/cohorts/join/{joinToken}",
-    { params: { path: { joinToken } } },
+    joinToken ? { params: { path: { joinToken } } } : null,
     { revalidateOnFocus: true }
   );
   return useValidatedResponse(query, cohortJoinInfoResponseSchema);
@@ -278,10 +278,12 @@ export const useCohortMemberHome = (cohortId?: number) => {
   return useValidatedResponse(query, cohortMemberHomeResponseSchema);
 };
 
-export const useLearnerCohortFeed = (cohortId: number) => {
-  const query = useQuery("/api/v1/cohorts/{cohortId}/feed", {
-    params: { path: { cohortId }, query: { limit: 50 } },
-  });
+export const useLearnerCohortFeed = (cohortId: number, limit = 50) => {
+  const query = useQuery(
+    "/api/v1/cohorts/{cohortId}/feed",
+    { params: { path: { cohortId }, query: { limit } } },
+    { keepPreviousData: false }
+  );
   return useValidatedResponse(query, learnerCohortFeedResponseSchema);
 };
 
