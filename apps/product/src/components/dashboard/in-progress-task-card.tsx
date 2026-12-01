@@ -44,6 +44,7 @@ interface InProgressTaskCardProps {
   /** Compact card actions and inset progress bar used on the Personal Space page. */
   presentation?: "default" | "personal-space" | "cohort";
   cohortId?: number;
+  previewHref?: string;
   onBeforeCheckIn?: () => Promise<boolean>;
   /** 非場次頁的燈塔場次實踐（如「我的」列表）：開始日前停用打卡（daodao#544） */
   lockBeforeStartDate?: boolean;
@@ -66,6 +67,7 @@ export const InProgressTaskCard = ({
   draftActionLabel,
   presentation = "default",
   cohortId,
+  previewHref,
   onBeforeCheckIn,
   lockBeforeStartDate = false,
 }: InProgressTaskCardProps) => {
@@ -102,9 +104,10 @@ export const InProgressTaskCard = ({
   return (
     <CustomLink
       href={
-        isCohort
+        previewHref ??
+        (isCohort
           ? `/practices/${id}?view=cohort-member${cohortId ? `&cohortId=${cohortId}` : ""}`
-          : `/practices/${id}`
+          : `/practices/${id}`)
       }
       className={cn(
         "relative block w-[294px] h-[239px] md:w-full overflow-hidden cursor-pointer text-left hover:scale-[1.02] hover:shadow-md transition-all duration-200",
@@ -233,6 +236,7 @@ export const InProgressTaskCard = ({
                   ? "h-7 w-fit max-w-none gap-[5px] rounded-full px-3 py-0 text-[13px] [&>svg]:size-4"
                   : "w-full sm:max-w-[288px]"
               )}
+              disabled={Boolean(previewHref)}
               practiceId={id}
               practiceStatus={displayStatus}
               lastCheckInDate={lastCheckInDate ?? null}

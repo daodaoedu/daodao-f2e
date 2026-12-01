@@ -143,6 +143,10 @@ interface IPracticeDetailShellProps {
   isLoadingCheckIns: boolean;
   checkInsError?: boolean;
   onRetryCheckIns?: () => void;
+  /** All check-ins for the mood distribution; the list above may hold only the first page. */
+  moodCheckInsData: React.ComponentProps<typeof CheckInRecordCard>["checkInsData"];
+  isLoadingMoodCheckIns: boolean;
+  moodCheckInsError?: boolean;
   isLoadingComments?: boolean;
   commentsError?: boolean;
   onRetryComments?: () => void;
@@ -276,6 +280,9 @@ export function PracticeDetailShell({
   isLoadingCheckIns,
   checkInsError = false,
   onRetryCheckIns,
+  moodCheckInsData,
+  isLoadingMoodCheckIns,
+  moodCheckInsError = false,
   isLoadingComments = false,
   commentsError = false,
   onRetryComments,
@@ -1037,7 +1044,11 @@ export function PracticeDetailShell({
                 </div>
               )}
               <div className="lg:pl-12 lg:pr-0">
-                <CheckInRecordCard checkInsData={checkInsData} isLoading={isLoadingCheckIns} />
+                <CheckInRecordCard
+                  checkInsData={moodCheckInsData}
+                  isLoading={isLoadingMoodCheckIns}
+                  hasError={moodCheckInsError}
+                />
               </div>
               {(checkInsData?.data?.length ?? 0) > 0 && (
                 <fieldset className="mx-4 mt-4 hidden justify-end md:flex">

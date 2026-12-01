@@ -186,7 +186,8 @@ export default function PracticeDetailPage() {
     previousParticipantCheckins.data?.data.practice.externalId;
   let cohortListingHref: string | undefined;
   if (isReadOnlyCohortView && cohortProgramId > 0 && cohortId > 0) {
-    cohortListingHref = `/cohorts/${cohortId}?programId=${cohortProgramId}`;
+    const returnToPreview = searchParams.get("from") === "participant-preview";
+    cohortListingHref = `/cohorts/${cohortId}?programId=${cohortProgramId}${returnToPreview ? "&view=participant" : ""}`;
   } else if (isCohortMemberView && cohortId > 0) {
     cohortListingHref = `/cohorts/${cohortId}`;
   }
@@ -204,7 +205,8 @@ export default function PracticeDetailPage() {
     mutate: mutatePractice,
   } = usePracticeById(practiceId);
   const standardCheckIns = usePracticeCheckIns(practiceId, { limit: 30 }, !isReadOnlyCohortView);
-  const allCheckIns = useAllPracticeCheckIns(practiceId, isReadOnlyCohortView);
+  // The mood distribution needs every check-in; the cohort read-only list uses the same query.
+  const allCheckIns = useAllPracticeCheckIns(practiceId, true);
   const checkInsQuery = isReadOnlyCohortView ? allCheckIns : standardCheckIns;
   const checkInsData = checkInsQuery.data;
   const isLoadingCheckIns = checkInsQuery.isLoading;
@@ -658,6 +660,9 @@ export default function PracticeDetailPage() {
           onRetryCheckIns={() => {
             void allCheckIns.mutate();
           }}
+          moodCheckInsData={allCheckIns.data}
+          isLoadingMoodCheckIns={allCheckIns.isLoading}
+          moodCheckInsError={Boolean(allCheckIns.error)}
           isLoadingComments={isLoadingComments}
           commentsError={Boolean(commentsError)}
           onRetryComments={() => {
