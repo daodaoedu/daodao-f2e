@@ -9,7 +9,6 @@ import { differenceInMilliseconds, format, startOfTomorrow } from "date-fns";
 import { ChevronDown, ChevronRight, ChevronUp, Users } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
 import { CheckInButton } from "@/components/check-in";
-import { CohortQueryScope } from "@/components/cohort/cohort-query-scope";
 import { TaskStatus } from "@/constants/task-status";
 import { isCohortQuickAccessVisible } from "@/utils/cohort-meeting-calendar";
 import { resolvePracticeDurationDays } from "@/utils/practice-period";
@@ -38,14 +37,6 @@ interface PracticeCard {
 }
 
 export function YourToday() {
-  return (
-    <CohortQueryScope>
-      <YourTodayContent />
-    </CohortQueryScope>
-  );
-}
-
-function YourTodayContent() {
   const t = useTranslations("dashboard");
   const tCheckIn = useTranslations("check_in");
   const { user } = useAuth();
@@ -69,7 +60,7 @@ function YourTodayContent() {
     data: cohortsData,
     error: cohortsError,
     validationError: cohortsValidationError,
-  } = useMyCohorts();
+  } = useMyCohorts(!!user);
   const quickAccessCohorts = (
     cohortsError || cohortsValidationError ? [] : (cohortsData?.data ?? [])
   ).filter((cohort) => isCohortQuickAccessVisible(cohort));
