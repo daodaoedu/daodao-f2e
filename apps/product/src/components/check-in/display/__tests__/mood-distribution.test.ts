@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import type { ApiMoodType } from "@/constants/mood";
 import { buildMoodDistribution, moodSegmentPercent } from "../mood-distribution";
 
-const records = (mood: ApiMoodType | undefined, times: number) =>
+const records = (mood: ApiMoodType | null | undefined, times: number) =>
   Array.from({ length: times }, () => ({ mood }));
 
 describe("buildMoodDistribution", () => {
@@ -32,17 +32,38 @@ describe("buildMoodDistribution", () => {
     expect(moodSegmentPercent(4, 4)).toBe(100);
   });
 
-  it("keeps historical bored separate and counts missing moods as neutral", () => {
+  it("keeps historical bored separate and counts only explicitly selected neutral", () => {
     const stats = buildMoodDistribution([
       ...records("bored", 2),
       ...records(undefined, 2),
+      ...records(null, 2),
       ...records("neutral", 1),
     ]);
 
     expect(stats).toEqual([
-      { mood: "neutral", count: 3 },
       { mood: "bored", count: 2 },
+      { mood: "neutral", count: 1 },
     ]);
+  });
+
+  it("returns no segments when every check-in has no selected mood", () => {
+    expect(buildMoodDistribution([{ mood: null }, { mood: undefined }, {}])).toEqual([]);
+  });
+
+  it("excludes missing moods from the percentage denominator", () => {
+    const stats = buildMoodDistribution([
+      ...records(null, 4),
+      ...records(undefined, 4),
+      ...records("happy", 3),
+      ...records("neutral", 1),
+    ]);
+    expect(stats).toEqual([
+      { mood: "happy", count: 3 },
+      { mood: "neutral", count: 1 },
+    ]);
+    const total = stats.reduce((sum, { count }) => sum + count, 0);
+    expect(total).toBe(4);
+    expect(stats.map(({ count }) => moodSegmentPercent(count, total))).toEqual([75, 25]);
   });
 
   it("breaks ties with the mood display order regardless of record order", () => {
