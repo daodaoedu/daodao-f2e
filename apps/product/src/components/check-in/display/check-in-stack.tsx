@@ -14,7 +14,6 @@ import * as decomp from "poly-decomp-es";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   MOOD_DISPLAY_OPTIONS,
-  MoodType,
   type MoodType as MoodTypeType,
   mapApiMoodToMoodType,
 } from "@/constants/mood";

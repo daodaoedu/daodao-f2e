@@ -137,7 +137,7 @@ function CohortMemberContent({ cohortId }: { cohortId: number }) {
       <main className="relative z-[25] pb-[72px] bg-very-light-gray">
         <div className="max-w-[640px] px-4 mx-auto pt-4">
           <div className="mb-4 flex items-start justify-between gap-3">
-            <div>
+            <div className="min-w-0 flex-1">
               <p className="text-xs font-medium text-logo-cyan">{home?.organization.name}</p>
               <h1 className="mt-1 text-lg font-bold text-text-dark">
                 {home?.displayName ?? t("cohort_home")}

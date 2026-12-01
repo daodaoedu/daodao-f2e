@@ -1,4 +1,5 @@
 import type { SpaceListItemType } from "@daodao/api";
+import { getCohortCalendarDay } from "@/utils/cohort-meeting-calendar";
 
 /**
  * 主頁動態牆「依空間篩選」（daodao#213 FRD FR-D3）。
@@ -53,6 +54,28 @@ export function buildSpaceFilterOptions(
   return [...FIXED_OPTIONS, ...courses];
 }
 
+export function getDefaultCohortFilters(
+  options: SpaceFilterOption[],
+  memberships: ReadonlyArray<{
+    cohortId: number;
+    startDate: string;
+    endDate: string;
+    timezone: string;
+    status: string;
+  }>,
+  now = new Date()
+): SpaceFilterValue[] {
+  const current = new Set<string>();
+  for (const cohort of memberships) {
+    if (cohort.status !== "published") continue;
+    const day = getCohortCalendarDay(cohort.timezone, now);
+    if (cohort.startDate.slice(0, 10) <= day && day <= cohort.endDate.slice(0, 10)) {
+      current.add(`cohort:${cohort.cohortId}`);
+    }
+  }
+  return parseSpaceFilterParams(options.map(({ value }) => value).filter((v) => current.has(v)));
+}
+
 export function toggleSpaceFilter(
   selected: SpaceFilterValue[],
   value: SpaceFilterValue
@@ -91,11 +114,13 @@ export function buildHomeFeedQuery({
 }: {
   keyword: string;
   tags: string[];
-  spaces: SpaceFilterValue[];
+  spaces?: SpaceFilterValue[];
 }): string {
   const params = new URLSearchParams();
   if (keyword) params.set("keyword", keyword);
   for (const tag of tags) params.append("tags[]", tag);
-  for (const space of spaces) params.append(SPACE_FILTER_PARAM, space);
+  // No parameter follows the visit default. An explicit "all" is only used in the page URL.
+  if (spaces?.length === 0) params.set(SPACE_FILTER_PARAM, "all");
+  for (const space of spaces ?? []) params.append(SPACE_FILTER_PARAM, space);
   return params.toString();
 }

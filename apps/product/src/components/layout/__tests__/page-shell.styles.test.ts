@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
+  PAGE_HEADER_CLASS,
   PAGE_SHELL_MAIN_CLASS,
   PAGE_SHELL_WRAPPER_CLASS,
   pageShellMainClassName,
@@ -44,13 +45,33 @@ describe("PageShell main class", () => {
     expect(merged).not.toContain("pb-[64px]");
     // 沒被覆寫的維持預設
     expect(merged).toContain("pt-3");
-    expect(merged).toContain("md:pt-12");
   });
 
   it("mainClassName 可把上緣留白歸零（個人頁）", () => {
     const merged = pageShellMainClassName("max-w-[640px] pt-0 md:pt-0");
     expect(merged).toContain("pt-0");
     expect(merged).not.toContain("pt-3");
-    expect(merged).not.toContain("md:pt-12");
+  });
+
+  // daodao#577：頁首已有下緣留白，main 桌機再加 48px 會讓頁首到內容空出 64px
+  it("桌機不再額外加大上緣留白", () => {
+    expect(PAGE_SHELL_MAIN_CLASS).not.toMatch(/md:pt-/);
+  });
+});
+
+describe("PageHeader 與 main 對齊", () => {
+  // daodao#577：頁首 600px、內容 448px，返回／關閉鈕比內容各凸出約 76px
+  it("頁首預設寬度與 main 預設寬度相同", () => {
+    const widthOf = (cls: string) => cls.split(" ").find((c) => c.startsWith("max-w-"));
+    expect(widthOf(PAGE_HEADER_CLASS)).toBe(widthOf(PAGE_SHELL_MAIN_CLASS));
+  });
+
+  it("頁首與 main 左右內距相同", () => {
+    const pxOf = (cls: string) => cls.split(" ").find((c) => /^px-/.test(c));
+    expect(pxOf(PAGE_HEADER_CLASS)).toBe(pxOf(PAGE_SHELL_MAIN_CLASS));
+  });
+
+  it("手機頁首上緣保留 68px 避開固定 logo（#966）", () => {
+    expect(PAGE_HEADER_CLASS).toContain("pt-[68px]");
   });
 });

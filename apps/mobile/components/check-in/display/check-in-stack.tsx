@@ -6,7 +6,7 @@ import SpeechBubbleSvg from "@daodao/assets/images/dashboard/speech-bubble.svg";
 import { useCallback, useMemo } from "react";
 import { Pressable, StyleSheet } from "react-native";
 import { Text, View, YStack } from "tamagui";
-import { type ApiMoodType, MOOD_EMOJI_SVG, MoodType, mapApiMoodToMoodType } from "@/constants/mood";
+import { type ApiMoodType, MOOD_EMOJI_SVG, mapApiMoodToMoodType } from "@/constants/mood";
 import { colors } from "@/generated/design-tokens";
 import { useMobileTranslation } from "@/i18n";
 import type { ICheckInItem } from "../types";

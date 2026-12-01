@@ -7,7 +7,7 @@ import { Button } from "@daodao/ui/components/button";
 import { format, isValid, parse } from "date-fns";
 import { ChevronRight } from "lucide-react";
 import { useState } from "react";
-import { MOOD_DISPLAY_OPTIONS, MoodType, mapApiMoodToMoodType } from "@/constants/mood";
+import { MOOD_DISPLAY_OPTIONS, mapApiMoodToMoodType } from "@/constants/mood";
 import { useCohortViewQuery } from "@/lib/cohort-view-query";
 import { CheckInDescriptionText } from "./check-in-description-text";
 

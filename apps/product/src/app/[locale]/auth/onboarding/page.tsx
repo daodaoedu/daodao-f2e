@@ -58,7 +58,7 @@ function OnboardingContent() {
 
       <BackgroundAnimation />
 
-      <main className="max-w-[448px] mx-auto px-5 pb-[128px] pt-3 md:pt-12">
+      <main className="max-w-[448px] mx-auto px-5 pb-[128px] pt-3">
         <OnboardingForm initialEmail={user?.email || ""} />
       </main>
     </div>
