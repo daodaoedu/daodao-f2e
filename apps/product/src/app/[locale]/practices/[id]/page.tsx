@@ -579,9 +579,8 @@ export default function PracticeDetailPage() {
 
   let creatorDate: string | undefined;
   const detail = practiceData?.data;
-  const sharing =
-    detail && "expectedOutcomeShared" in detail ? detail.expectedOutcomeShared : undefined;
-  const outcome = detail && "expectedOutcome" in detail ? detail.expectedOutcome : undefined;
+  const sharing = detail?.expectedOutcomeShared;
+  const outcome = detail?.expectedOutcome;
   if (!isOwner && practiceData?.data?.startDate) {
     const parsedStartDate = parseISO(practiceData.data.startDate);
     if (isValid(parsedStartDate)) creatorDate = format(parsedStartDate, "yyyy/MM/dd");
@@ -668,7 +667,7 @@ export default function PracticeDetailPage() {
                 canEdit={
                   isOwner && !isReadOnlyCohortView && practiceStatus !== PracticeStatus.archived
                 }
-                value={typeof outcome === "string" ? outcome : undefined}
+                value={outcome}
                 shared={sharing}
                 onSave={async (value, shared) => {
                   const result = await updatePractice(practiceId, {
