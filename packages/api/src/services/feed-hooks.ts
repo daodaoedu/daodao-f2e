@@ -99,8 +99,9 @@ interface AIFeedResponse {
 // Hook
 // ============================================================================
 
-export function useFeed(params: IFeedParams) {
+export function useFeed(params: IFeedParams | null) {
   const getKey = (pageIndex: number, previousPageData: AIFeedResponse | null) => {
+    if (!params) return null;
     if (previousPageData && !previousPageData.pagination?.hasNext) return null;
 
     const searchParams = new URLSearchParams();

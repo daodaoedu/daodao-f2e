@@ -206,7 +206,8 @@ export default function PracticeDetailPage() {
     mutate: mutatePractice,
   } = usePracticeById(practiceId);
   const standardCheckIns = usePracticeCheckIns(practiceId, { limit: 30 }, !isReadOnlyCohortView);
-  const allCheckIns = useAllPracticeCheckIns(practiceId, isReadOnlyCohortView);
+  // The mood distribution needs every check-in; the cohort read-only list uses the same query.
+  const allCheckIns = useAllPracticeCheckIns(practiceId, true);
   const checkInsQuery = isReadOnlyCohortView ? allCheckIns : standardCheckIns;
   const checkInsData = checkInsQuery.data;
   const isLoadingCheckIns = checkInsQuery.isLoading;
@@ -658,6 +659,9 @@ export default function PracticeDetailPage() {
           onRetryCheckIns={() => {
             void allCheckIns.mutate();
           }}
+          moodCheckInsData={allCheckIns.data}
+          isLoadingMoodCheckIns={allCheckIns.isLoading}
+          moodCheckInsError={Boolean(allCheckIns.error)}
           isLoadingComments={isLoadingComments}
           commentsError={Boolean(commentsError)}
           onRetryComments={() => {
