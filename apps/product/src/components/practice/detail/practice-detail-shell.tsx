@@ -62,7 +62,7 @@ import {
   type IBrowseActivityFollower,
 } from "@/components/practice/shared/browse-activity-content";
 import type { ExecutionTiming } from "@/constants/practice-form";
-import { PracticeStatus } from "@/constants/practice-status";
+import type { PracticeStatus } from "@/constants/practice-status";
 import {
   PICKER_REACTIONS,
   REACTION_CONFIG,
@@ -339,8 +339,7 @@ export function PracticeDetailShell({
         (checkIn) => checkInCommentCounts[String(checkIn.id)] == null
       ));
   const practiceCommentCount = commentCount ?? comments.length;
-  // Active practice details can collapse on compact screens; desktop stays expanded.
-  const isOverviewCollapsible = practice.status === PracticeStatus.active;
+  // 手機／平板的資訊卡不分實踐狀態都可收合（daodao#574 AC-03）；桌機持續展開
   // 收合摘要要能辨識建立者：訪客看 creator，擁有者本人看自己的名稱與頭像
   const summaryCreator =
     practice.creator ??
@@ -688,7 +687,7 @@ export function PracticeDetailShell({
             nextLabel={nextLabel}
           />
 
-          {isOverviewCollapsible && !overviewOpenOnMobile && (
+          {!overviewOpenOnMobile && (
             <div className="-mt-3 mb-3 flex w-full items-center gap-2 rounded-lg bg-white px-4 py-3 shadow-sm md:hidden">
               <Button
                 type="button"
@@ -742,7 +741,7 @@ export function PracticeDetailShell({
             id="practice-overview-card"
             className={cn(
               "bg-very-light-blue rounded-lg shadow-sm mb-4",
-              isOverviewCollapsible && !overviewOpenOnMobile && "hidden md:block"
+              !overviewOpenOnMobile && "hidden md:block"
             )}
           >
             <PracticeOverviewCard
@@ -761,20 +760,18 @@ export function PracticeDetailShell({
               }}
               headerActionMobileOnly
               headerAction={
-                isOverviewCollapsible ? (
-                  <Button
-                    type="button"
-                    variant="ghost"
-                    size="icon"
-                    aria-label={t("hide_practice_details")}
-                    aria-expanded={overviewOpenOnMobile}
-                    aria-controls="practice-overview-card"
-                    onClick={() => setOverviewOpenOnMobile(false)}
-                    className="text-light-gray md:hidden"
-                  >
-                    <ChevronUp aria-hidden="true" className="size-4" />
-                  </Button>
-                ) : undefined
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="icon"
+                  aria-label={t("hide_practice_details")}
+                  aria-expanded={overviewOpenOnMobile}
+                  aria-controls="practice-overview-card"
+                  onClick={() => setOverviewOpenOnMobile(false)}
+                  className="text-light-gray md:hidden"
+                >
+                  <ChevronUp aria-hidden="true" className="size-4" />
+                </Button>
               }
             />
 
