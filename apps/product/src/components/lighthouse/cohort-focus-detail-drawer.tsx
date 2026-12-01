@@ -17,6 +17,7 @@ import {
 } from "@daodao/ui/components/animate-ui/components/radix/sheet";
 import { Button } from "@daodao/ui/components/button";
 import { Checkbox } from "@daodao/ui/components/checkbox";
+import { Image } from "@daodao/ui/components/image";
 import { cn } from "@daodao/ui/lib/utils";
 import { MessageCircle } from "lucide-react";
 import { useEffect, useMemo, useReducer } from "react";
@@ -105,6 +106,11 @@ export function CohortFocusDetailDrawer({
   const name = target?.nickname || t("learner");
   const practice = checkins.first?.practice;
   const latestCheckinId = checkins.items[0]?.id;
+  const cohortViewQuery = new URLSearchParams({
+    view: "cohort-admin",
+    programId: String(programId),
+    cohortId: String(cohortId),
+  }).toString();
   const messagesFailed = Boolean(messagesQuery.error || messagesQuery.validationError);
   const checkinTotal = checkins.first?.total ?? 0;
 
@@ -169,6 +175,25 @@ export function CohortFocusDetailDrawer({
         <p className="mt-2 whitespace-pre-wrap break-words text-sm leading-6 text-[#0D3036]">
           {checkin.note ? checkin.note : t("checkin_without_note")}
         </p>
+        {checkin.imageUrls.length > 0 && (
+          <div className="mt-3 grid gap-3">
+            {checkin.imageUrls.map((imageUrl, index) => (
+              <div
+                key={imageUrl}
+                className="relative aspect-[4/3] overflow-hidden rounded-xl bg-[#EAF7F5]"
+              >
+                <Image
+                  src={imageUrl}
+                  alt={t("checkin_image_alt", { date, number: index + 1 })}
+                  fill
+                  sizes="(max-width: 600px) 80vw, 488px"
+                  loading="lazy"
+                  className="object-contain"
+                />
+              </div>
+            ))}
+          </div>
+        )}
         {threads.length > 0 && (
           <section
             aria-label={t("checkin_comments_heading")}
@@ -201,7 +226,7 @@ export function CohortFocusDetailDrawer({
             </SheetDescription>
             {practice?.externalId && latestCheckinId && (
               <Link
-                href={`/practices/${practice.externalId}/check-ins/${latestCheckinId}`}
+                href={`/practices/${practice.externalId}/check-ins/${latestCheckinId}?${cohortViewQuery}`}
                 target="_blank"
                 rel="noreferrer"
                 className="inline-flex min-h-8 items-center text-xs font-semibold text-[#0D7773] underline underline-offset-4 hover:text-[#0D5B59]"

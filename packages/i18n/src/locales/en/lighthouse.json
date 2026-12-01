@@ -433,6 +433,7 @@
   "learner": "Learner",
   "feed_empty": "There are no cohort check-ins yet.",
   "checkin_without_note": "This check-in has no written note.",
+  "checkin_image_alt": "Image {number} for the {date} check-in",
   "reaction_sent": "Encouragement reaction sent",
   "templates_eyebrow": "PRACTICE LIBRARY",
   "templates_title": "Template library",

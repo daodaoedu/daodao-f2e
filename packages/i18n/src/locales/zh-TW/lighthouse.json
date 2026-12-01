@@ -443,6 +443,7 @@
   "learner": "參與者",
   "feed_empty": "本場次目前還沒有打卡動態。",
   "checkin_without_note": "這則打卡沒有文字內容。",
+  "checkin_image_alt": "{date} 的打卡圖片 {number}",
   "reaction_sent": "鼓勵反應已送出",
   "templates_eyebrow": "PRACTICE LIBRARY",
   "templates_title": "模板庫",
