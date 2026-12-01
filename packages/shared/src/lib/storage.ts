@@ -35,6 +35,7 @@ export enum StorageEnum {
   LighthouseSidebarCollapsed = "LighthouseSidebarCollapsed",
   /** 用於記錄聊天室置頂 banner 被收起的狀態 { [roomId]: lastSeenPinnedMessageId } */
   ChatPinBannerDismissed = "ChatPinBannerDismissed",
+  PracticeExpectationHintSeen = "PracticeExpectationHintSeen",
 }
 
 const mapStorageKeyToStorageType: Record<StorageEnum, StorageType> = {
@@ -51,6 +52,7 @@ const mapStorageKeyToStorageType: Record<StorageEnum, StorageType> = {
   PwaInstallDismissedAt: "localStorage",
   LighthouseSidebarCollapsed: "localStorage",
   ChatPinBannerDismissed: "localStorage",
+  PracticeExpectationHintSeen: "localStorage",
 };
 
 export interface StorageInstance<T> {

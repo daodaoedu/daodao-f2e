@@ -28347,6 +28347,10 @@ export interface paths {
             requestBody?: {
                 content: {
                     "application/json": {
+                        /** @description 期待實踐後的收獲，留白或 null 即清除 */
+                        expectedOutcome?: string | null;
+                        /** @description 與期待文字一併儲存，是否向可查看實踐的人分享 */
+                        expectedOutcomeShared?: boolean;
                         title?: string;
                         practiceAction?: string;
                         startDate?: string;
@@ -45274,6 +45278,10 @@ export interface components {
          *     }
          */
         PracticeEntity: {
+            /** @description 作者期待實踐後的收獲 */
+            expectedOutcome?: string;
+            /** @description 期待文字是否已分享 */
+            expectedOutcomeShared?: boolean;
             /**
              * Format: uuid
              * @description 實踐活動外部 UUID
