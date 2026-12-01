@@ -74,6 +74,6 @@ export interface IThoughtTag {
 export interface ICheckInItem {
   id: string;
   date: string;
-  mood: MoodType;
+  mood: MoodType | null;
   content: string;
 }
