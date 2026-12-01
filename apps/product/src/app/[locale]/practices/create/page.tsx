@@ -121,7 +121,7 @@ export default function CreatePracticePage() {
     <div className="relative w-full min-h-screen z-10 overflow-hidden overflow-y-auto bg-linear-to-br from-[#F5F9E8] via-white to-[#F0F4F8]">
       <BackgroundAnimation />
 
-      <PageHeader rightActionTo="/" />
+      <PageHeader rightActionTo="/" className="max-w-[600px] px-4" />
 
       <main className="relative px-4 max-w-[600px] mx-auto pb-8">
         {/* Header */}
