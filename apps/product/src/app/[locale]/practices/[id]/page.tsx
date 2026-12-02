@@ -38,12 +38,13 @@ import {
 import { BackgroundAnimation, WithLayoutFrame } from "@/components/layout";
 import { PracticeDetailShell } from "@/components/practice";
 import { CohortParticipantNav } from "@/components/practice/detail/cohort-participant-nav";
+import { PracticeExpectedOutcome } from "@/components/practice/detail/practice-expected-outcome";
 import { PRACTICE_DETAIL_CLOSE_PATH } from "@/constants/home-navigation";
 import {
   type ExecutionTiming,
-  ExecutionTiming as ExecutionTimingConst,
   PracticeTimePeriodToExecutionTimingMap,
 } from "@/constants/practice-form";
+import { PracticeStatus } from "@/constants/practice-status";
 import {
   ArchivePracticeResult,
   useArchivePracticeDialog,
@@ -187,7 +188,8 @@ export default function PracticeDetailPage() {
     previousParticipantCheckins.data?.data.practice.externalId;
   let cohortListingHref: string | undefined;
   if (isReadOnlyCohortView && cohortProgramId > 0 && cohortId > 0) {
-    cohortListingHref = `/cohorts/${cohortId}?programId=${cohortProgramId}`;
+    const returnToPreview = searchParams.get("from") === "participant-preview";
+    cohortListingHref = `/cohorts/${cohortId}?programId=${cohortProgramId}${returnToPreview ? "&view=participant" : ""}`;
   } else if (isCohortMemberView && cohortId > 0) {
     cohortListingHref = `/cohorts/${cohortId}`;
   }
@@ -205,7 +207,8 @@ export default function PracticeDetailPage() {
     mutate: mutatePractice,
   } = usePracticeById(practiceId);
   const standardCheckIns = usePracticeCheckIns(practiceId, { limit: 30 }, !isReadOnlyCohortView);
-  const allCheckIns = useAllPracticeCheckIns(practiceId, isReadOnlyCohortView);
+  // The mood distribution needs every check-in; the cohort read-only list uses the same query.
+  const allCheckIns = useAllPracticeCheckIns(practiceId, true);
   const checkInsQuery = isReadOnlyCohortView ? allCheckIns : standardCheckIns;
   const checkInsData = checkInsQuery.data;
   const isLoadingCheckIns = checkInsQuery.isLoading;
@@ -229,12 +232,20 @@ export default function PracticeDetailPage() {
     targetId: practiceId,
   });
 
-  const isOwner = practiceData?.data?.user?.id === currentUserData?.data?.id;
+  // Visitor preview only removes owner controls; API permissions remain unchanged.
+  const isOwner =
+    searchParams.get("view") !== "visitor" &&
+    !!currentUserData?.data?.id &&
+    practiceData?.data?.user?.id === currentUserData.data.id;
   const isCohortPractice =
     practiceData?.data?.isCohortPractice === true && practiceData?.data?.isChallenge !== true;
   const practiceStatus = getCohortPracticeDisplayStatus(
     practiceData?.data?.status,
-    isCohortPractice
+    isCohortPractice,
+    {
+      startDate: practiceData?.data?.startDate,
+      endDate: practiceData?.data?.endDate,
+    }
   );
   const tCohort = useTranslations("cohort");
   // 場次實踐在 DB 仍是草稿：比照場次卡片，打卡前先啟用（daodao#544）
@@ -295,9 +306,6 @@ export default function PracticeDetailPage() {
       .map((period: string) => PracticeTimePeriodToExecutionTimingMap[period])
       .filter((timing): timing is ExecutionTiming => timing !== undefined);
 
-    const finalExecutionTiming =
-      executionTiming.length > 0 ? executionTiming : [ExecutionTimingConst.morning];
-
     const resources = (data.resources || []).map((resource) => {
       const dayNumber = "dayNumber" in resource ? resource.dayNumber : null;
       const isLocked = "isLocked" in resource && resource.isLocked === true;
@@ -337,7 +345,8 @@ export default function PracticeDetailPage() {
       startDate: data.startDate || "",
       durationDays,
       frequency,
-      executionTiming: finalExecutionTiming,
+      // 未設定時機時保持空陣列，資訊卡顯示「未設定」而不是假定早餐前（daodao#574 AC-07）
+      executionTiming,
       customTiming: data.otherContext || "",
       tags: data.tags || [],
       resources: resources.length > 0 ? resources : demoResources,
@@ -570,6 +579,9 @@ export default function PracticeDetailPage() {
   }
 
   let creatorDate: string | undefined;
+  const detail = practiceData?.data;
+  const sharing = detail?.expectedOutcomeShared;
+  const outcome = detail?.expectedOutcome;
   if (!isOwner && practiceData?.data?.startDate) {
     const parsedStartDate = parseISO(practiceData.data.startDate);
     if (isValid(parsedStartDate)) creatorDate = format(parsedStartDate, "yyyy/MM/dd");
@@ -647,12 +659,43 @@ export default function PracticeDetailPage() {
           practiceId={practiceId}
           isOwner={isOwner}
           readOnly={isReadOnlyCohortView}
+          expectedOutcomeCard={
+            typeof sharing === "boolean" && (
+              <PracticeExpectedOutcome
+                key={practiceId}
+                authorId={isOwner ? currentUserData?.data?.id : undefined}
+                isOwner={isOwner}
+                canEdit={
+                  isOwner && !isReadOnlyCohortView && practiceStatus !== PracticeStatus.archived
+                }
+                value={outcome}
+                shared={sharing}
+                onSave={async (value, shared) => {
+                  const result = await updatePractice(practiceId, {
+                    expectedOutcome: value || null,
+                    expectedOutcomeShared: shared,
+                  });
+                  if (!result.response.ok) {
+                    throw new Error(
+                      serverErrorMessage(result.error, t("operation_failed"), {
+                        status: result.response.status,
+                      })
+                    );
+                  }
+                  await mutatePractice();
+                }}
+              />
+            )
+          }
           checkInsData={checkInsData}
           isLoadingCheckIns={isLoadingCheckIns}
           checkInsError={isReadOnlyCohortView && Boolean(allCheckIns.error)}
           onRetryCheckIns={() => {
             void allCheckIns.mutate();
           }}
+          moodCheckInsData={allCheckIns.data}
+          isLoadingMoodCheckIns={allCheckIns.isLoading}
+          moodCheckInsError={Boolean(allCheckIns.error)}
           isLoadingComments={isLoadingComments}
           commentsError={Boolean(commentsError)}
           onRetryComments={() => {
@@ -693,7 +736,10 @@ export default function PracticeDetailPage() {
           }}
           footer={
             isOwner ? (
-              <footer className="fixed bottom-[calc(4.5rem+env(safe-area-inset-bottom))] left-0 right-0 flex justify-center gap-6 border-t border-light-gray bg-very-light-gray p-6 z-20 md:bottom-0">
+              <footer
+                data-practice-check-in-bar
+                className="fixed bottom-[calc(4.5rem+env(safe-area-inset-bottom))] left-0 right-0 flex justify-center gap-6 border-t border-light-gray bg-very-light-gray p-6 z-20 md:bottom-0"
+              >
                 <CheckInButton
                   variant="orange"
                   className="w-full sm:max-w-[288px]"

@@ -10,14 +10,20 @@ import { cn } from "@daodao/ui/lib/utils";
 import { isBefore, startOfDay } from "date-fns";
 import { Calendar, CalendarCheck, PenLine, Timer, Users } from "lucide-react";
 import { CheckInButton } from "@/components/check-in";
+import { PracticeStatus } from "@/constants/practice-status";
 import {
   getThemeNameFromColor,
   PracticeTheme,
   practiceThemeSvgMap,
 } from "@/constants/practice-theme";
-import { getStatusConfig, TaskStatus } from "@/constants/task-status";
+import {
+  getStatusConfig,
+  mapPracticeStatusToTaskStatus,
+  TaskStatus,
+} from "@/constants/task-status";
 import { calculateDaysProgress, formatCardDate } from "@/utils/practice-card";
 import { parseLocalDate } from "@/utils/practice-period";
+import { getCohortPracticeDisplayStatus } from "@/utils/practice-schedule-lock";
 
 interface InProgressTaskCardProps {
   id: string;
@@ -38,7 +44,10 @@ interface InProgressTaskCardProps {
   /** Compact card actions and inset progress bar used on the Personal Space page. */
   presentation?: "default" | "personal-space" | "cohort";
   cohortId?: number;
+  previewHref?: string;
   onBeforeCheckIn?: () => Promise<boolean>;
+  /** 非場次頁的燈塔場次實踐（如「我的」列表）：開始日前停用打卡（daodao#544） */
+  lockBeforeStartDate?: boolean;
 }
 
 export const InProgressTaskCard = ({
@@ -58,7 +67,9 @@ export const InProgressTaskCard = ({
   draftActionLabel,
   presentation = "default",
   cohortId,
+  previewHref,
   onBeforeCheckIn,
+  lockBeforeStartDate = false,
 }: InProgressTaskCardProps) => {
   const t = useTranslations("dashboard");
   const tCheckIn = useTranslations("check_in");
@@ -66,7 +77,15 @@ export const InProgressTaskCard = ({
   const Theme = practiceThemeSvgMap[themeName] ?? practiceThemeSvgMap[PracticeTheme.yellow];
   const isDraft = status === TaskStatus.draft;
   const isCohort = presentation === "cohort";
-  const displayStatus = isCohort && isDraft ? TaskStatus.notStarted : status;
+  const cardRadius = presentation === "personal-space" ? "rounded-[20px]" : "rounded-[12px]";
+  // 燈塔場次 draft 依實踐自身起訖日顯示，與詳情頁一致（daodao#544）
+  const displayStatus =
+    isCohort && isDraft
+      ? mapPracticeStatusToTaskStatus(
+          getCohortPracticeDisplayStatus(PracticeStatus.draft, true, { startDate, endDate }) ??
+            PracticeStatus.notStarted
+        )
+      : status;
   const statusInfo = getStatusConfig(displayStatus);
   const parsedStartDate = startDate ? parseLocalDate(startDate) : null;
   const isBeforeStartDate =
@@ -85,14 +104,19 @@ export const InProgressTaskCard = ({
   return (
     <CustomLink
       href={
-        isCohort
+        previewHref ??
+        (isCohort
           ? `/practices/${id}?view=cohort-member${cohortId ? `&cohortId=${cohortId}` : ""}`
-          : `/practices/${id}`
+          : `/practices/${id}`)
       }
-      className="relative block w-[294px] h-[239px] md:w-full rounded-[12px] overflow-hidden cursor-pointer text-left hover:scale-[1.02] hover:shadow-md transition-all duration-200"
+      className={cn(
+        "relative block w-[294px] h-[239px] md:w-full overflow-hidden cursor-pointer text-left hover:scale-[1.02] hover:shadow-md transition-all duration-200",
+        // 空間頁卡片圓角與共同挑戰卡、探索卡一致（daodao#572）；首頁維持原樣
+        cardRadius
+      )}
     >
       <Theme
-        className="absolute inset-0 w-full h-full rounded-[12px]"
+        className={cn("absolute inset-0 w-full h-full", cardRadius)}
         preserveAspectRatio="xMidYMid slice"
       />
 
@@ -183,7 +207,7 @@ export const InProgressTaskCard = ({
         {/* Check-in Button — always visible at bottom, separated from content */}
         {/* biome-ignore lint/a11y/noStaticElementInteractions: 此處用於阻止事件冒泡到父元素 */}
         <span
-          className={cn("mt-3 shrink-0 block", presentation !== "default" && "flex justify-end")}
+          className={cn("mt-3 shrink-0 block", presentation !== "default" && "w-fit ml-auto")}
           onClick={(e) => {
             e.preventDefault();
             e.stopPropagation();
@@ -212,15 +236,16 @@ export const InProgressTaskCard = ({
                   ? "h-7 w-fit max-w-none gap-[5px] rounded-full px-3 py-0 text-[13px] [&>svg]:size-4"
                   : "w-full sm:max-w-[288px]"
               )}
+              disabled={Boolean(previewHref)}
               practiceId={id}
-              practiceStatus={isCohort && isDraft ? TaskStatus.notStarted : status}
+              practiceStatus={displayStatus}
               lastCheckInDate={lastCheckInDate ?? null}
               startDate={startDate ?? null}
               endDate={endDate ?? null}
               taskTitle={title}
               labelOverride={isCohort ? tCheckIn("button_check_in") : undefined}
-              beforeCheckIn={isCohort && isDraft ? onBeforeCheckIn : undefined}
-              disableBeforeStartDate={isCohort}
+              beforeCheckIn={isCohort ? (isDraft ? onBeforeCheckIn : undefined) : onBeforeCheckIn}
+              disableBeforeStartDate={isCohort || lockBeforeStartDate}
               showIcon
               progressPercentage={progress}
             />

@@ -6,8 +6,8 @@ import { Button, type ButtonProps } from "@daodao/ui/components/button";
 import { Form } from "@daodao/ui/components/form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { isBefore, startOfDay } from "date-fns";
-import { CalendarCheck, Check, ChevronDown, Eye, History, Sparkles } from "lucide-react";
-import { useRef, useState } from "react";
+import { CalendarCheck, Check, Eye, History } from "lucide-react";
+import { useEffect, useRef, useState } from "react";
 import { useForm } from "react-hook-form";
 import { CheckInStatus } from "@/constants/check-in-status";
 import { useCheckInSheet } from "@/hooks/use-check-in-sheet";
@@ -65,7 +65,7 @@ export const CheckInSheetContent = ({
   const form = useForm<CheckInFormValuesType>({
     resolver: zodResolver(createCheckInFormSchema(t, locale, { isEditing })),
     defaultValues: {
-      mood: initialValues?.mood ?? (moodSelectionPosition === "after" ? "neutral" : null),
+      mood: initialValues?.mood ?? null,
       tags: initialValues?.tags ?? [],
       actionObservation: initialDescriptionAnswers.actionObservation,
       nextStep: initialDescriptionAnswers.nextStep,
@@ -75,7 +75,6 @@ export const CheckInSheetContent = ({
 
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [showPreviousCheckIns, setShowPreviousCheckIns] = useState(false);
-  const [showWritingAids, setShowWritingAids] = useState(false);
   const [keptExistingImages, setKeptExistingImages] = useState<string[]>(existingImages ?? []);
 
   const onSubmit = async (values: CheckInFormValuesType) => {
@@ -144,25 +143,7 @@ export const CheckInSheetContent = ({
             <span className="sr-only">{t("tags_required_hint")}</span>
           </h3>
           <TagSelector form={form} />
-          <Button
-            type="button"
-            variant="ghost"
-            aria-expanded={showWritingAids}
-            onClick={() => setShowWritingAids((visible) => !visible)}
-            className="mb-2 h-8 gap-1.5 px-2 text-sm font-medium text-logo-cyan hover:bg-logo-cyan/10 hover:text-logo-cyan"
-          >
-            <Sparkles className="size-4" aria-hidden="true" />
-            {t("writing_aids")}
-            <ChevronDown
-              className={`size-3.5 transition-transform ${showWritingAids ? "rotate-180" : ""}`}
-              aria-hidden="true"
-            />
-          </Button>
-          {showWritingAids && (
-            <div className="mb-3 rounded-xl bg-very-light-gray/60 p-3">
-              <ReflectionQuestion />
-            </div>
-          )}
+          <ReflectionQuestion />
           <DescriptionField form={form} isEditing={isEditing} />
           <MediaUploadField
             form={form}
@@ -212,6 +193,8 @@ interface ICheckInButtonProps
   beforeCheckIn?: () => Promise<boolean>;
   /** 開始日前停用打卡，且不提供提早開始 */
   disableBeforeStartDate?: boolean;
+  /** 掛載後自動開啟打卡表單一次（共用打卡連結使用）；不可打卡時不動作 */
+  autoOpen?: boolean;
   /**
    * 打卡前的進度百分比（用於顯示進度動畫）
    */
@@ -241,6 +224,7 @@ export const CheckInButton = ({
   labelOverride,
   beforeCheckIn,
   disableBeforeStartDate = false,
+  autoOpen = false,
   disabled: disabledProp,
   variant = "secondary",
   className,
@@ -321,6 +305,13 @@ export const CheckInButton = ({
 
     openCheckInSheet();
   };
+
+  const autoOpenedRef = useRef(false);
+  useEffect(() => {
+    if (!autoOpen || autoOpenedRef.current || !canCheckIn) return;
+    autoOpenedRef.current = true;
+    void handleClick();
+  });
 
   // 決定顯示的圖標
   const renderIcon = () => {

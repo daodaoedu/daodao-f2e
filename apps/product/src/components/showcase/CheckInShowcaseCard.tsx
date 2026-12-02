@@ -15,10 +15,11 @@ import { CheckInCard } from "@/components/check-in/display/check-in-card";
 import { CheckInCommentSheetContent } from "@/components/check-in/display/check-in-detail";
 import { ReactionPickerButton } from "@/components/check-in/reactions";
 import type { ApiMoodType } from "@/constants/mood";
-import { MOOD_OPTIONS, mapApiMoodToMoodType } from "@/constants/mood";
+import { MOOD_DISPLAY_OPTIONS, mapApiMoodToMoodType } from "@/constants/mood";
 import { useCardReactions } from "@/hooks/use-card-reactions";
 
 type CheckInShowcaseCardProps = IShowcaseCheckIn & {
+  showCover?: boolean;
   batchReactionData?: BatchReactionItem;
   onReactionMutate?: () => void;
   footer?: React.ReactNode;
@@ -55,6 +56,7 @@ export function CheckInShowcaseCard(props: CheckInShowcaseCardProps) {
     batchReactionData,
     onReactionMutate,
     footer,
+    showCover = true,
   } = props;
 
   const t = useTranslations("common");
@@ -81,8 +83,8 @@ export function CheckInShowcaseCard(props: CheckInShowcaseCardProps) {
     };
   }, [menuOpen]);
 
-  const frontendMood = mapApiMoodToMoodType(mood as ApiMoodType);
-  const moodOption = frontendMood ? MOOD_OPTIONS.find((m) => m.id === frontendMood) : null;
+  const frontendMood = mapApiMoodToMoodType((mood ?? undefined) as ApiMoodType | undefined);
+  const moodOption = frontendMood ? MOOD_DISPLAY_OPTIONS.find((m) => m.id === frontendMood) : null;
   const MoodEmoji = moodOption?.emoji;
   const moodLabel = moodOption && frontendMood ? checkInT(`moods.${frontendMood}`) : null;
 
@@ -154,53 +156,55 @@ export function CheckInShowcaseCard(props: CheckInShowcaseCardProps) {
           - 有進階內容 → 顯示筆記本風格的打卡卡片預覽
           - 無任何內容 → 縮短封面，心情 Emoji 為主角
       */}
-      <div className="relative bg-logo-cyan overflow-hidden">
-        {image_urls && image_urls.length > 0 ? (
-          /* 有照片：直接顯示第一張圖片 */
-          <div className="h-[240px] w-full overflow-hidden">
-            <img
-              src={image_urls[0]}
-              alt={t("checkin_cover")}
-              className="w-full h-full object-cover"
-            />
-          </div>
-        ) : hasContent ? (
-          /* 有內容：顯示打卡卡片預覽（同分享打卡圖樣式） */
-          <div className="max-h-[240px] overflow-hidden pointer-events-none select-none pt-8">
-            <CheckInCard
-              taskTitle={practice.title}
-              date={checkin_date}
-              mood={frontendMood}
-              content={note ?? ""}
-              tags={tags ?? []}
-              images={[]}
-              showTape={false}
-            />
-          </div>
-        ) : (
-          /* 無內容：縮短封面，心情 Emoji 為主角 + 時間戳印章 */
-          <div className="relative flex flex-col items-center justify-center gap-3 py-8 pointer-events-none select-none">
-            <p className="text-white font-semibold text-base px-6 text-center line-clamp-2">
-              {practice.title}
-            </p>
-            {MoodEmoji ? <MoodEmoji className="size-16" /> : <div className="size-16" />}
-            {moodLabel && <p className="text-white/70 text-xs">{moodLabel}</p>}
-            <div
-              className="absolute right-3 bottom-3 anonymous-pro animate-stamp opacity-80"
-              style={{ filter: "brightness(0) invert(1)" }}
-            >
-              <StampSvg width={100} height={100} />
-              <div className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 text-center text-xs font-bold text-white rotate-15 size-10 flex flex-col items-center justify-center">
-                <div>{stampYear}</div>
-                <div>{stampMonthDay}</div>
+      {showCover && (
+        <div className="relative bg-logo-cyan overflow-hidden">
+          {image_urls && image_urls.length > 0 ? (
+            /* 有照片：直接顯示第一張圖片 */
+            <div className="h-[240px] w-full overflow-hidden">
+              <img
+                src={image_urls[0]}
+                alt={t("checkin_cover")}
+                className="w-full h-full object-cover"
+              />
+            </div>
+          ) : hasContent ? (
+            /* 有內容：顯示打卡卡片預覽（同分享打卡圖樣式） */
+            <div className="max-h-[240px] overflow-hidden pointer-events-none select-none pt-8">
+              <CheckInCard
+                taskTitle={practice.title}
+                date={checkin_date}
+                mood={frontendMood}
+                content={note ?? ""}
+                tags={tags ?? []}
+                images={[]}
+                showTape={false}
+              />
+            </div>
+          ) : (
+            /* 無內容：縮短封面，心情 Emoji 為主角 + 時間戳印章 */
+            <div className="relative flex flex-col items-center justify-center gap-3 py-8 pointer-events-none select-none">
+              <p className="text-white font-semibold text-base px-6 text-center line-clamp-2">
+                {practice.title}
+              </p>
+              {MoodEmoji ? <MoodEmoji className="size-16" /> : <div className="size-16" />}
+              {moodLabel && <p className="text-white/70 text-xs">{moodLabel}</p>}
+              <div
+                className="absolute right-3 bottom-3 anonymous-pro animate-stamp opacity-80"
+                style={{ filter: "brightness(0) invert(1)" }}
+              >
+                <StampSvg width={100} height={100} />
+                <div className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 text-center text-xs font-bold text-white rotate-15 size-10 flex flex-col items-center justify-center">
+                  <div>{stampYear}</div>
+                  <div>{stampMonthDay}</div>
+                </div>
               </div>
             </div>
-          </div>
-        )}
+          )}
 
-        {/* 底部漸層：透明 → logo-cyan */}
-        <div className="absolute bottom-0 left-0 right-0 h-20 bg-gradient-to-b from-transparent to-logo-cyan pointer-events-none" />
-      </div>
+          {/* 底部漸層：透明 → logo-cyan */}
+          <div className="absolute bottom-0 left-0 right-0 h-20 bg-gradient-to-b from-transparent to-logo-cyan pointer-events-none" />
+        </div>
+      )}
 
       {/* ======= 下方：社群資訊區（白色） ======= */}
       <div className="bg-white px-5 pt-4 pb-5 flex flex-col gap-4">
@@ -241,11 +245,23 @@ export function CheckInShowcaseCard(props: CheckInShowcaseCardProps) {
 
           {/* 文字內容 */}
           <div className="flex-1 min-w-0 flex flex-col gap-2">
-            <p className="text-sm text-light-gray whitespace-nowrap">{checkin_date}</p>
+            <h3 className="min-w-0 break-words pe-10 text-lg font-bold leading-tight text-text-dark">
+              {user?.name?.trim() || t("anonymous")}
+            </h3>
+            <p className="text-sm text-light-gray">{checkin_date}</p>
             {note ? (
               <p className="text-base text-text-dark line-clamp-2">{note}</p>
             ) : (
               <p className="text-sm text-light-gray">{t("completed_checkin")}</p>
+            )}
+            {!showCover && image_urls?.[0] && (
+              <Link href={`/practices/${practice.id}/check-ins/${id}`} className="w-fit">
+                <img
+                  src={image_urls[0]}
+                  alt={t("checkin_cover")}
+                  className="size-16 rounded-lg object-cover"
+                />
+              </Link>
             )}
           </div>
 
@@ -381,7 +397,9 @@ export function CheckInShowcaseCard(props: CheckInShowcaseCardProps) {
           <div
             className="border-t border-basic-200 pt-3"
             onClick={(e) => e.stopPropagation()}
-            onPointerDown={() => { suppressNextCardClickRef.current = true; }}
+            onPointerDown={() => {
+              suppressNextCardClickRef.current = true;
+            }}
             onMouseDown={(e) => e.stopPropagation()}
           >
             {footer}

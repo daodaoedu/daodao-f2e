@@ -4,6 +4,7 @@ import {
   type ActivityCardItem,
   type FeedItem,
   useFeed,
+  useMyCohorts,
   useMySpaces,
   useReactionsBatch,
 } from "@daodao/api";
@@ -13,12 +14,14 @@ import { useRouter, useSearchParams } from "@daodao/i18n/navigation";
 import { getStorage, StorageEnum, useIsMobile } from "@daodao/shared";
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { CohortQueryScope } from "@/components/cohort/cohort-query-scope";
 import {
   AddTaskFAB,
   buildHomeFeedQuery,
   buildSpaceFilterOptions,
   ExploreRow,
   FeedSpaceFilter,
+  getDefaultCohortFilters,
   parseSpaceFilterParams,
   SPACE_FILTER_PARAM,
   type SpaceFilterValue,
@@ -109,6 +112,14 @@ function reorderFeedItems(items: FeedItem[], currentUserId?: string | null): Fee
 }
 
 export default function HomePage() {
+  return (
+    <CohortQueryScope>
+      <HomeContent />
+    </CohortQueryScope>
+  );
+}
+
+function HomeContent() {
   const router = useRouter();
   const searchParams = useSearchParams();
   const t = useTranslations("dashboard");
@@ -135,17 +146,33 @@ export default function HomePage() {
     tags: searchParams.getAll("tags[]"),
   });
   const [keyword, setKeyword] = useState(searchParams.get("keyword") ?? "");
-  const [spaceFilters, setSpaceFilters] = useState<SpaceFilterValue[]>(() =>
-    parseSpaceFilterParams(searchParams.getAll(SPACE_FILTER_PARAM))
+  const requestedSpaces = useMemo(
+    () =>
+      searchParams.has(SPACE_FILTER_PARAM)
+        ? parseSpaceFilterParams(searchParams.getAll(SPACE_FILTER_PARAM))
+        : undefined,
+    [searchParams]
   );
 
   const { data: mySpacesData, isLoading: isMySpacesLoading } = useMySpaces(!!user);
+  const { data: memberships, isLoading: isMembershipLoading } = useMyCohorts(!!user);
   const spaceFilterOptions = useMemo(
     () => buildSpaceFilterOptions(user ? mySpacesData?.data?.items : undefined),
     [user, mySpacesData]
   );
   const isSpaceFilterOptionsReady =
     !isAuthLoading && (!user || (!isMySpacesLoading && !!mySpacesData));
+  const isFilterLoading =
+    isAuthLoading ||
+    (!!user && (isMySpacesLoading || (requestedSpaces === undefined && isMembershipLoading)));
+  const spaceFilters = useMemo(() => {
+    if (requestedSpaces !== undefined) {
+      return isSpaceFilterOptionsReady
+        ? sanitizeSpaceSelection(requestedSpaces, spaceFilterOptions)
+        : requestedSpaces;
+    }
+    return getDefaultCohortFilters(spaceFilterOptions, memberships?.data ?? []);
+  }, [requestedSpaces, isSpaceFilterOptionsReady, spaceFilterOptions, memberships]);
 
   // Redirect legacy `/?tab=mine` URLs (old bookmarks/history) to the dedicated /mine route.
   useEffect(() => {
@@ -157,42 +184,34 @@ export default function HomePage() {
   }, [searchParams, router]);
 
   const updateUrlParams = useCallback(
-    (kw: string, f: ShowcaseFilterState, spaces: SpaceFilterValue[]) => {
+    (kw: string, f: ShowcaseFilterState, spaces?: SpaceFilterValue[]) => {
       const qs = buildHomeFeedQuery({ keyword: kw, tags: f.tags, spaces });
-      router.replace(qs ? `?${qs}` : HOME_TAB_PATHS.inspire, { scroll: false });
+      window.history.replaceState(null, "", window.location.pathname + (qs ? `?${qs}` : ""));
     },
-    [router]
+    []
   );
 
   const handleSearch = useCallback(
     (value: string) => {
       setKeyword(value);
-      updateUrlParams(value, filters, spaceFilters);
+      updateUrlParams(value, filters, requestedSpaces);
     },
-    [filters, spaceFilters, updateUrlParams]
+    [filters, requestedSpaces, updateUrlParams]
   );
 
   const handleSpaceFilterChange = useCallback(
     (next: SpaceFilterValue[]) => {
-      setSpaceFilters(next);
       updateUrlParams(keyword, filters, next);
     },
     [keyword, filters, updateUrlParams]
   );
 
-  // 上一頁／下一頁或點「主頁」改變網址時，篩選跟著網址走
-  const urlSpaces = searchParams.getAll(SPACE_FILTER_PARAM).join("&");
-  useEffect(() => {
-    const parsed = parseSpaceFilterParams(urlSpaces ? urlSpaces.split("&") : []);
-    setSpaceFilters((prev) => (prev.join("&") === parsed.join("&") ? prev : parsed));
-  }, [urlSpaces]);
-
   // 網址帶著已不再參與（或未登入看不到）的活動課程時，選項載入後移除
   useEffect(() => {
-    if (!isSpaceFilterOptionsReady) return;
-    const sanitized = sanitizeSpaceSelection(spaceFilters, spaceFilterOptions);
-    if (sanitized.length !== spaceFilters.length) handleSpaceFilterChange(sanitized);
-  }, [isSpaceFilterOptionsReady, spaceFilterOptions, spaceFilters, handleSpaceFilterChange]);
+    if (requestedSpaces && requestedSpaces.length !== spaceFilters.length) {
+      handleSpaceFilterChange(spaceFilters);
+    }
+  }, [requestedSpaces, spaceFilters, handleSpaceFilterChange]);
 
   const feedParams = useMemo(
     () => ({
@@ -210,7 +229,7 @@ export default function HomePage() {
     hasMore,
     loadMore,
     isValidating,
-  } = useFeed(feedParams);
+  } = useFeed(isFilterLoading ? null : feedParams);
 
   const orderedFeedItems = useMemo(
     () => reorderFeedItems(feedItems, user?.id),
@@ -328,7 +347,7 @@ export default function HomePage() {
             </div>
           </div>
 
-          {isShowcaseLoading && feedItems.length === 0 ? (
+          {(isFilterLoading || isShowcaseLoading) && feedItems.length === 0 ? (
             <div className="flex flex-col gap-3">
               {[1, 2, 3].map((i) => (
                 <div

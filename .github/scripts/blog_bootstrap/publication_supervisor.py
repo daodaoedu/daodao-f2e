@@ -151,7 +151,13 @@ def bounded_json(path):
 
 
 def phase(base, config, name, seeded=False, recovery=""):
-    if name not in {"seed", "import-only", "public-matrix", "recover"}:
+    if name not in {
+        "seed",
+        "import-only",
+        "public-matrix",
+        "public-refresh",
+        "recover",
+    }:
         raise ValueError("Unknown fixed development operation")
     for folder in ["client", "result"]:
         location = base / folder
@@ -190,6 +196,7 @@ def phase(base, config, name, seeded=False, recovery=""):
                 "seed": 180,
                 "import-only": 300,
                 "public-matrix": 660,
+                "public-refresh": 300,
                 "recover": 360,
             }[name]
         )
@@ -225,6 +232,7 @@ def phase(base, config, name, seeded=False, recovery=""):
         "public-a-all-files",
         "public-b-all-files",
         "public-a-rollback-all-files",
+        "public-refresh-all-files",
         "supervised-recovery-all-files",
     ]
     readbacks = {}
@@ -247,6 +255,14 @@ def publish(base, config):
     return execute_adapter(adapter, base, config)
 
 
+def reviewed_history(config):
+    # Hash-bound provenance from the trusted checkout; older archives carry none.
+    history = config.get("reviewedBaseComposeSha256s", [])
+    if not isinstance(history, list) or len(history) > 256:
+        raise ValueError("Reviewed compose history is malformed")
+    return history
+
+
 def recover_snapshot(adapter, base, config, snapshot, initial, mounting):
     key = "previousId" if snapshot["managedMounts"] else "id"
     previous = initial["summary"][key]
@@ -257,7 +273,11 @@ def recover_snapshot(adapter, base, config, snapshot, initial, mounting):
     configuration_restored = not snapshot.get("configurationTransition")
     if snapshot.get("configurationTransition"):
         try:
-            adapter.restore_previous(snapshot, config["baseComposeSha256"])
+            adapter.restore_previous(
+                snapshot,
+                config["baseComposeSha256"],
+                reviewed_history=reviewed_history(config),
+            )
             configuration_restored = True
         except RECOVERY_ERRORS:
             recovery["configurationRestoreFailed"] = True
@@ -269,7 +289,11 @@ def recover_snapshot(adapter, base, config, snapshot, initial, mounting):
     finally:
         if mounting and not snapshot["managedMounts"]:
             try:
-                adapter.restore_previous(snapshot, config["baseComposeSha256"])
+                adapter.restore_previous(
+                    snapshot,
+                    config["baseComposeSha256"],
+                    reviewed_history=reviewed_history(config),
+                )
                 restored_container = True
             except RECOVERY_ERRORS:
                 recovery["legacyRestoreFailed"] = True
@@ -291,8 +315,21 @@ def recover_snapshot(adapter, base, config, snapshot, initial, mounting):
     )
 
 
+def publication_mode(base):
+    """Mode comes from the hash-verified producer, never from a separate flag."""
+    producer = bounded_json(base / "input/data/producer.json")
+    mode = producer.get("mode", "test")
+    if mode not in ("test", "refresh"):
+        raise ValueError("Unknown development publication mode")
+    return mode
+
+
 def execute_adapter(adapter, base, config):
     snapshot = {**adapter.inspect_container(), "ownedOperationParent": str(base.parent)}
+    mode = publication_mode(base)
+    if mode == "refresh" and not snapshot["managedMounts"]:
+        # A refresh never performs the first legacy-to-managed cutover.
+        raise ValueError("Frontend refresh requires an already-managed website")
     adoption = adapter.classify_adoption(snapshot)
     adapter.verify_base_compose(config["baseComposeSha256"])
     adapter.establish_store()
@@ -325,9 +362,13 @@ def execute_adapter(adapter, base, config):
             snapshot,
             config["baseComposeSha256"],
             (base / "input/nginx.conf").read_bytes(),
+            reviewed_history=reviewed_history(config),
         )
         actual = phase(
-            base, config, "public-matrix", seeded=not snapshot["managedMounts"]
+            base,
+            config,
+            "public-refresh" if mode == "refresh" else "public-matrix",
+            seeded=not snapshot["managedMounts"],
         )
         adapter.record_journal(snapshot, config["producerSha256"], "public-verified")
         return {
