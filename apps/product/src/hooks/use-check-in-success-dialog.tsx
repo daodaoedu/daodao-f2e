@@ -215,18 +215,26 @@ function Step2Animation({ encouragement }: Step2AnimationProps) {
   );
 }
 
-function MoodFollowUp({ onMoodChange }: { onMoodChange?: (mood: MoodTypeValue) => void }) {
+function MoodFollowUp({
+  onMoodChange,
+  disabled,
+  mood,
+}: Readonly<{
+  onMoodChange?: (mood: MoodTypeValue) => void;
+  disabled?: boolean;
+  mood: MoodTypeValue | null;
+}>) {
   const t = useTranslations("check_in");
-  const [mood, setMood] = useState<MoodTypeValue | null>(null);
 
   return (
     <section className="mt-3 rounded-2xl border border-logo-cyan/25 bg-logo-cyan/5 px-3 py-3 shadow-sm">
       <p className="mb-2 text-base font-semibold text-text-dark">{t("mood_follow_up_title")}</p>
       <RadioGroup
+        disabled={disabled}
         value={mood ?? ""}
         onValueChange={(value) => {
+          if (disabled) return;
           const nextMood = value as MoodTypeValue;
-          setMood(nextMood);
           onMoodChange?.(nextMood);
         }}
         className="grid grid-cols-5 gap-1.5"
@@ -271,6 +279,8 @@ interface CheckInSuccessContentProps {
   to: number;
   encouragement?: string;
   onMoodChange?: (mood: MoodTypeValue) => void;
+  disabled?: boolean;
+  mood: MoodTypeValue | null;
 }
 
 function CheckInSuccessContent({
@@ -278,12 +288,14 @@ function CheckInSuccessContent({
   to,
   encouragement,
   onMoodChange,
+  disabled,
+  mood,
 }: CheckInSuccessContentProps) {
   return (
     <>
       <Step1Animation from={from} to={to} />
       <Step2Animation encouragement={encouragement} />
-      <MoodFollowUp onMoodChange={onMoodChange} />
+      <MoodFollowUp onMoodChange={onMoodChange} disabled={disabled} mood={mood} />
     </>
   );
 }
@@ -311,49 +323,76 @@ export function useCheckInSuccessDialog({ from = 0, to = 100 }: UseCheckInSucces
       dynamicFrom?: number,
       dynamicTo?: number,
       encouragement?: string,
-      onMoodChange?: (mood: MoodTypeValue) => void
+      onConfirmMood?: (mood: MoodTypeValue) => Promise<boolean>
     ): Promise<{ value: "complete" | "close"; index: number }> => {
       const finalFrom = dynamicFrom !== undefined ? dynamicFrom : from;
       const finalTo = dynamicTo !== undefined ? dynamicTo : to;
       return new Promise((resolve) => {
-        const complete = () => resolve({ value: "complete", index: 0 });
         let dialogId = "";
+        let selectedMood: MoodTypeValue | null = null;
+        let saving = false;
+        const actions = () => [
+          {
+            label: t("success_complete"),
+            variant: "orange" as const,
+            disabled: selectedMood === null || saving,
+            onClick: complete,
+          },
+        ];
+        const content = () => (
+          <div className="p-4 text-text-dark" aria-busy={saving}>
+            <CheckInSuccessContent
+              from={finalFrom}
+              to={finalTo}
+              encouragement={encouragement}
+              disabled={saving}
+              mood={selectedMood}
+              onMoodChange={(mood) => {
+                if (saving) return;
+                selectedMood = mood;
+                update(dialogId, { actions: actions(), content: content() });
+              }}
+            />
+          </div>
+        );
+        async function complete() {
+          if (selectedMood === null || saving) return false;
+          saving = true;
+          update(dialogId, {
+            actions: actions(),
+            content: content(),
+            dismissible: false,
+            closeOnEscape: false,
+            showCloseButton: false,
+          });
+          try {
+            if (onConfirmMood && !(await onConfirmMood(selectedMood))) return false;
+            resolve({ value: "complete", index: 0 });
+          } catch (error) {
+            // The submit caller reports API errors; unexpected callback rejection must remain retryable.
+            console.error("Check-in mood confirmation failed:", error);
+            return false;
+          } finally {
+            saving = false;
+            update(dialogId, {
+              actions: actions(),
+              content: content(),
+              dismissible: true,
+              closeOnEscape: true,
+              showCloseButton: true,
+            });
+          }
+        }
         const { id } = open({
           title: t("success_title"),
-          content: (
-            <div className="p-4 text-text-dark">
-              <CheckInSuccessContent
-                from={finalFrom}
-                to={finalTo}
-                encouragement={encouragement}
-                onMoodChange={(mood) => {
-                  onMoodChange?.(mood);
-                  update(dialogId, {
-                    actions: [
-                      {
-                        label: t("success_complete"),
-                        variant: "orange",
-                        disabled: false,
-                        onClick: complete,
-                      },
-                    ],
-                  });
-                }}
-              />
-            </div>
-          ),
-          actions: [
-            {
-              label: t("success_complete"),
-              variant: "orange",
-              disabled: true,
-              onClick: complete,
-            },
-          ],
+          content: content(),
+          actions: actions(),
           dismissible: true,
           closeOnEscape: true,
           showCloseButton: true,
-          onClose: () => resolve({ value: "close", index: -1 }),
+          onClose: () => {
+            if (!saving) resolve({ value: "close", index: -1 });
+          },
         });
         dialogId = id;
       });
