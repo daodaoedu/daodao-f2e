@@ -13,6 +13,7 @@ import { formatActivityPeriod, formatCalendarDate } from "@/utils/activity-detai
 import { resolveCohortInvitationState } from "@/utils/cohort-invitation-state";
 import { resolveJoinConsentCopy } from "@/utils/cohort-join-consent";
 import { resolveJoinUnavailableCopy } from "@/utils/cohort-join-unavailable";
+import { toSafeHttpUrl } from "@/utils/safe-url";
 import { CohortQueryScope } from "./cohort-query-scope";
 import { CohortSessionSchedule } from "./cohort-session-schedule";
 
@@ -103,11 +104,11 @@ function CohortJoinContent({ joinToken }: { joinToken: string }) {
             <p className="mt-2 text-sm text-[#78928F]">{t("unavailable_paused_copy")}</p>
           )}
           <p className="mt-4 text-[#5A7B79]">{info.organization.bio || t("unavailable_copy")}</p>
-          {info.organization.externalLink && (
+          {toSafeHttpUrl(info.organization.externalLink) && (
             <a
-              href={info.organization.externalLink}
+              href={toSafeHttpUrl(info.organization.externalLink)}
               target="_blank"
-              rel="noreferrer"
+              rel="noopener noreferrer"
               className="mt-6 inline-flex items-center gap-1 rounded-full bg-[#0D3036] px-5 py-3 font-semibold text-white"
             >
               {t("see_next_cohort")}

@@ -21,6 +21,7 @@ import {
   formatSessionForTimezone,
   resolveParticipantTimezone,
 } from "@/utils/cohort-session-timezone";
+import { toSafeHttpUrl } from "@/utils/safe-url";
 
 interface CohortMeetingCalendarProps {
   sessions: MeetingSessionType[];
@@ -85,6 +86,7 @@ export function CohortMeetingCalendar({
   meetingUrl,
 }: CohortMeetingCalendarProps) {
   const t = useTranslations("cohort");
+  const safeMeetingUrl = toSafeHttpUrl(meetingUrl);
   const eventTimezone = resolveParticipantTimezone(sourceTimezone, undefined);
   const [open, setOpen] = useState(false);
   const [participantTimezone, setParticipantTimezone] = useState<string>();
@@ -183,7 +185,7 @@ export function CohortMeetingCalendar({
           </p>
         )}
 
-        {(location || meetingUrl) && (
+        {(location || safeMeetingUrl) && (
           <div className="mt-3 flex flex-wrap gap-x-4 gap-y-2 text-sm text-text-dark/80 dark:text-foreground/80">
             {location && (
               <span className="inline-flex min-w-0 items-center gap-1.5 [overflow-wrap:anywhere]">
@@ -194,11 +196,11 @@ export function CohortMeetingCalendar({
                 {location}
               </span>
             )}
-            {meetingUrl && (
+            {safeMeetingUrl && (
               <a
-                href={meetingUrl}
+                href={safeMeetingUrl}
                 target="_blank"
-                rel="noreferrer"
+                rel="noopener noreferrer"
                 className="inline-flex items-center gap-1.5 font-medium text-[#0D7773] dark:text-[#8AD9D3] underline-offset-2 hover:underline"
               >
                 <Video className="size-4" aria-hidden="true" />
