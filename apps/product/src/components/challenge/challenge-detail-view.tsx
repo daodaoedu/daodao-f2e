@@ -4,29 +4,25 @@ import type { ChallengeDetailType } from "@daodao/api";
 import { ArrowRightOutlineSvg } from "@daodao/assets";
 import { useTranslations } from "@daodao/i18n";
 import { Link } from "@daodao/i18n/navigation";
+import { Badge } from "@daodao/ui/components/badge";
 import { Button, buttonVariants } from "@daodao/ui/components/button";
 import { cn } from "@daodao/ui/lib/utils";
 import { ArrowLeft, Calendar, CalendarCheck, Info, PencilRuler, Timer, Users } from "lucide-react";
 import { cloneElement } from "react";
-import {
-  ChallengeFlagIcon,
-  ChallengeProgressBar,
-  getChallengeThemeSvg,
-  InspirationDeckIcon,
-} from "@/components/challenge/challenge-visual";
-import {
-  type ExploreBadgeTone,
-  ExploreStatusBadge,
-} from "@/components/explore/explore-status-badge";
+import { InspirationDeckIcon } from "@/components/challenge/challenge-visual";
 import { formatActivityPeriod } from "@/utils/activity-detail";
 import { getChallengeStatusKey } from "@/utils/challenge-card";
 import { type ChallengeDetailCta, getChallengeDetailCta } from "@/utils/challenge-detail";
 import { calculateDaysProgress } from "@/utils/practice-card";
 
-const STATUS_TONE: Record<ChallengeDetailType["runStatus"], ExploreBadgeTone> = {
-  upcoming: "neutral",
-  ongoing: "active",
-  ended: "muted",
+/** 狀態標籤配色與活動介紹頁相同 */
+const STATUS_BADGE: Record<
+  ChallengeDetailType["runStatus"],
+  "very-light-blue" | "default" | "outline-logo"
+> = {
+  upcoming: "very-light-blue",
+  ongoing: "default",
+  ended: "outline-logo",
 };
 
 type ChallengeT = ReturnType<typeof useTranslations<"challenge">>;
@@ -50,7 +46,6 @@ export function ChallengeDetailView({
   onDrawClick,
 }: Readonly<ChallengeDetailViewProps>) {
   const t = useTranslations("challenge");
-  const Theme = getChallengeThemeSvg(challenge.id);
   const daysProgress = calculateDaysProgress(challenge.startDate, challenge.endDate);
   const cta = getChallengeDetailCta(challenge, practiceId);
   const isEnded = challenge.runStatus === "ended";
@@ -72,30 +67,24 @@ export function ChallengeDetailView({
         {t("detail_back")}
       </Link>
 
-      {/* 標題區：沿用卡片的主題背景，讓人認得是同一個挑戰 */}
-      <section className="relative overflow-hidden rounded-[20px] border border-[#E4EAE9]">
-        <Theme
-          aria-hidden="true"
-          className={cn("absolute inset-0 h-full w-full", isEnded && "saturate-[.3] opacity-65")}
-          preserveAspectRatio="xMidYMid slice"
-        />
-        <div className="relative z-10 flex flex-col gap-3 px-5 pt-5 pb-8">
-          <div className="flex items-center gap-1.5">
-            <ExploreStatusBadge
-              label={t(getChallengeStatusKey(challenge.runStatus, challenge.isJoined))}
-              tone={STATUS_TONE[challenge.runStatus]}
-            />
-            <ChallengeFlagIcon />
-          </div>
-          <h1 className="m-0 text-[22px] font-bold leading-[1.35] text-bg-dark min-[481px]:text-2xl">
-            {challenge.displayName}
-          </h1>
-          <p className="m-0 text-sm text-text-dark">{challenge.programName}</p>
+      {/* 狀態＋標題：與活動介紹頁相同，直接放在頁面上 */}
+      <div className="flex flex-col gap-3">
+        <div className="flex items-center gap-2">
+          <Badge
+            variant={STATUS_BADGE[challenge.runStatus]}
+            size="sm"
+            className="border-0 px-2.5 py-[3px] text-xs leading-[18px]"
+          >
+            {t(getChallengeStatusKey(challenge.runStatus, challenge.isJoined))}
+          </Badge>
         </div>
-        <ChallengeProgressBar daysProgress={daysProgress} />
-      </section>
+        <h1 className="m-0 text-[22px] font-bold leading-[1.35] text-bg-dark min-[481px]:text-2xl">
+          {challenge.displayName}
+        </h1>
+        <p className="m-0 text-sm leading-[1.65] text-text-dark">{challenge.programName}</p>
+      </div>
 
-      <div className="grid grid-cols-1 items-start gap-6 md:grid-cols-[minmax(0,1.5fr)_minmax(240px,1fr)]">
+      <div className="grid grid-cols-1 items-start gap-6 md:grid-cols-[minmax(0,1.6fr)_minmax(260px,1fr)]">
         <div className="flex min-w-0 flex-col gap-6">
           <section
             aria-label={t("detail_info_label")}
