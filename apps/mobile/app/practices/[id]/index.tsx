@@ -1,7 +1,7 @@
 import { useCopyPractice } from "@daodao/api";
-import { resolvePracticeDurationDays } from "@daodao/shared/lib/practice-period";
 import DialogOutlineSvg from "@daodao/assets/images/icon/dialog-outline.svg";
 import TagSolidSvg from "@daodao/assets/images/icon/tag-solid.svg";
+import { resolvePracticeDurationDays } from "@daodao/shared/lib/practice-period";
 import {
   Archive,
   BarChart3,
@@ -54,11 +54,11 @@ import {
   useReactions,
   useReactionsList,
 } from "@/hooks/useReactions";
-import type { IShowcasePractice } from "@/hooks/useShowcaseFeed";
 import { useMobileTranslation } from "@/i18n";
 import { useAuth } from "@/providers/AuthProvider";
 import { api } from "@/services/api-client";
 import { runWithErrorAlert } from "@/utils/api-error";
+import { parseShowcaseParam } from "@/utils/showcase-param";
 
 // 狀態標籤配置
 // 狀態徽章配色對齊 product（constants/task-status + Badge variants）：
@@ -295,7 +295,8 @@ export default function PracticeDetailScreen() {
   }, [reactors, displayReactions]);
 
   // Parse showcase data passed from 靈感 tab
-  const showcasePractice = showcaseData ? (JSON.parse(showcaseData) as IShowcasePractice) : null;
+  // 參數可能來自外部 deep link：解析或驗證失敗就忽略，走正常頁面
+  const showcasePractice = parseShowcaseParam(showcaseData, id);
   const isPublicView = showcasePractice != null && showcasePractice.user?.id !== currentUser?.id;
 
   // Public practice view (from 靈感 tab) — check BEFORE loading to avoid waiting for usePractice

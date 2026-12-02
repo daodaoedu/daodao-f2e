@@ -95,7 +95,6 @@ export const PreferencesForm = () => {
   }, [formDefaultValues, preferenceTypes.length, form.reset]);
 
   const handleSubmit = async (values: PreferencesFormValues) => {
-    console.log("Form submit triggered with values:", values);
     setIsSubmitting(true);
 
     try {
@@ -125,8 +124,6 @@ export const PreferencesForm = () => {
         preferences: preferenceItems,
       };
       const response = await updateCurrentUserPreferences(requestData);
-
-      console.log("API response:", response);
 
       // 檢查錯誤
       if (response.error) {

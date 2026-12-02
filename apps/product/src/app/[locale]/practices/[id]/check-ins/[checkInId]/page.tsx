@@ -343,9 +343,8 @@ export default function CheckInDetailPage() {
     practiceData.data.user.id === currentUserData?.data?.id;
   const canEditCheckIn = isOwner && !isCohortAdminView;
 
-  const handleCheckInComplete = (data: unknown) => {
+  const handleCheckInComplete = () => {
     // TODO: 處理打卡資料
-    console.log("Check-in data:", data);
   };
 
   const handleEditComplete = async (data: ICheckInFormData) => {

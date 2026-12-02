@@ -29,17 +29,16 @@ vi.mock("@daodao/ui/components/radio-group", async (importOriginal) => {
   };
 });
 
-function setup() {
+function setup(onConfirmMood = vi.fn().mockResolvedValue(true)) {
   let openSuccessDialog!: ReturnType<typeof useCheckInSuccessDialog>["openSuccessDialog"];
   function Probe() {
     openSuccessDialog = useCheckInSuccessDialog({}).openSuccessDialog;
     return null;
   }
   renderToStaticMarkup(<Probe />);
-  const onMoodChange = vi.fn();
-  const result = openSuccessDialog(25, 50, undefined, onMoodChange);
+  const result = openSuccessDialog(25, 50, undefined, onConfirmMood);
   const markup = renderToStaticMarkup(state.config?.content);
-  return { result, markup, onMoodChange };
+  return { result, markup, onConfirmMood };
 }
 
 function renderCompleteButton() {
@@ -66,12 +65,12 @@ beforeEach(() => {
 
 describe("check-in success mood requirement", () => {
   it("starts with all five moods unselected and the native Complete button disabled", async () => {
-    const { markup, result, onMoodChange } = setup();
+    const { markup, result, onConfirmMood } = setup();
     expect(markup).toContain("mood_follow_up_title");
     expect(markup.match(/aria-checked="false"/g)).toHaveLength(5);
     expect(markup).not.toContain('aria-checked="true"');
     expect(renderCompleteButton()).toContain('disabled=""');
-    expect(onMoodChange).not.toHaveBeenCalled();
+    expect(onConfirmMood).not.toHaveBeenCalled();
     state.config?.onClose?.();
     await expect(result).resolves.toEqual({ value: "close", index: -1 });
   });
@@ -79,13 +78,14 @@ describe("check-in success mood requirement", () => {
   it.each(
     CHECK_IN_MOOD_OPTIONS.map(({ id }) => id)
   )("enables Complete after selecting %s, including neutral", async (mood) => {
-    const { result, onMoodChange } = setup();
+    const { result, onConfirmMood } = setup();
     expect(state.selectMood).toBeTypeOf("function");
     state.selectMood?.(mood);
-    expect(onMoodChange).toHaveBeenCalledExactlyOnceWith(mood);
+    expect(onConfirmMood).not.toHaveBeenCalled();
     expect(state.config?.actions?.[0]?.disabled).toBe(false);
     expect(renderCompleteButton()).not.toContain('disabled=""');
     await state.config?.actions?.[0]?.onClick();
+    expect(onConfirmMood).toHaveBeenCalledExactlyOnceWith(mood);
     state.config?.onClose?.();
     await expect(result).resolves.toEqual({ value: "complete", index: 0 });
   });
@@ -100,5 +100,73 @@ describe("check-in success mood requirement", () => {
     expect(renderCompleteButton()).toContain('disabled=""');
     state.config?.onClose?.();
     await second.result;
+  });
+  it("blocks an unselected completion even if its callback is invoked", async () => {
+    const { result, onConfirmMood } = setup();
+    expect(await state.config?.actions?.[0]?.onClick()).toBe(false);
+    expect(onConfirmMood).not.toHaveBeenCalled();
+    state.config?.onClose?.();
+    await expect(result).resolves.toEqual({ value: "close", index: -1 });
+  });
+
+  it("locks dismissal, moods and completion while saving and ignores repeated clicks", async () => {
+    let finish!: (saved: boolean) => void;
+    const onConfirm = vi.fn(
+      () =>
+        new Promise<boolean>((resolve) => {
+          finish = resolve;
+        })
+    );
+    const { result } = setup(onConfirm);
+    state.selectMood?.("happy");
+    const complete = state.config?.actions?.[0]?.onClick;
+    const pending = complete?.();
+    expect(state.config).toMatchObject({
+      dismissible: false,
+      closeOnEscape: false,
+      showCloseButton: false,
+    });
+    expect(state.config?.actions?.[0]?.disabled).toBe(true);
+    expect(renderToStaticMarkup(state.config?.content)).toContain('aria-busy="true"');
+    const radioButtons = renderToStaticMarkup(state.config?.content).match(
+      /<button[^>]*role="radio"[^>]*>/g
+    );
+    expect(radioButtons).toHaveLength(5);
+    for (const radio of radioButtons ?? []) expect(radio).toContain('disabled=""');
+    state.selectMood?.("neutral");
+    expect(await complete?.()).toBe(false);
+    state.config?.onClose?.();
+    expect(onConfirm).toHaveBeenCalledExactlyOnceWith("happy");
+    finish(true);
+    await pending;
+    await expect(result).resolves.toEqual({ value: "complete", index: 0 });
+  });
+
+  it.each([
+    false,
+    "reject",
+  ])("retains the selected mood and allows retry after %s", async (failure) => {
+    const confirm = vi.fn().mockResolvedValueOnce(false).mockResolvedValueOnce(true);
+    if (failure === "reject")
+      confirm
+        .mockReset()
+        .mockRejectedValueOnce(new Error("callback failed"))
+        .mockResolvedValueOnce(true);
+    const { result } = setup(confirm);
+    const settled = vi.fn();
+    void result.then(settled);
+    state.selectMood?.("neutral");
+    expect(await state.config?.actions?.[0]?.onClick()).toBe(false);
+    expect(settled).not.toHaveBeenCalled();
+    expect(state.config).toMatchObject({
+      dismissible: true,
+      closeOnEscape: true,
+      showCloseButton: true,
+    });
+    expect(state.config?.actions?.[0]?.disabled).toBe(false);
+    expect(renderToStaticMarkup(state.config?.content)).toContain('aria-checked="true"');
+    await state.config?.actions?.[0]?.onClick();
+    expect(confirm.mock.calls).toEqual([["neutral"], ["neutral"]]);
+    await expect(result).resolves.toEqual({ value: "complete", index: 0 });
   });
 });
