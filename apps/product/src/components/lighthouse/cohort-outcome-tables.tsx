@@ -7,6 +7,7 @@ import { cn } from "@daodao/ui/lib/utils";
 import { Info } from "lucide-react";
 import { type PointerEvent as ReactPointerEvent, useState } from "react";
 import { isFirstRowOfPerson } from "./cohort-outcome-rows";
+import { practiceGroupOptionLabels, progressDisplay } from "./focus-comment-logic";
 
 interface CohortOutcomeTablesProps {
   outcome: LighthouseOutcome;
@@ -79,24 +80,34 @@ export function CohortOutcomeTables({
           {outcome.practiceOutcomes.length === 0 && (
             <p className="px-[18px] py-6 text-sm text-[#78928F]">{t("outcome_practices_empty")}</p>
           )}
-          {outcome.practiceOutcomes.map((row) => (
-            <div
-              key={row.title}
-              className={cn(
-                "grid items-center gap-3 border-b border-[#EEF6F5] bg-white px-[18px] py-3.5 text-sm last:border-b-0",
-                PRACTICE_GRID
-              )}
-            >
-              <span className="sticky left-0 z-10 truncate bg-inherit font-bold text-[#0D3036] shadow-[4px_0_6px_-5px_rgba(13,48,54,0.45)]">
-                {row.title}
-              </span>
-              <span>{row.participants}</span>
-              <span>{row.started}</span>
-              <span>{row.completed}</span>
-              <span>{row.checkins}</span>
-              <span>{row.comments}</span>
-            </div>
-          ))}
+          {practiceGroupOptionLabels(outcome.practiceOutcomes).map((option, index) => {
+            const row = outcome.practiceOutcomes[index];
+            if (!row) return null;
+            return (
+              <div
+                key={row.key}
+                className={cn(
+                  "grid items-center gap-3 border-b border-[#EEF6F5] bg-white px-[18px] py-3.5 text-sm last:border-b-0",
+                  PRACTICE_GRID
+                )}
+              >
+                <span className="sticky left-0 z-10 min-w-0 bg-inherit font-bold text-[#0D3036] shadow-[4px_0_6px_-5px_rgba(13,48,54,0.45)]">
+                  <span className="block truncate">{option.label}</span>
+                  {/* 同名不同模板分列（FR-027），以期間協助辨識 */}
+                  {option.period && (
+                    <span className="block text-[11px] font-normal text-[#78928F]">
+                      {option.period}
+                    </span>
+                  )}
+                </span>
+                <span>{row.participants}</span>
+                <span>{row.started}</span>
+                <span>{row.completed}</span>
+                <span>{row.checkins}</span>
+                <span>{row.comments}</span>
+              </div>
+            );
+          })}
         </div>
       </div>
 
@@ -178,75 +189,89 @@ export function CohortOutcomeTables({
               {t("outcome_participants_empty")}
             </p>
           )}
-          {outcome.participantProgress.map((row, index, rows) => {
-            const percent =
-              row.targetCount > 0
-                ? Math.min(100, Math.round((row.completedCount / row.targetCount) * 100))
-                : row.progressPercentage;
-            return (
-              <div
-                key={`${row.userId}-${row.practiceId}`}
-                className={cn(
-                  "grid items-center gap-3 border-b border-[#EEF6F5] bg-white px-[18px] py-3.5 text-sm last:border-b-0",
-                  plain && "gap-2 px-2 text-xs",
-                  PARTICIPANT_GRID
-                )}
-                style={{ gridTemplateColumns: participantGridTemplate }}
-              >
-                <span
-                  className={cn(
-                    "truncate bg-inherit font-bold text-[#0D3036]",
-                    !plain && "sticky left-0 z-10 shadow-[4px_0_6px_-5px_rgba(13,48,54,0.45)]"
-                  )}
-                >
-                  {row.nickname ?? t("learner")}
-                </span>
-                <span className="truncate text-[#0D5B59]">{row.practiceTitle}</span>
-                <div>
-                  <div
-                    className="h-[7px] overflow-hidden rounded-full bg-[#DDEFED]"
-                    aria-hidden="true"
-                  >
-                    <div
-                      className={cn(
-                        "h-full rounded-full",
-                        percent >= 50 ? "bg-[#16B9B3]" : "bg-[#F0B45B]"
-                      )}
-                      style={{ width: `${Math.min(100, percent)}%` }}
-                    />
-                  </div>
-                  <p className="mt-1 text-[11px] text-[#5A7B79]">
-                    {row.targetCount > 0
-                      ? t("outcome_progress_label", {
-                          done: row.completedCount,
-                          goal: row.targetCount,
-                          percent,
-                        })
-                      : t("outcome_progress_no_goal", { done: row.checkinCount })}
-                  </p>
-                </div>
-                {onOpenCheckins && row.checkinCount > 0 ? (
-                  <button
-                    type="button"
-                    className="w-fit text-left font-medium text-[#0D7773] underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-logo-cyan"
-                    aria-label={t("open_checkin_records", { name: row.nickname || t("learner") })}
-                    onClick={() => onOpenCheckins(row)}
-                  >
-                    {t("outcome_checkins_done_value", { count: row.checkinCount })}
-                  </button>
-                ) : (
-                  <span>{t("outcome_checkins_done_value", { count: row.checkinCount })}</span>
-                )}
-                <span>{t("outcome_responses_value", { count: row.responseCount })}</span>
-                <span>
-                  {isFirstRowOfPerson(rows, index) ? (row.publishedCommentCount ?? "—") : ""}
-                </span>
-                <span className="text-[#5A7B79]">
-                  {row.lastActivityAt ? formatDay(row.lastActivityAt) : t("outcome_no_activity")}
-                </span>
-              </div>
+          {(() => {
+            // 同名不同模板的列附期間（FR-027），跟實踐成果表用同一份標籤
+            const periodByGroup = new Map(
+              practiceGroupOptionLabels(outcome.practiceOutcomes).map((option) => [
+                option.key,
+                option.period,
+              ])
             );
-          })}
+            return outcome.participantProgress.map((row, index, rows) => {
+              // FR-019：百分比與進度條沿用實踐詳情頁的 progressPercentage，不以次數相除另算
+              const { percent, barWidth } = progressDisplay(row.progressPercentage);
+              return (
+                <div
+                  key={`${row.userId}-${row.practiceId}`}
+                  className={cn(
+                    "grid items-center gap-3 border-b border-[#EEF6F5] bg-white px-[18px] py-3.5 text-sm last:border-b-0",
+                    plain && "gap-2 px-2 text-xs",
+                    PARTICIPANT_GRID
+                  )}
+                  style={{ gridTemplateColumns: participantGridTemplate }}
+                >
+                  <span
+                    className={cn(
+                      "truncate bg-inherit font-bold text-[#0D3036]",
+                      !plain && "sticky left-0 z-10 shadow-[4px_0_6px_-5px_rgba(13,48,54,0.45)]"
+                    )}
+                  >
+                    {row.nickname ?? t("learner")}
+                  </span>
+                  <span className="min-w-0 text-[#0D5B59]">
+                    <span className="block truncate">{row.practiceTitle}</span>
+                    {periodByGroup.get(row.practiceGroup) && (
+                      <span className="block text-[11px] text-[#78928F]">
+                        {periodByGroup.get(row.practiceGroup)}
+                      </span>
+                    )}
+                  </span>
+                  <div>
+                    <div className="flex items-center gap-2">
+                      <div
+                        className="h-[7px] flex-1 overflow-hidden rounded-full bg-[#DDEFED]"
+                        aria-hidden="true"
+                      >
+                        <div
+                          className={cn(
+                            "h-full rounded-full",
+                            percent >= 50 ? "bg-[#16B9B3]" : "bg-[#F0B45B]"
+                          )}
+                          style={{ width: `${barWidth}%` }}
+                        />
+                      </div>
+                      <span className="shrink-0 text-xs font-semibold text-[#0D3036]">
+                        {t("outcome_progress_label", { percent })}
+                      </span>
+                    </div>
+                    <p className="mt-1 text-[11px] text-[#5A7B79]">
+                      {t("outcome_progress_counts", {
+                        done: row.checkinCount,
+                        goal: row.minimumTargetCount,
+                      })}
+                    </p>
+                  </div>
+                  {onOpenCheckins && row.checkinCount > 0 ? (
+                    <button
+                      type="button"
+                      className="w-fit text-left font-medium text-[#0D7773] underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-logo-cyan"
+                      aria-label={t("open_checkin_records", { name: row.nickname || t("learner") })}
+                      onClick={() => onOpenCheckins(row)}
+                    >
+                      {t("outcome_checkins_done_value", { count: row.checkinCount })}
+                    </button>
+                  ) : (
+                    <span>{t("outcome_checkins_done_value", { count: row.checkinCount })}</span>
+                  )}
+                  <span>{t("outcome_responses_value", { count: row.receivedCommentCount })}</span>
+                  <span>{isFirstRowOfPerson(rows, index) ? row.publishedCommentCount : ""}</span>
+                  <span className="text-[#5A7B79]">
+                    {row.lastActivityAt ? formatDay(row.lastActivityAt) : t("outcome_no_activity")}
+                  </span>
+                </div>
+              );
+            });
+          })()}
         </div>
       </div>
       {plain && (
