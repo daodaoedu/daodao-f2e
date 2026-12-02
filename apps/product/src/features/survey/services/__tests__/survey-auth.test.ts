@@ -54,6 +54,14 @@ describe("問卷管理 API 帶登入狀態（#870／#817）", () => {
     expect(lastInit(fetchMock).credentials).toBe("omit");
   });
 
+  it("公開問卷計數失敗（網路錯誤或 5xx）時不丟錯，填答頁不受影響", async () => {
+    vi.stubGlobal("fetch", vi.fn().mockRejectedValue(new TypeError("Failed to fetch")));
+    await expect(trackView("share-1")).resolves.toBeUndefined();
+
+    vi.stubGlobal("fetch", vi.fn().mockResolvedValue(new Response("oops", { status: 500 })));
+    await expect(trackPartial("share-1", "session-1", 2)).resolves.toBeUndefined();
+  });
+
   it("不從 localStorage 讀 token 放進 Authorization header", async () => {
     // 模擬瀏覽器裡剛好有人放了 accessToken
     const store = new Map([["accessToken", "leaked-token"]]);
