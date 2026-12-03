@@ -16,6 +16,9 @@ const expectedStorageKeys: Record<keyof typeof StorageEnum, string> = {
   LighthouseSidebarCollapsed: "_lighthousesidebarcollapsed",
   ChatPinBannerDismissed: "_chatpinbannerdismissed",
   PracticeExpectationHintSeen: "_practiceexpectationhintseen",
+  PracticeSummaryPocCelebrationSeen: "_practicesummarypoccelebrationseen",
+  PracticeSummaryPocReflection: "_practicesummarypocreflection",
+  PracticeSummaryPocShare: "_practicesummarypocshare",
 };
 
 describe("getStorageKey", () => {
