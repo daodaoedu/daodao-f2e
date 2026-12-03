@@ -9,6 +9,10 @@ interface UsePracticeSummaryImageOptions {
   practiceName: string;
   /** 圖片生成超時時間（毫秒），預設 10000 */
   timeout?: number;
+  /** 圖片擷取的最低倍率 */
+  minScale?: number;
+  /** 重新擷取失敗時保留上一張預覽 */
+  retainImageOnError?: boolean;
 }
 
 interface UsePracticeSummaryImageReturn {
@@ -52,6 +56,8 @@ const sanitizeFilename = (name: string): string => {
 export const usePracticeSummaryImage = ({
   practiceName,
   timeout = 10000,
+  minScale,
+  retainImageOnError = false,
 }: UsePracticeSummaryImageOptions): UsePracticeSummaryImageReturn => {
   const t = useTranslations("practice");
   const summaryCardRef = useRef<HTMLDivElement | null>(null);
@@ -84,7 +90,7 @@ export const usePracticeSummaryImage = ({
     }, timeout);
 
     try {
-      const result = await captureElementAsImage(summaryCardRef.current);
+      const result = await captureElementAsImage(summaryCardRef.current, undefined, minScale);
 
       // 清除超時計時器
       clearTimeout(timeoutId);
@@ -96,7 +102,7 @@ export const usePracticeSummaryImage = ({
 
       if (!result) {
         setError(t("summary_image_error_generation_failed"));
-        setImageData(null);
+        if (!retainImageOnError) setImageData(null);
         return null;
       }
 
@@ -113,7 +119,7 @@ export const usePracticeSummaryImage = ({
 
       const errorMessage = err instanceof Error ? err.message : t("summary_image_error_unknown");
       setError(errorMessage);
-      setImageData(null);
+      if (!retainImageOnError) setImageData(null);
       return null;
     } finally {
       // 只有在未取消時才設置 isGenerating 為 false
@@ -121,7 +127,7 @@ export const usePracticeSummaryImage = ({
         setIsGenerating(false);
       }
     }
-  }, [timeout, t]);
+  }, [timeout, minScale, retainImageOnError, t]);
 
   /**
    * 下載圖片

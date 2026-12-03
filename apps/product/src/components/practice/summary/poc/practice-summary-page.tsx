@@ -25,7 +25,7 @@ import {
 import { useEffect, useMemo, useRef, useState } from "react";
 import { BackgroundAnimation } from "@/components/layout";
 import { WithLayoutFrame } from "@/components/layout/with-layout-frame";
-import { usePracticeSummaryImage } from "./hooks/use-practice-summary-image";
+import { usePracticeSummaryImage } from "../hooks";
 import { PracticeSummaryCalendar } from "./practice-summary-calendar";
 import { PracticeSummaryCard } from "./practice-summary-card";
 import { PracticeSummaryPhotos } from "./practice-summary-photos";
@@ -181,6 +181,8 @@ export function PracticeSummaryPocPage({
   const { summaryCardRef, isGenerating, generateImage, imageData, downloadImage } =
     usePracticeSummaryImage({
       practiceName: summary.practiceName,
+      minScale: 4,
+      retainImageOnError: true,
     });
 
   // biome-ignore lint/correctness/useExhaustiveDependencies: Recapture the rendered card after presentation changes.
