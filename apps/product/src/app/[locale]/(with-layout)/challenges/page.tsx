@@ -49,7 +49,7 @@ export default function ChallengesPage() {
   const t = useTranslations("challenge");
   const router = useRouter();
   const pathname = usePathname();
-  const { data: currentUser } = useCurrentUser();
+  const { data: currentUser, isLoading: isCurrentUserLoading } = useCurrentUser();
   const { data, isLoading, mutate } = useChallenges();
   // 探索列表不含自動複製的實踐 id；登入時從「我參加的挑戰」補上，讓已加入的卡片能點進實踐頁打卡
   const { data: mineData, mutate: mutateMine } = useMyChallenges(Boolean(currentUser));
@@ -79,6 +79,7 @@ export default function ChallengesPage() {
   const sections = useMemo(() => groupByRunStatus(filtered), [filtered]);
 
   const handleJoinClick = (challenge: ChallengeSummaryType) => {
+    if (isCurrentUserLoading) return;
     if (!currentUser) {
       router.push(`/auth/login?redirect=${encodeURIComponent(pathname)}`);
       return;
@@ -152,6 +153,7 @@ export default function ChallengesPage() {
                   key={challenge.id}
                   challenge={challenge}
                   onJoinClick={handleJoinClick}
+                  joinPending={isCurrentUserLoading}
                   onDrawClick={(target) => setDrawTarget(target.id)}
                   practiceId={practiceIdByChallenge.get(challenge.id)}
                   href={getExploreChallengeCardHref(
