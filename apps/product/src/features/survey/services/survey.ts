@@ -1,4 +1,9 @@
-import { apiErrorFromBody, getPublicSurvey, submitPublicSurvey } from "@daodao/api";
+import {
+  apiErrorFromBody,
+  getPublicSurvey,
+  submitPublicSurvey,
+  unauthorizedHandler,
+} from "@daodao/api";
 import type { AIGenerateInput, CreateSurveyInput, SubmitResponseInput } from "../schema";
 import type {
   AIGenerateResponse,
@@ -374,7 +379,9 @@ export async function generateAnalytics(surveyId: string): Promise<SurveyAnalyti
 }
 
 export async function trackView(shareId: string): Promise<void> {
-  await api(`/surveys/public/${shareId}/views`, { method: "POST" }).catch(() => {});
+  await api(`/surveys/public/${shareId}/views`, { method: "POST" }, { anonymous: true }).catch(
+    () => {}
+  );
 }
 
 export async function trackPartial(
@@ -382,10 +389,14 @@ export async function trackPartial(
   sessionKey: string,
   lastPosition: number
 ): Promise<void> {
-  await api(`/surveys/public/${shareId}/partial`, {
-    method: "POST",
-    body: JSON.stringify({ session_key: sessionKey, last_position: lastPosition }),
-  }).catch(() => {});
+  await api(
+    `/surveys/public/${shareId}/partial`,
+    {
+      method: "POST",
+      body: JSON.stringify({ session_key: sessionKey, last_position: lastPosition }),
+    },
+    { anonymous: true }
+  ).catch(() => {});
 }
 
 export async function deleteResponse(surveyId: string, responseId: string): Promise<void> {
@@ -433,22 +444,23 @@ export async function generateSurveyQuestions(input: AIGenerateInput): Promise<A
 // Fetch client
 // ---------------------------------------------------------------------------
 
-async function api<T>(path: string, options: RequestInit = {}): Promise<T> {
+async function api<T>(
+  path: string,
+  options: RequestInit = {},
+  { anonymous = false }: { anonymous?: boolean } = {}
+): Promise<T> {
   const baseUrl = `${process.env.NEXT_PUBLIC_API_URL ?? ""}/api/v1`;
+  const url = `${baseUrl}${path.startsWith("/") ? "" : "/"}${path}`;
   const headers: Record<string, string> = {
     "Content-Type": "application/json",
     ...(options.headers as Record<string, string>),
   };
 
-  if (typeof window !== "undefined") {
-    const token = localStorage.getItem("accessToken");
-    if (token) headers["Authorization"] = `Bearer ${token}`;
-  }
-
-  const res = await fetch(`${baseUrl}${path.startsWith("/") ? "" : "/"}${path}`, {
-    ...options,
-    headers,
-  });
+  // 登入狀態走 HttpOnly cookie；經共用 client 的 wrapFetch 會帶 cookie，401 時刷新後重試。
+  // 公開問卷的匿名計數不帶 cookie，避免把填答者身分綁到瀏覽紀錄。
+  const res = anonymous
+    ? await fetch(url, { ...options, headers, credentials: "omit" })
+    : await unauthorizedHandler.wrapFetch(url, { ...options, headers, credentials: "include" });
 
   if (!res.ok) {
     // 拋出結構化 ApiError，畫面透過 useServerErrorMessage 顯示 server 訊息，不露出原始 body（#525）

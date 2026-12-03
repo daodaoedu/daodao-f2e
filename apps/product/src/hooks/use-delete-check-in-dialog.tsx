@@ -39,7 +39,7 @@ export function useDeleteCheckInDialog() {
   const { openWarningDialog } = useDialog();
 
   const openDeleteDialog = useCallback(
-    async (checkInId: string): Promise<DeleteCheckInResult> => {
+    async (_checkInId: string): Promise<DeleteCheckInResult> => {
       // 先顯示確認對話框
       const result = await openWarningDialog({
         title: t("delete_dialog_title"),
@@ -59,7 +59,6 @@ export function useDeleteCheckInDialog() {
       // 用戶確認刪除，顯示 toast 並返回 Promise
       return new Promise<DeleteCheckInResult>((resolve) => {
         const handleDelete = () => {
-          console.log(checkInId);
           resolve(DeleteCheckInResult.Deleted);
         };
 
