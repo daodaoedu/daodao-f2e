@@ -67,7 +67,10 @@ html.dark-nav .btn-cta{background:var(--primary-lighter);color:var(--bg-dark)}
 .hero-copy{position:relative}
 .hero h1{font-size:clamp(1.65rem,1.1rem + 2.4vw,3.1rem);color:var(--bg-dark);margin-block:16px 20px;text-wrap:pretty}
 .hero h1 span{color:var(--primary-darker);display:block}
-.cta-row{display:flex;flex-wrap:wrap;gap:12px;margin-top:30px}
+.cta-row{display:flex;flex-wrap:wrap;align-items:center;gap:12px 16px;margin-top:30px}
+.cta-note{font-size:var(--s-1);color:var(--text-muted)}
+.hero-quote .hq-body{padding:20px 22px 8px}
+.hero-quote .hq-text{margin-top:12px;font-size:var(--s1);line-height:1.7;color:var(--bg-dark);font-weight:500}
 .hero-shapes{position:absolute;inset:0;overflow:hidden;pointer-events:none;z-index:0}
 .hero-shapes img{position:absolute;left:0;top:0;width:100%;height:100%;object-fit:cover;object-position:left top;opacity:.85;pointer-events:none}
 .hero-visual{position:relative;overflow:visible}.frame{background:var(--white);border:1px solid var(--bg-gray);border-radius:20px;box-shadow:0 30px 60px -30px rgba(13,48,54,.28);overflow:hidden;min-width:0}
@@ -359,10 +362,11 @@ footer .wrap{max-width:1200px;margin-inline:auto;padding-inline:clamp(16px,5vw,4
     <div class="wrap">
       <div class="hero-copy">
         <p class="eyebrow">陪伴參與者的導師與教練</p>
-        <h1>讓專業陪伴延續到日常，<span>支持更多人持續成長。</span></h1>
-        <p class="lede">我們幫助導師和教練，能更輕鬆了解參與者的進度、想法和給予回饋。讓參與者的成長延續在日常，也讓教練、導師的專業服務走得更長遠。</p>
+        <h1>讓專業陪伴，<span>延續到日常。</span></h1>
+        <p class="lede">參與者記下這週試了什麼，你在下次會談前就能知道，哪些事值得接著聊。</p>
         <div class="cta-row">
-          <a class="btn btn-orange btn-huge" href="#tutorial">申請免費試用 →</a>
+          <a class="btn btn-orange btn-huge" href="#tutorial">申請免費試用</a>
+          <span class="cta-note">Beta 期間，島島專人協助</span>
         </div>
       </div>
       <div class="hero-visual">
@@ -372,16 +376,13 @@ footer .wrap{max-width:1200px;margin-inline:auto;padding-inline:clamp(16px,5vw,4
           <div class="hv-av hv-s2"><img src="/assets/landing-page/person-2.webp" alt="參與者" width="60" height="60"></div>
           <div class="hv-av hv-s3"><img src="/assets/landing-page/person-3.webp" alt="參與者" width="60" height="60"></div>
         </div>
-        <div class="frame" role="img" aria-label="燈塔今日焦點示意">
+        <div class="frame hero-quote" role="img" aria-label="打卡心得示意">
           <div class="frame-top"><strong>信念改寫陪跑營 · 第 3 梯</strong></div>
-          <div class="tabs" aria-hidden="true"><span class="tab">儀表板</span><span class="tab">名單</span><span class="tab on">今日焦點</span><span class="tab">動態</span></div>
-          <span class="focus-label" aria-hidden="true">查看近期紀錄，決定是否主動關心</span>
-          <div class="focus-preview" aria-hidden="true">
-            <div class="focus-row fr-anim-1"><div><div class="name">晴</div><div style="font-size:.72rem;color:var(--text-muted)">每日覺察 21 天</div></div><div style="display:flex;align-items:center;gap:8px"><span class="days">4 天前打卡</span><span class="act">查看紀錄</span></div></div>
-            <div class="focus-row fr-anim-2"><div><div class="name">庭</div><div style="font-size:.72rem;color:var(--text-muted)">信念改寫練習</div></div><div style="display:flex;align-items:center;gap:8px"><span class="days">6 天前打卡</span><span class="act">查看紀錄</span></div></div>
-            <div class="focus-row fr-anim-3" style="border-color:var(--primary-lightest);background:var(--primary-palest)"><div><div class="name">小安</div><div style="font-size:.72rem;color:var(--text-muted)">信念改寫練習 · 今天打卡了</div></div><div style="display:flex;align-items:center;gap:8px"><span style="font-size:.72rem;font-weight:600;color:var(--mint-chip-text)">值得慶祝</span><span class="act" style="background:var(--bg-dark)">送出訊息</span></div></div>
+          <div class="hq-body">
+            <div class="uc-checkin-meta"><span class="uc-avatar">安</span><span class="uc-checkin-name">小安</span><span class="uc-checkin-date">今天</span></div>
+            <p class="hq-text">「今天主管問我意見，我第一次沒先說『不好意思』。」</p>
           </div>
-          <div style="padding:0 18px 16px;font-size:.72rem;color:var(--light-gray)">使用情境示意</div>
+          <div style="padding:0 22px 16px;font-size:.72rem;color:var(--light-gray)">使用情境示意</div>
         </div>
       </div>
     </div>
@@ -441,9 +442,9 @@ footer .wrap{max-width:1200px;margin-inline:auto;padding-inline:clamp(16px,5vw,4
     <div class="wrap">
       <div class="sec-head center"><p class="eyebrow">為每一段用心的陪跑，提供剛剛好的支持</p><h2 id="v-title" class="h2">從看見進展，到持續陪伴</h2></div>
       <div class="pillar-grid">
-        <div class="pillar"><span class="ic"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="6" y="3" width="13" height="18" rx="2"/><path d="M4 7h3M4 12h3M4 17h3M10 8h5M10 12h5"/></svg></span><h3>找得到紀錄</h3><p>參與者的打卡與實踐心得集中保存，不再被 LINE 訊息淹沒。誰做了什麼、遇到哪些困難，都有跡可循。</p></div>
-        <div class="pillar"><span class="ic"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 4h10v7H8l-4 3z"/><path d="M14 8h6v8l-3-2h-6v-3"/></svg></span><h3>接得上回饋</h3><p>隨時回顧參與者先前的實踐與心得，不必每次交流都重新了解近況，讓每一次回饋都能接續上一次的成長。</p></div>
-        <div class="pillar"><span class="ic"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6 19v-4M12 19V10M18 19V5"/></svg></span><h3>看得見參與</h3><p>透過打卡紀錄與實踐進度，掌握參與者的投入情況。留意誰持續前進、誰暫時停下腳步，讓支持更有方向。</p></div>
+        <div class="pillar"><span class="ic"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="6" y="3" width="13" height="18" rx="2"/><path d="M4 7h3M4 12h3M4 17h3M10 8h5M10 12h5"/></svg></span><h3>找得到紀錄</h3><p>打卡與心得集中在同一處，想找誰寫了什麼，一下就找到。</p></div>
+        <div class="pillar"><span class="ic"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 4h10v7H8l-4 3z"/><path d="M14 8h6v8l-3-2h-6v-3"/></svg></span><h3>接得上回饋</h3><p>會談前，翻到對方上次的練習，接著聊這次試得如何。</p></div>
+        <div class="pillar"><span class="ic"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6 19v-4M12 19V10M18 19V5"/></svg></span><h3>看得見參與</h3><p>一眼看出誰持續前進、誰停了一陣子，知道該先關心誰。</p></div>
       </div>
     </div>
   </section>
@@ -462,17 +463,11 @@ footer .wrap{max-width:1200px;margin-inline:auto;padding-inline:clamp(16px,5vw,4
         <div class="case-story">
           <p class="case-for">實作班・訓練營・企業包班</p>
           <h3>讓每一堂課的學習，都能累積成看得見的成果</h3>
-          <ul class="ticks">
-            <li><div><strong>安排實作任務</strong><small>依照課程節奏安排每階段的練習，讓參與者知道下一步可以做什麼。</small></div></li>
-            <li><div><strong>掌握參與者進度</strong><small>透過參與者的實踐紀錄，了解參與情形與遇到的困難。</small></div></li>
-            <li><div><strong>累積成果與回饋</strong><small>整理每次練習的發現，作為導師回饋及成果分享的依據。</small></div></li>
-          </ul>
         </div>
         <div class="uc-visual" aria-hidden="true">
           <div class="case-ex" style="margin-bottom:14px"><span class="case-ex-label">情境範例</span><strong>21 天 AI 工作應用實作班</strong></div>
           <div class="uc-mock-bar"><span class="dot"></span><span class="dot"></span><span class="uc-mock-title">近期打卡心得</span><span class="uc-mock-badge">本週 14 人打卡</span></div>
           <div class="uc-checkin-card"><div class="uc-checkin-meta"><span class="uc-avatar">安</span><span class="uc-checkin-name">小安</span><span class="uc-checkin-date">昨天</span></div><p class="uc-checkin-text">試著用 AI 幫我整理每週工作回顧，節省了將近一個小時，但發現提示詞還要再調整。</p><span class="uc-checkin-tag">#提示詞練習</span></div>
-          <div class="uc-checkin-card"><div class="uc-checkin-meta"><span class="uc-avatar">B</span><span class="uc-checkin-name">Benson</span><span class="uc-checkin-date">2 天前</span></div><p class="uc-checkin-text">把 AI 整理的結果給主管看，他有點驚訝。第一次覺得這個工具真的能用在工作上。</p><span class="uc-checkin-tag">#職場應用</span></div>
         </div>
       </div>
       <!-- Panel 2 -->
@@ -480,18 +475,11 @@ footer .wrap{max-width:1200px;margin-inline:auto;padding-inline:clamp(16px,5vw,4
         <div class="case-story">
           <p class="case-for">團體教練・學習陪跑・成長計畫</p>
           <h3>每一次會談之間，也能持續陪伴參與者前進</h3>
-          <p>陪跑的價值，不只在定期會談的那一小時。透過實踐紀錄與反思分享，你可以持續了解參與者的行動與變化，在下一次會談前掌握需要討論的重點，讓支持更貼近每個人的真實需求。</p>
-          <ul class="ticks">
-            <li><div><strong>建立行動節奏</strong><small>將每週討論的方向轉化成可實踐的小任務，協助參與者持續嘗試。</small></div></li>
-            <li><div><strong>看見過程中的變化</strong><small>從實踐回報與心得，了解參與者的進展、卡關與新發現。</small></div></li>
-            <li><div><strong>讓會談更有焦點</strong><small>運用累積的紀錄進行回顧與討論，給予更有脈絡的支持。</small></div></li>
-          </ul>
         </div>
         <div class="uc-visual" aria-hidden="true">
           <div class="case-ex" style="margin-bottom:14px"><span class="case-ex-label">情境範例</span><strong>8 週專業成長陪跑計畫</strong></div>
           <div class="uc-mock-bar"><span class="dot"></span><span class="dot"></span><span class="uc-mock-title">近期打卡心得</span><span class="uc-mock-badge">本週 5 人打卡</span></div>
           <div class="uc-checkin-card"><div class="uc-checkin-meta"><span class="uc-avatar">吉</span><span class="uc-checkin-name">百事大吉</span><span class="uc-checkin-date">2 天前</span></div><p class="uc-checkin-text">這週終於開口跟主管說了，沒想到比預期順利。還是很緊張，但說完感覺鬆了一口氣。</p><span class="uc-checkin-tag">#職場溝通</span></div>
-          <div class="uc-checkin-card"><div class="uc-checkin-meta"><span class="uc-avatar">雅</span><span class="uc-checkin-name">雅婷</span><span class="uc-checkin-date">3 天前</span></div><p class="uc-checkin-text">卡在要不要換工作這個問題上，試著把想法寫下來，發現自己其實還有很多沒釐清的地方。</p><span class="uc-checkin-tag">#轉職思考</span></div>
         </div>
       </div>
       <!-- Panel 3 -->
@@ -499,30 +487,23 @@ footer .wrap{max-width:1200px;margin-inline:auto;padding-inline:clamp(16px,5vw,4
         <div class="case-story">
           <p class="case-for">企業內訓・主題工作坊・培訓活動</p>
           <h3>工作坊結束後，才是學習真正開始的地方</h3>
-          <p>一場精彩的工作坊，未必能讓參與者回到生活或職場後持續應用。將課堂上的收穫轉化為後續實踐任務，透過定期回報與階段回顧，幫助參與者把當下的啟發，逐步帶回真實情境。</p>
-          <ul class="ticks">
-            <li><div><strong>延伸課後行動</strong><small>將工作坊中的練習延伸為課後任務，讓參與者有機會實際應用。</small></div></li>
-            <li><div><strong>追蹤實際應用情形</strong><small>透過打卡與心得紀錄，了解參與者如何嘗試，以及遇到了哪些問題。</small></div></li>
-            <li><div><strong>回顧學習收穫</strong><small>整理實踐過程中的成果與反思，作為後續交流與課程優化的參考。</small></div></li>
-          </ul>
         </div>
         <div class="uc-visual" aria-hidden="true">
           <div class="case-ex" style="margin-bottom:14px"><span class="case-ex-label">情境範例</span><strong>AI 工具應用工作坊 ＋ 4 週實踐</strong></div>
           <div class="uc-mock-bar"><span class="dot"></span><span class="dot"></span><span class="uc-mock-title">近期打卡心得</span><span class="uc-mock-badge">本週 19 人打卡</span></div>
           <div class="uc-checkin-card"><div class="uc-checkin-meta"><span class="uc-avatar">雅</span><span class="uc-checkin-name">雅婷</span><span class="uc-checkin-date">昨天</span></div><p class="uc-checkin-text">工作坊學的提示詞架構終於在開會前用上了，整理出一份摘要給老闆看，省了很多來回確認。</p><span class="uc-checkin-tag">#職場應用</span></div>
-          <div class="uc-checkin-card"><div class="uc-checkin-meta"><span class="uc-avatar">岑</span><span class="uc-checkin-name">岑岑</span><span class="uc-checkin-date">3 天前</span></div><p class="uc-checkin-text">試了三次還是覺得輸出太制式，不知道是我問的方式有問題還是工具本身限制。</p><span class="uc-checkin-tag">#卡關記錄</span></div>
         </div>
       </div>
     </div>
   </section>
   <section aria-labelledby="s-title">
-    <div class="wrap"><div class="stance"><div style="display:grid;gap:14px"><p class="eyebrow">我們的堅持</p><h2 id="s-title" class="h2">見證，而不是比較</h2><p>陪跑談的是很私密的改變。我們刻意不把參與者變成分數，因為被比較的人，最先停下來的就是那些最需要被陪伴的人。燈塔只告訴你事實，怎麼陪，由你決定。</p></div><div class="nots"><div><s>排行榜</s><b>每個人照自己的節奏走</b></div><div><s>連續天數</s><b>斷了不用重來</b></div><div><s>掉隊、風險標籤</s><b>只寫「距離上次打卡 4 天」</b></div><div><s>活躍度分數</s><b>只顯示人數，不顯示百分比</b></div></div></div></div>
+    <div class="wrap"><div class="stance"><div style="display:grid;gap:14px"><p class="eyebrow">我們的堅持</p><h2 id="s-title" class="h2">見證，而不是比較</h2><p>燈塔只告訴你事實，怎麼陪，由你決定。</p></div><div class="nots"><div><s>排行榜</s><b>每個人照自己的節奏走</b></div><div><s>連續天數</s><b>斷了不用重來</b></div><div><s>掉隊、風險標籤</s><b>只寫「距離上次打卡 4 天」</b></div><div><s>活躍度分數</s><b>只顯示人數，不顯示百分比</b></div></div></div></div>
   </section>
   <section id="pilot" class="white-band" aria-labelledby="pi-title">
     <div class="wrap pilot">
       <div>
         <div class="sec-head" style="margin-bottom:0"><p class="eyebrow">免費試用方案</p><h2 id="pi-title" class="h2">免費試用一整梯，島島陪你一起帶</h2><p class="lede">適合正在籌備下一梯團體陪跑的導師與教練。本季名額有限，試用期間不收費；正式收費前會提前通知。</p></div>
-        <ul class="plist"><li><span class="k">開始前</span><div>由島島團隊協助設定系列、場次與行動任務，你專心準備課程內容。</div></li><li><span class="k">陪跑中</span><div>整梯免費使用燈塔、群組聊天與今日焦點。遇到卡關，直接找島島團隊。</div></li><li><span class="k">結業後</span><div>一起回顧儀表板，聽你說哪裡要改。你的意見會直接影響島島接下來做什麼。</div></li></ul>
+        <ul class="plist"><li><span class="k">開始前</span><div>島島團隊協助你完成設定。</div></li><li><span class="k">陪跑中</span><div>整梯免費試用，遇到卡關直接找島島。</div></li><li><span class="k">結業後</span><div>一起回顧這一梯，聽你說哪裡要改。</div></li></ul>
         <img src="/assets/landing-page/staircase.svg" alt="" aria-hidden="true" style="width:min(280px,100%);margin-top:16px;display:block">
       </div>
       <form id="pilot-form" novalidate>
@@ -541,9 +522,7 @@ footer .wrap{max-width:1200px;margin-inline:auto;padding-inline:clamp(16px,5vw,4
       <div class="sec-head center"><h2 id="q-title" class="h2">常見問題</h2></div>
       <div class="faq">
         <details><summary>參與者的打卡，誰看得到？</summary><p>打卡只在這個場次裡流通，導師與教練、以及共同管理者可以在燈塔看到全部打卡紀錄。場次要不要出現在探索頁面、要不要開放邀請連結，都由你決定。</p></details>
-        <details><summary>島島會幫我替參與者打分數或排名嗎？</summary><p>不會。燈塔只顯示人數與事實，例如「本週有打卡的人數」「距離上次打卡 4 天」。</p></details>
         <details><summary>他們還能繼續用 LINE 嗎？</summary><p>完全沒問題。很多導師在開始時讓 LINE 群繼續放公告，打卡和回饋放進燈塔，慢慢熟悉之後再調整。</p></details>
-        <details><summary>課程結束後，聊天室和紀錄會怎樣？</summary><p>群組聊天在課程結束後仍然可以繼續聊，參與者的打卡紀錄也會留著。下一梯是新的場次。</p></details>
         <details><summary>參與者需要另外註冊嗎？</summary><p>需要一個島島帳號。收到邀請信或點邀請連結就能加入，加入後自動進到聊天室。</p></details>
         <details><summary>怎麼收費？</summary><p>試用期間整梯免費，由島島團隊協助設定。正式方案確定後會在開始收費前先通知你。</p></details>
       </div>
@@ -565,11 +544,11 @@ footer .wrap{max-width:1200px;margin-inline:auto;padding-inline:clamp(16px,5vw,4
 <main>
   <section aria-labelledby="h-title">
     <div class="wrap">
-      <div class="sec-head center"><p class="eyebrow">怎麼開始</p><h2 id="h-title" class="h2">三步驟，讓陪伴歷程更清楚</h2></div>
+      <div class="sec-head center"><p class="eyebrow">怎麼開始</p><h2 id="h-title" class="h2">怎麼用燈塔帶一梯陪跑？</h2></div>
       <div class="steps">
-        <div class="step"><span class="n">1</span><h3>設定活動與行動任務</h3><p>建立系列與場次，設定日期和互動方式，加入這一梯要練的行動任務。</p></div>
-        <div class="step"><span class="n">2</span><h3>邀請參與者加入</h3><p>貼上 Email 名單或上傳 CSV 寄出邀請，參與者加入後自動進到群組聊天。</p></div>
-        <div class="step"><span class="n">3</span><h3>查看紀錄，接續回饋</h3><p>儀表板看整體，今日焦點看個人近期紀錄，對話前查看打卡脈絡。</p></div>
+        <div class="step"><span class="n">1</span><h3>設定練習</h3><p>選好日期，寫下這一梯要一起嘗試的小任務。</p></div>
+        <div class="step"><span class="n">2</span><h3>邀請參與者</h3><p>分享邀請連結，讓大家加入後記下每次練習的發現。</p></div>
+        <div class="step"><span class="n">3</span><h3>接續回饋</h3><p>下次會談前，看看對方試了什麼，接著聊遇到的困難。</p></div>
       </div>
     </div>
   </section>
@@ -578,17 +557,11 @@ footer .wrap{max-width:1200px;margin-inline:auto;padding-inline:clamp(16px,5vw,4
       <div class="sec-head"><p class="eyebrow">燈塔管理</p><h2 id="feat-title" class="h2">看見一群人如何持續往前</h2><p class="lede" style="max-width:36em">燈塔是帶領人的後台。它不是用來監控誰的，而是回答你在陪跑時最常想問的幾件事。</p></div>
       <div class="features">
         <!-- 儀表板 -->
-        <div class="feature">
+        <div class="feature" data-k="dashboard">
           <div class="copy">
-            <p class="q-tag">這群人整體狀態如何？</p>
-            <h3>儀表板：快速了解整體參與情形</h3>
-            <p>打卡量、節奏、參與者常寫的標籤和心情，都整理成看得懂的圖。可以看全部實踐，也可以只看其中一個。</p>
-            <ul class="ticks">
-              <li>已加入、已開始、本週持續行動中的人數</li>
-              <li>打卡熱度圖、近兩週走勢、偏好的打卡時段</li>
-              <li>打卡標籤與情緒分佈</li>
-              <li>參與者明細：打卡次數、收到留言、收到迴響</li>
-            </ul>
+            <p class="q-tag">儀表板</p>
+            <h3>大家最近在練習什麼？</h3>
+            <p>看看近期打卡裡常出現的主題，挑一個帶進下次團體討論。可以單看一項練習。</p>
           </div>
           <div class="mock" aria-hidden="true">
             <div class="split">
@@ -622,17 +595,25 @@ footer .wrap{max-width:1200px;margin-inline:auto;padding-inline:clamp(16px,5vw,4
             </div>
           </div>
         </div>
-        <!-- 群組聊天 -->
-        <div class="feature flip">
+        <!-- 開發中：MCP -->
+        <div class="feature flip" data-k="mcp">
           <div class="copy">
-            <p class="q-tag">大家還能在同一個地方聊天嗎？</p>
-            <h3>群組聊天：每個活動課程都有自己的聊天室</h3>
-            <p>建立活動課程時，聊天室就自動開好；參與者加入課程後自動進來，不用另外拉群。重要的事情置頂，大家都看得到。</p>
-            <ul class="ticks">
-              <li>發起人名字旁有盾牌標記，可以置頂重要訊息</li>
-              <li>回覆引用、按讚，看見彼此的回應</li>
-              <li>聊天室內搜尋過去的對話，重要內容不會被沖掉</li>
-            </ul>
+            <p class="q-tag">開發中</p>
+            <h3>用 ChatGPT 查詢近況</h3>
+            <p>我們正在測試 MCP 串接，可以直接從你慣用的 AI 工具建立編輯和詢問你在燈塔內的課程及學生資訊。</p>
+          </div>
+          <div class="mock" aria-hidden="true" style="display:grid;gap:10px">
+            <div style="justify-self:end;background:var(--primary-base);color:var(--white);border-radius:12px 12px 4px 12px;padding:9px 12px;font-size:.8rem;max-width:88%">信念改寫陪跑營第 3 梯，這週誰還沒打卡？</div>
+            <div style="justify-self:start;background:var(--white);border:1px solid var(--bg-gray);border-radius:12px 12px 12px 4px;padding:9px 12px;font-size:.8rem;color:var(--bg-dark);max-width:88%">有 2 位參與者這週還沒打卡：晴（距離上次打卡 4 天）、庭（距離上次打卡 6 天）。</div>
+            <div style="font-size:.72rem;color:var(--light-gray)">使用情境示意</div>
+          </div>
+        </div>
+        <!-- 群組聊天 -->
+        <div class="feature" data-k="chat">
+          <div class="copy">
+            <p class="q-tag">群組聊天</p>
+            <h3>每一梯都有自己的聊天室</h3>
+            <p>參與者加入活動就會進入聊天室，重要公告可以置頂。</p>
           </div>
           <div class="mock" aria-hidden="true" style="padding:0;overflow:hidden">
             <div style="display:flex;align-items:center;gap:10px;padding:14px 16px;border-bottom:1px solid var(--bg-gray)">
@@ -658,16 +639,11 @@ footer .wrap{max-width:1200px;margin-inline:auto;padding-inline:clamp(16px,5vw,4
           </div>
         </div>
         <!-- 名單 -->
-        <div class="feature">
+        <div class="feature flip" data-k="roster">
           <div class="copy">
-            <p class="q-tag">誰在這裡、怎麼進來的？</p>
-            <h3>名單：邀請、加入、維護，都在一頁</h3>
-            <p>把報名名單貼進來就能寄出邀請，系統會先告訴你哪些是新邀請、哪些已經在名單上。想收人時開放邀請連結，人滿了就暫停加入。</p>
-            <ul class="ticks">
-              <li>Email 名單或 CSV 上傳，寄出前先預覽</li>
-              <li>邀請連結與 QR Code，可重置、可暫停</li>
-              <li>已加入、待確認、已邀請狀態一目了然</li>
-            </ul>
+            <p class="q-tag">名單</p>
+            <h3>誰已經加入了？</h3>
+            <p>貼上 Email 名單就能寄出邀請，也能查看誰還在等候確認。</p>
           </div>
           <div class="mock" aria-hidden="true">
             <div class="split">
@@ -692,11 +668,11 @@ footer .wrap{max-width:1200px;margin-inline:auto;padding-inline:clamp(16px,5vw,4
           </div>
         </div>
         <!-- 探索活動課程 -->
-        <div class="feature flip">
+        <div class="feature" data-k="explore">
           <div class="copy">
             <p class="q-tag">探索活動課程</p>
-            <h3>讓下一梯，被對的人找到</h3>
-            <p>想公開招生的場次，可以列在島島的「探索活動課程」頁面。這裡是參與者自己發起的活動與課程目錄，訪客不用登入就能瀏覽，先認識你，再決定要不要報名。</p>
+            <h3>讓更多人找到你的下一梯</h3>
+            <p>想公開招生時，可以把活動刊登在島島，訪客不用登入就能瀏覽。</p>
           </div>
           <div class="mock" aria-hidden="true" style="padding:0;overflow:hidden">
             <div style="padding:14px 16px;border-bottom:1px solid var(--bg-gray);display:flex;align-items:center;justify-content:space-between"><span style="font-size:.85rem;font-weight:700;color:var(--bg-dark)">探索活動課程</span><span style="font-size:.72rem;color:var(--text-muted)">島民自己發起的活動與課程</span></div>
@@ -721,11 +697,10 @@ footer .wrap{max-width:1200px;margin-inline:auto;padding-inline:clamp(16px,5vw,4
   </section>
   <section class="page-cta">
     <div class="wrap">
-      <h2 class="h2" style="margin-bottom:12px">準備好了嗎？</h2>
-      <p class="lede" style="margin-inline:auto;text-align:center">免費試用一整梯，由島島團隊協助設定。</p>
+      <h2 class="h2" style="margin-bottom:12px">下一梯陪跑，免費試用燈塔</h2>
+      <p class="lede" style="margin-inline:auto;text-align:center">島島團隊協助設定</p>
       <div class="cta-row" style="justify-content:center;margin-top:28px">
         <a class="btn btn-orange btn-huge" data-goto="home#pilot" href="#">申請免費試用</a>
-        <a class="btn btn-outline btn-huge" data-goto="home" href="#">回首頁了解更多</a>
       </div>
     </div>
   </section>
