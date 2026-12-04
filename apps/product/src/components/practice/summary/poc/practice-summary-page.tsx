@@ -9,6 +9,7 @@ import { useRouter } from "@daodao/i18n/navigation";
 import { dataUrlToFile, getStorage, StorageEnum } from "@daodao/shared";
 import { Avatar, AvatarFallback, AvatarImage } from "@daodao/ui/components/avatar";
 import { Button } from "@daodao/ui/components/button";
+import { ConfettiAnimation } from "@daodao/ui/components/confetti-animation";
 import { Image } from "@daodao/ui/components/image";
 import { toast } from "@daodao/ui/components/sonner";
 import {
@@ -18,10 +19,12 @@ import {
   ImagePlus,
   LoaderCircle,
   Lock,
+  RotateCcw,
   Share2,
   Unlock,
   X,
 } from "lucide-react";
+import { motion, useReducedMotion } from "motion/react";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { BackgroundAnimation } from "@/components/layout";
 import { WithLayoutFrame } from "@/components/layout/with-layout-frame";
@@ -41,6 +44,7 @@ interface PracticeSummaryPocPageProps {
   summary: PracticeSummaryPocData;
   checkIns: PracticeCheckIn[];
   isPreview?: boolean;
+  isCelebrationDemo?: boolean;
 }
 
 interface PracticeSummaryShareSettings {
@@ -48,10 +52,38 @@ interface PracticeSummaryShareSettings {
   hiddenReflectionIds: string[];
 }
 
+function PracticeSummaryCelebration() {
+  const [hasCompleted, setHasCompleted] = useState(false);
+
+  if (hasCompleted) return null;
+
+  return (
+    <div
+      aria-hidden="true"
+      className="pointer-events-none absolute inset-x-0 bottom-6 z-10 grid h-40 translate-y-1/2 place-items-center motion-reduce:hidden sm:bottom-8 sm:h-52 sm:translate-y-3/4"
+    >
+      <ConfettiAnimation
+        className="absolute -inset-y-24"
+        playbackRate={3}
+        onComplete={() => setHasCompleted(true)}
+      />
+      <motion.div
+        className="relative z-10"
+        initial={{ opacity: 0, scale: 0.78, y: 12 }}
+        animate={{ opacity: 1, scale: 1, y: 0 }}
+        transition={{ type: "spring", stiffness: 330, damping: 23, opacity: { duration: 0.18 } }}
+      >
+        <VerifiedSvg className="h-28 w-40 sm:h-40 sm:w-56" />
+      </motion.div>
+    </div>
+  );
+}
+
 export function PracticeSummaryPocPage({
   summary,
   checkIns,
   isPreview = false,
+  isCelebrationDemo = false,
 }: PracticeSummaryPocPageProps) {
   const t = useTranslations("practice.summary_poc");
   const commonT = useTranslations("common");
@@ -68,23 +100,35 @@ export function PracticeSummaryPocPage({
   const [cardTemplate, setCardTemplate] = useState<"full" | "landscape">("full");
   const [isCardCustomizationOpen, setIsCardCustomizationOpen] = useState(false);
   const [showCelebration, setShowCelebration] = useState(false);
+  const [celebrationReplayCount, setCelebrationReplayCount] = useState(0);
   const processedCelebrationPracticeRef = useRef<string | null>(null);
+  const prefersReducedMotion = useReducedMotion();
+  const { practiceId } = summary;
 
   useEffect(() => {
-    if (processedCelebrationPracticeRef.current === summary.practiceId) return;
-    processedCelebrationPracticeRef.current = summary.practiceId;
-
-    const seenStorage = getStorage<Record<string, true>>(
-      StorageEnum.PracticeSummaryPocCelebrationSeen
-    );
-    const seenPractices = seenStorage.get() ?? {};
-    const hasSeenCelebration = seenPractices[summary.practiceId] === true;
-
-    setShowCelebration(!hasSeenCelebration);
-    if (!hasSeenCelebration) {
-      seenStorage.set({ ...seenPractices, [summary.practiceId]: true });
+    if (isPreview || isCelebrationDemo) {
+      setShowCelebration(!isPreview);
+      return;
     }
-  }, [summary.practiceId]);
+
+    if (processedCelebrationPracticeRef.current === practiceId) return;
+    processedCelebrationPracticeRef.current = practiceId;
+
+    const visitsStorage = getStorage<Record<string, true>>(StorageEnum.PracticeSummaryPocVisited);
+    const visits = visitsStorage.get() ?? {};
+    if (visits[practiceId] === true) {
+      setShowCelebration(false);
+      return;
+    }
+
+    const previousVisits = getStorage<Record<string, true>>(
+      StorageEnum.PracticeSummaryPocCelebrationSeen
+    ).get();
+    visitsStorage.set({ ...visits, [practiceId]: true });
+    setShowCelebration(
+      previousVisits?.[practiceId] !== true && visitsStorage.get()?.[practiceId] === true
+    );
+  }, [isCelebrationDemo, isPreview, practiceId]);
 
   const shareCardTags = useMemo(() => {
     const counts = new Map<string, number>();
@@ -547,7 +591,19 @@ export function PracticeSummaryPocPage({
               )}
             </section>
           )}
-          <section className="mx-auto max-w-xl py-6 text-center">
+          <section className="relative mx-auto max-w-xl py-6 text-center">
+            {!isPreview && isCelebrationDemo && !prefersReducedMotion && (
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                onClick={() => setCelebrationReplayCount((count) => count + 1)}
+                className="relative z-10 mb-4 gap-1.5"
+              >
+                <RotateCcw className="size-4" aria-hidden="true" />
+                {t("summary_page_replay_celebration")}
+              </Button>
+            )}
             <div>
               <h1 className="mb-2 text-xl font-bold text-text-dark sm:text-2xl">
                 {summary.practiceName}
@@ -560,16 +616,15 @@ export function PracticeSummaryPocPage({
             </div>
 
             {/* 其餘慶祝內容：每個實踐僅首次開啟總結時顯示 */}
-            {showCelebration && (
+            {!isPreview && showCelebration && (
               <>
                 <div>
                   <p className="mb-4 text-text-dark">{t("summary_page_subtitle")}</p>
                 </div>
 
-                {/* 慶祝人物插圖 */}
-                <div className="my-2 flex justify-center sm:my-4">
-                  <VerifiedSvg className="h-[150px] w-[205px] sm:h-[220px] sm:w-[300px]" />
-                </div>
+                {!prefersReducedMotion && (
+                  <PracticeSummaryCelebration key={`${practiceId}:${celebrationReplayCount}`} />
+                )}
 
                 {/* 鼓勵文字 */}
                 <div>

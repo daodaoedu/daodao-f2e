@@ -36,7 +36,10 @@ export enum StorageEnum {
   /** 用於記錄聊天室置頂 banner 被收起的狀態 { [roomId]: lastSeenPinnedMessageId } */
   ChatPinBannerDismissed = "ChatPinBannerDismissed",
   PracticeExpectationHintSeen = "PracticeExpectationHintSeen",
+  /** 舊版實踐總結原型的分頁觀看紀錄 */
   PracticeSummaryPocCelebrationSeen = "PracticeSummaryPocCelebrationSeen",
+  /** 實踐總結原型的觀看紀錄，關閉分頁後仍保留 */
+  PracticeSummaryPocVisited = "PracticeSummaryPocVisited",
   PracticeSummaryPocReflection = "PracticeSummaryPocReflection",
   PracticeSummaryPocShare = "PracticeSummaryPocShare",
 }
@@ -57,6 +60,7 @@ const mapStorageKeyToStorageType: Record<StorageEnum, StorageType> = {
   ChatPinBannerDismissed: "localStorage",
   PracticeExpectationHintSeen: "localStorage",
   PracticeSummaryPocCelebrationSeen: "sessionStorage",
+  PracticeSummaryPocVisited: "localStorage",
   PracticeSummaryPocReflection: "sessionStorage",
   PracticeSummaryPocShare: "sessionStorage",
 };

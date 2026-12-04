@@ -84,8 +84,19 @@ const demoCheckIns: PracticeCheckIn[] = Array.from({ length: 30 }, (_, i) => i +
     };
   });
 
-export function CurrentSummaryDemoPage({ isPreview = false }: { isPreview?: boolean }) {
+export function CurrentSummaryDemoPage({
+  isPreview = false,
+  isCelebrationDemo = false,
+}: {
+  isPreview?: boolean;
+  isCelebrationDemo?: boolean;
+}) {
   return (
-    <PracticeSummaryPocPage summary={demoSummary} checkIns={demoCheckIns} isPreview={isPreview} />
+    <PracticeSummaryPocPage
+      summary={demoSummary}
+      checkIns={demoCheckIns}
+      isPreview={isPreview}
+      isCelebrationDemo={isCelebrationDemo}
+    />
   );
 }
