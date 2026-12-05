@@ -65,14 +65,35 @@ export function getStorageKey(key: StorageEnum): string {
   return `_${key.toLowerCase()}`;
 }
 
+/** List nonempty scopes for this key in its configured browser storage. */
+export function getStorageScopes(key: StorageEnum): string[] {
+  if (typeof window === "undefined") return [];
+  try {
+    const storage =
+      mapStorageKeyToStorageType[key] === "localStorage" ? localStorage : sessionStorage;
+    const prefix = `${getStorageKey(key)}:`;
+    const scopes: string[] = [];
+    for (let index = 0; index < storage.length; index += 1) {
+      const storedKey = storage.key(index);
+      if (storedKey?.startsWith(prefix) && storedKey.length > prefix.length) {
+        scopes.push(storedKey.slice(prefix.length));
+      }
+    }
+    return scopes;
+  } catch {
+    return [];
+  }
+}
+
 /**
  * 獲取指定 key 的 storage 實例
  * @param key StorageEnum 中的 key
+ * @param scope Optional independent entry under the same storage key
  * @returns Storage 實例，包含 set、get、remove 方法
  */
-export function getStorage<T>(key: StorageEnum): StorageInstance<T> {
+export function getStorage<T>(key: StorageEnum, scope?: string): StorageInstance<T> {
   const storageType = mapStorageKeyToStorageType[key];
-  const storageKey = getStorageKey(key);
+  const storageKey = scope ? `${getStorageKey(key)}:${scope}` : getStorageKey(key);
 
   if (typeof window === "undefined") {
     return {
