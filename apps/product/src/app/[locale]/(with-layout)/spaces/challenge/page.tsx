@@ -11,6 +11,7 @@ import { ChevronRight, Flag } from "lucide-react";
 import { useMemo, useState } from "react";
 import { ChallengeCard, InspirationDrawDialog } from "@/components/challenge";
 import { ExploreEmpty } from "@/components/explore/explore-empty";
+import { ExploreLink } from "@/components/explore/explore-link";
 import { ExploreSectionHeader } from "@/components/explore/explore-section";
 import { SpacePageShell } from "@/components/spaces";
 import { needsSeparatePracticeLink } from "@/utils/challenge-card";
@@ -110,30 +111,13 @@ export default function ChallengeSpacePage() {
         </FilterMenu>
       </div>
 
-      {/* FR-4.1(b)：篩選器下方顯示探索共同挑戰入口；配色比照首頁探索入口（旗子＋橘色呼吸點） */}
-      <Link
-        href="/challenges"
-        className="flex items-center gap-3 rounded-[20px] border border-[#E4EAE9] bg-white px-4 py-3.5 transition-all duration-160 hover:-translate-y-[3px] hover:border-logo-cyan/50 hover:shadow-[0_12px_26px_rgba(15,48,54,0.09)]"
-      >
-        <span className="grid size-8 shrink-0 place-items-center rounded-[10px] bg-logo-orange/12">
-          <Flag className="size-4 text-logo-orange" aria-hidden="true" />
-        </span>
-        <span className="min-w-0 flex-1">
-          <span className="flex items-center gap-1.5 text-[15px] font-semibold text-bg-dark">
-            {t("explore_challenge_title")}
-            {hasUpcoming && (
-              <span className="relative inline-flex size-[6px]" aria-hidden="true">
-                <span className="absolute inset-0 rounded-full bg-logo-orange animate-breathe-amber" />
-                <span className="absolute inset-px rounded-full bg-logo-orange" />
-              </span>
-            )}
-          </span>
-          <span className="mt-0.5 block text-[13px] text-text-dark/70">
-            {hasUpcoming ? t("explore_challenge_upcoming") : t("explore_challenge_none")}
-          </span>
-        </span>
-        <ChevronRight className="size-[18px] shrink-0 text-text-dark/30" aria-hidden="true" />
-      </Link>
+      {/* FR-4.1(b)：篩選器下方沿用首頁探索入口，保持旗幟、文字與橘點配色一致。 */}
+      <div>
+        <ExploreLink href="/challenges" label={t("explore_challenge_title")} />
+        <p className="mt-0.5 text-[13px] text-text-dark/70">
+          {hasUpcoming ? t("explore_challenge_upcoming") : t("explore_challenge_none")}
+        </p>
+      </div>
 
       <section>
         <div className="mb-5">
