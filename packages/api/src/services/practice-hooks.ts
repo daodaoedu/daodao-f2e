@@ -11,6 +11,7 @@ import { unstable_serialize } from "swr/infinite";
 import { client, getApiBaseUrl, getSwrKey, unauthorizedHandler } from "../client";
 import { apiErrorFromBody } from "../errors";
 import { useInfinite, useMutate, useQuery } from "../hooks";
+import { transientRetrySwrConfig } from "../transient-retry";
 import type { components, paths } from "../types";
 import {
   buildCreateCheckInFormData,
@@ -165,7 +166,12 @@ export const useRandomPracticeTemplates = (params?: IGetRandomPracticeTemplatesP
  * 獲取單一實踐詳情的 Hook
  */
 export const usePracticeById = (id?: string) => {
-  return useQuery("/api/v1/practices/{id}", id ? { params: { path: { id } } } : null);
+  // 詳情頁整頁依賴這支查詢：後端重啟／部署的短暫 502 自動重試，403/404 不重試。
+  return useQuery(
+    "/api/v1/practices/{id}",
+    id ? { params: { path: { id } } } : null,
+    transientRetrySwrConfig
+  );
 };
 
 /**
