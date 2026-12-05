@@ -2,12 +2,11 @@
 
 import { useMemo } from "react";
 import type { z } from "zod";
-import { EMPTY_QUERY_INIT, useQuery } from "../hooks";
+import { EMPTY_QUERY_INIT, useInfinite, useQuery } from "../hooks";
 import type {
   LighthouseActivityQuery,
   LighthouseArchiveType,
   LighthouseDashboardQuery,
-  LighthouseMessageCategory,
   LighthouseParticipantsQuery,
 } from "./cohort";
 import {
@@ -25,7 +24,6 @@ import {
   lighthouseDashboardResponseSchema,
   lighthouseFocusResponseSchema,
   lighthouseMessageListResponseSchema,
-  lighthouseMessageTemplateListResponseSchema,
   lighthouseOrganizationCohortListResponseSchema,
   lighthouseOrganizationListResponseSchema,
   lighthouseOrganizationMembersResponseSchema,
@@ -168,7 +166,7 @@ export const useLighthouseFocus = (programId?: number, cohortId?: number) => {
   return useValidatedResponse(query, lighthouseFocusResponseSchema);
 };
 
-/** 打卡紀錄抽屜：某參與者 × 某實踐（FR-TF-04）；userId / practiceId 未定時不打 */
+/** 參與者 × 實踐打卡紀錄的第一頁（FR-006）；userId / practiceId 未定時不打 */
 export const useLighthouseParticipantCheckins = (
   programId?: number,
   cohortId?: number,
@@ -184,32 +182,86 @@ export const useLighthouseParticipantCheckins = (
   return useValidatedResponse(query, lighthouseParticipantCheckinsResponseSchema);
 };
 
-/** 與某參與者的訊息往來（FR-TF-05） */
+const LIGHTHOUSE_CHECKIN_PAGE_SIZE = 20;
+type CheckinsPage = z.output<typeof lighthouseParticipantCheckinsResponseSchema>["data"];
+
+/**
+ * 參與者 × 實踐打卡紀錄的「載入更多」分頁（FR-006）：新到舊、cursor 由後端提供。
+ * 已載入的頁面不會因載入下一頁而重排，抽屜的選取與捲動位置得以保留。
+ * 任一頁 schema 不符即回報 validationError，不把已載入的頁數當成全部。
+ */
+export const useLighthouseParticipantCheckinPages = (
+  programId?: number,
+  cohortId?: number,
+  userId?: number,
+  practiceId?: number
+) => {
+  const enabled = Boolean(programId && cohortId && userId && practiceId);
+  const result = useInfinite(
+    "/api/v1/lighthouse/programs/{programId}/cohorts/{cohortId}/participants/{userId}/practices/{practiceId}/checkins",
+    (index, previousPage) => {
+      if (!enabled || !programId || !cohortId || !userId || !practiceId) return null;
+      if (index > 0 && !previousPage?.data?.nextCursor) return null;
+      return {
+        params: {
+          path: { programId, cohortId, userId, practiceId },
+          query: {
+            limit: LIGHTHOUSE_CHECKIN_PAGE_SIZE,
+            cursor: index === 0 ? undefined : (previousPage?.data?.nextCursor ?? undefined),
+          },
+        },
+      };
+    },
+    { revalidateOnFocus: false, revalidateFirstPage: false }
+  );
+  const parsed = useMemo(() => {
+    const pages: CheckinsPage[] = [];
+    let validationError: z.ZodError | undefined;
+    for (const raw of result.data ?? []) {
+      const page = lighthouseParticipantCheckinsResponseSchema.safeParse(raw);
+      if (!page.success) {
+        validationError = page.error;
+        break;
+      }
+      pages.push(page.data.data);
+    }
+    return { pages, validationError };
+  }, [result.data]);
+  const lastPage = parsed.pages.at(-1);
+  const items = useMemo(() => {
+    const byId = new Map<number, CheckinsPage["items"][number]>();
+    for (const item of parsed.pages.flatMap((page) => page.items)) {
+      if (!byId.has(item.id)) byId.set(item.id, item);
+    }
+    return [...byId.values()];
+  }, [parsed.pages]);
+  return {
+    first: parsed.pages[0],
+    items,
+    hasMore: Boolean(lastPage?.nextCursor),
+    isLoading: enabled && result.isLoading,
+    isLoadingMore: result.isValidating && result.size > parsed.pages.length,
+    error: result.error,
+    validationError: parsed.validationError,
+    loadMore: () => result.setSize(result.size + 1),
+    mutate: result.mutate,
+  };
+};
+
+/** 參與者 × 實踐的整合留言紀錄（FR-006／007）；practiceId 必填，不混入其他實踐 */
 export const useLighthouseParticipantMessages = (
   programId?: number,
   cohortId?: number,
-  userId?: number
+  userId?: number,
+  practiceId?: number
 ) => {
   const query = useQuery(
     "/api/v1/lighthouse/programs/{programId}/cohorts/{cohortId}/participants/{userId}/messages",
-    programId && cohortId && userId ? { params: { path: { programId, cohortId, userId } } } : null
-  );
-  return useValidatedResponse(query, lighthouseMessageListResponseSchema);
-};
-
-/** 組織的訊息範本（FR-TF-06） */
-export const useLighthouseMessageTemplates = (
-  organizationId?: number,
-  category?: LighthouseMessageCategory
-) => {
-  const query = useQuery(
-    "/api/v1/lighthouse/organizations/{organizationId}/message-templates",
-    organizationId
-      ? { params: { path: { organizationId }, query: category ? { category } : {} } }
+    programId && cohortId && userId && practiceId
+      ? { params: { path: { programId, cohortId, userId }, query: { practiceId } } }
       : null
   );
-  const validated = useValidatedResponse(query, lighthouseMessageTemplateListResponseSchema);
-  return { ...validated, templates: validated.data?.data };
+  return useValidatedResponse(query, lighthouseMessageListResponseSchema);
 };
 
 export const useLighthouseOutcome = (programId?: number, cohortId?: number) => {
@@ -259,11 +311,11 @@ export const useMyCohorts = (enabled = true) => {
   return useValidatedResponse(query, myCohortsResponseSchema);
 };
 
-export const useCohortJoinInfo = (joinToken: string) => {
+export const useCohortJoinInfo = (joinToken?: string | null) => {
   // 回到分頁時重新取：教練可能在頁面開著期間設了截止或暫停加入（daodao#281）
   const query = useQuery(
     "/api/v1/cohorts/join/{joinToken}",
-    { params: { path: { joinToken } } },
+    joinToken ? { params: { path: { joinToken } } } : null,
     { revalidateOnFocus: true }
   );
   return useValidatedResponse(query, cohortJoinInfoResponseSchema);
@@ -278,10 +330,12 @@ export const useCohortMemberHome = (cohortId?: number) => {
   return useValidatedResponse(query, cohortMemberHomeResponseSchema);
 };
 
-export const useLearnerCohortFeed = (cohortId: number) => {
-  const query = useQuery("/api/v1/cohorts/{cohortId}/feed", {
-    params: { path: { cohortId }, query: { limit: 50 } },
-  });
+export const useLearnerCohortFeed = (cohortId: number, limit = 50) => {
+  const query = useQuery(
+    "/api/v1/cohorts/{cohortId}/feed",
+    { params: { path: { cohortId }, query: { limit } } },
+    { keepPreviousData: false }
+  );
   return useValidatedResponse(query, learnerCohortFeedResponseSchema);
 };
 

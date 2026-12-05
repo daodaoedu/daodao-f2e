@@ -211,7 +211,7 @@ export function ChatInput({
             onMentionSelect={handleMentionSelect}
             onCompositionStart={compositionProps.onCompositionStart}
             onCompositionEnd={compositionProps.onCompositionEnd}
-            className="block max-h-[120px] min-w-0 w-full flex-1 resize-none overflow-y-auto border-0 bg-transparent py-2 text-sm leading-[1.7] text-[oklch(0.445_0.056_192)] outline-none placeholder:text-[oklch(0.445_0.056_192/0.4)]"
+            className="block max-h-[120px] min-w-0 w-full flex-1 resize-none overflow-y-auto border-0 bg-transparent py-2 text-base md:text-sm leading-[1.7] text-[oklch(0.445_0.056_192)] outline-none placeholder:text-[oklch(0.445_0.056_192/0.4)]"
           />
           <Button
             size="icon"

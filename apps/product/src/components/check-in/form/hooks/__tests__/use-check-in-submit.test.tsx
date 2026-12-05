@@ -7,8 +7,8 @@ const state = vi.hoisted(() => ({
   create: vi.fn(),
   update: vi.fn(),
   toastError: vi.fn(),
-  selected: "happy",
-  result: "complete",
+  confirm: undefined as ((mood: string) => Promise<boolean>) | undefined,
+  close: undefined as (() => void) | undefined,
 }));
 vi.mock("@daodao/api", () => ({
   useCreatePracticeCheckIn: () => ({ createCheckIn: state.create }),
@@ -23,15 +23,20 @@ vi.mock("@/lib/server-error/use-server-error-message", () => ({
 }));
 vi.mock("@/hooks/use-check-in-success-dialog", () => ({
   useCheckInSuccessDialog: () => ({
-    openSuccessDialog: async (
+    openSuccessDialog: (
       _from: number,
       _to: number,
       _enc: string,
-      onMood: (mood: string) => void
-    ) => {
-      onMood(state.selected);
-      return { value: state.result, index: state.result === "complete" ? 0 : -1 };
-    },
+      onConfirm: (mood: string) => Promise<boolean>
+    ) =>
+      new Promise((resolve) => {
+        state.confirm = async (mood) => {
+          const saved = await onConfirm(mood);
+          if (saved) resolve({ value: "complete", index: 0 });
+          return saved;
+        };
+        state.close = () => resolve({ value: "close", index: -1 });
+      }),
   }),
 }));
 
@@ -51,61 +56,95 @@ beforeEach(() => {
   vi.clearAllMocks();
   state.create.mockResolvedValue({ data: { id: 42 } });
   state.update.mockResolvedValue({ data: {} });
-  state.selected = "happy";
-  state.result = "complete";
+  state.confirm = undefined;
+  state.close = undefined;
 });
 
-describe("post-create selected mood persistence", () => {
-  it("persists the last selected mood exactly once on complete", async () => {
-    const { submit, onComplete } = setup();
-    await submit();
+async function start(data: ICheckInFormData = form) {
+  const test = setup(data);
+  const pending = test.submit();
+  await vi.waitFor(() => expect(state.confirm).toBeTypeOf("function"));
+  return { ...test, pending };
+}
+
+describe("post-create confirmed mood persistence", () => {
+  it("waits for confirmation before saving or completing", async () => {
+    const { pending, onComplete } = await start();
     expect(state.create).toHaveBeenCalledTimes(1);
+    expect(state.update).not.toHaveBeenCalled();
+    expect(onComplete).not.toHaveBeenCalled();
+    expect(await state.confirm?.("happy")).toBe(true);
+    await pending;
     expect(state.update).toHaveBeenCalledExactlyOnceWith({ mood: "happy" }, "42");
     expect(onComplete).toHaveBeenCalledExactlyOnceWith({ ...form, mood: "happy" });
   });
-  it("does not save a changed mood when the dialog is closed", async () => {
-    state.result = "close";
-    const { submit, onComplete } = setup();
-    await submit();
+
+  it("keeps the saved initial mood when the dialog is closed", async () => {
+    const { pending, onComplete } = await start();
+    state.close?.();
+    await pending;
     expect(state.update).not.toHaveBeenCalled();
     expect(onComplete).toHaveBeenCalledExactlyOnceWith(form);
   });
-  it("does not patch an unchanged selection", async () => {
-    state.selected = "neutral";
-    const { submit, onComplete } = setup();
-    await submit();
+
+  it("does not update an already persisted unchanged mood", async () => {
+    const { pending, onComplete } = await start();
+    expect(await state.confirm?.("neutral")).toBe(true);
+    await pending;
     expect(state.update).not.toHaveBeenCalled();
-    expect(onComplete).toHaveBeenCalledWith(form);
+    expect(onComplete).toHaveBeenCalledExactlyOnceWith(form);
   });
-  it("shows persistence failure and reports the actually saved initial mood", async () => {
+
+  it.each([
+    "HTTP 400",
+    "HTTP 503",
+    "network disconnected",
+  ])("keeps completion pending after %s and retries the same check-in", async (message) => {
+    state.update.mockRejectedValueOnce(new Error(message));
+    const { pending, onComplete } = await start(moodlessForm);
+    expect(await state.confirm?.("happy")).toBe(false);
+    expect(state.toastError).toHaveBeenCalledExactlyOnceWith("mood_update_failed");
+    expect(onComplete).not.toHaveBeenCalled();
+    expect(state.create).toHaveBeenCalledTimes(1);
+    expect(await state.confirm?.("happy")).toBe(true);
+    await pending;
+    expect(state.create).toHaveBeenCalledTimes(1);
+    expect(state.update.mock.calls).toEqual([
+      [{ mood: "happy" }, "42"],
+      [{ mood: "happy" }, "42"],
+    ]);
+    expect(onComplete).toHaveBeenCalledExactlyOnceWith({ ...moodlessForm, mood: "happy" });
+  });
+
+  it("preserves the created empty mood when the user cancels after a failed save", async () => {
     state.update.mockRejectedValueOnce(new Error("write rejected"));
-    const { submit, onComplete } = setup();
-    await submit();
-    expect(state.update).toHaveBeenCalledTimes(1);
-    expect(state.toastError).toHaveBeenCalledWith("mood_update_failed");
-    expect(onComplete).toHaveBeenCalledWith(form);
+    const { pending, onComplete } = await start(moodlessForm);
+    expect(await state.confirm?.("happy")).toBe(false);
+    expect(onComplete).not.toHaveBeenCalled();
+    state.close?.();
+    await pending;
+    expect(state.create).toHaveBeenCalledTimes(1);
+    expect(state.update).toHaveBeenCalledExactlyOnceWith({ mood: "happy" }, "42");
+    expect(onComplete).toHaveBeenCalledExactlyOnceWith(moodlessForm);
   });
 });
 
 describe("mood chosen only in the success dialog", () => {
-  it("creates the check-in without a mood", async () => {
-    const { submit } = setup(moodlessForm);
-    await submit();
+  it("creates without a mood and closing preserves the empty mood", async () => {
+    const { pending, onComplete } = await start(moodlessForm);
     expect(state.create).toHaveBeenCalledExactlyOnceWith(
       expect.objectContaining({ mood: undefined })
     );
-  });
-  it("keeps the mood empty when the dialog is closed", async () => {
-    state.result = "close";
-    const { submit, onComplete } = setup(moodlessForm);
-    await submit();
+    state.close?.();
+    await pending;
     expect(state.update).not.toHaveBeenCalled();
     expect(onComplete).toHaveBeenCalledExactlyOnceWith(moodlessForm);
   });
-  it("saves neutral when the user picks it and completes", async () => {
-    state.selected = "neutral";
-    const { submit, onComplete } = setup(moodlessForm);
-    await submit();
+
+  it("saves neutral only when it is explicitly confirmed", async () => {
+    const { pending, onComplete } = await start(moodlessForm);
+    expect(await state.confirm?.("neutral")).toBe(true);
+    await pending;
     expect(state.update).toHaveBeenCalledExactlyOnceWith({ mood: "neutral" }, "42");
     expect(onComplete).toHaveBeenCalledExactlyOnceWith({ ...moodlessForm, mood: "neutral" });
   });

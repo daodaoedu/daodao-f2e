@@ -20,6 +20,7 @@ export * from "./chat";
 export * from "./chat-hooks";
 // Lighthouse Cohort Service
 export * from "./cohort";
+export * from "./cohort-feed-showcase";
 // Cohort feedback and authenticated public survey access
 export * from "./cohort-feedback";
 export * from "./cohort-hooks";

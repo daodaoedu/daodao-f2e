@@ -30,7 +30,7 @@ export enum DeleteCheckInResult {
 export function useDeleteCheckInDialog() {
   const t = useMobileTranslation("mobile.dialogs");
   const openDeleteDialog = useCallback(
-    async (checkInId: string): Promise<DeleteCheckInResult> => {
+    async (_checkInId: string): Promise<DeleteCheckInResult> => {
       return new Promise((resolve) => {
         Alert.alert(t("delete_checkin_title"), t("delete_checkin_message"), [
           {
@@ -49,7 +49,6 @@ export function useDeleteCheckInDialog() {
                 {
                   text: t("restore"),
                   onPress: () => {
-                    console.log("Restore check-in:", checkInId);
                     resolve(DeleteCheckInResult.Restored);
                   },
                 },

@@ -13,7 +13,7 @@ import { cn } from "@daodao/ui/lib/utils";
 import { gsap } from "gsap";
 import { ScrollTrigger } from "gsap/ScrollTrigger";
 import Lottie from "lottie-react";
-import { ChevronRight, RefreshCcw, Sailboat } from "lucide-react";
+import { ChevronRight, RefreshCcw, Sailboat, X } from "lucide-react";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { PageHeader, type PageHeaderProps } from "../layout/page-header";
 
@@ -36,9 +36,14 @@ const resultTypeToLottiePathMap = new Map<string, () => Promise<object>>([
     () => import("@daodao/assets/images/quiz/community-connector-1.json").then((m) => m.default),
   ],
 ]);
+// 頁首放在 fixed 的 banner 裡，不會跟著側欄位移；寬度與位移要跟 main（640px、側欄偏移）一致才對齊（daodao#577）
+const ISLAND_PAGE_HEADER_CLASS =
+  "w-full max-w-[640px] md:w-[calc(100%_-_var(--sidebar-width))] md:left-[var(--sidebar-center-offset)]";
+
 /**
  * 「我的小島」標題區組件
  */
+
 export function IslandHeader({ resultType, userId, identifier }: IslandHeaderProps) {
   const t = useTranslations("app_product");
   const { user } = useAuth();
@@ -101,10 +106,12 @@ export function IslandHeader({ resultType, userId, identifier }: IslandHeaderPro
     if (isOwnProfile) {
       return {
         title: t("user_my_island"),
-        rightAction: null,
+        leftAction: "back",
+        rightActionIcon: <X className="size-6 text-text-dark" />,
+        className: ISLAND_PAGE_HEADER_CLASS,
       };
     }
-    return { leftAction: "back", leftLabel: "" };
+    return { leftAction: "back", leftLabel: "", className: ISLAND_PAGE_HEADER_CLASS };
   }, [isOwnProfile, t]);
 
   useLayoutEffect(() => {
@@ -217,7 +224,14 @@ export function IslandHeader({ resultType, userId, identifier }: IslandHeaderPro
             </div>
           </div>
         )}
-        <div className="absolute left-1/2 top-[92px] md:top-[127px] -translate-x-1/2 w-[149px] h-[140px] md:w-[168px] md:h-[158px]">
+        <div
+          className={cn(
+            "absolute left-1/2 top-[92px] md:top-[127px] -translate-x-1/2 w-[149px] h-[140px] md:w-[168px] md:h-[158px]",
+            // 說明卡左緣在中心點左側 84 + 241px，另留側欄外 20px 內距（#577）。
+            isOwnProfile &&
+              "md:left-[clamp(calc(var(--sidebar-width,_0px)_+_345px),50%,calc(100%_-_104px))]"
+          )}
+        >
           {lottieJson && <Lottie animationData={lottieJson} className="*:w-full *:h-full" />}
           {isOwnProfile && (
             <>

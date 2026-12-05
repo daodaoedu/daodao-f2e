@@ -14,7 +14,6 @@ import * as decomp from "poly-decomp-es";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   MOOD_DISPLAY_OPTIONS,
-  MoodType,
   type MoodType as MoodTypeType,
   mapApiMoodToMoodType,
 } from "@/constants/mood";
@@ -291,7 +290,7 @@ export const CheckInStack = ({ practiceId, checkInsData }: ICheckInStackProps) =
   const animationFrameRef = useRef<number | undefined>(undefined);
   const [svgGeometries, setSvgGeometries] = useState<(ISvgGeometry | null)[]>([]);
 
-  // 將 API 資料轉換為 ICheckInItem[] 格式（NULL mood fallback 到 neutral，避免整筆被隱藏）
+  // 將 API 資料轉換為 ICheckInItem[] 格式（沒選心情的打卡照樣顯示，只是不放心情圖示）
   const items: ICheckInItem[] = useMemo(() => {
     if (!checkInsData?.data) {
       return [];
@@ -300,7 +299,7 @@ export const CheckInStack = ({ practiceId, checkInsData }: ICheckInStackProps) =
     return checkInsData.data.map((checkIn) => ({
       id: String(checkIn.id),
       date: formatCheckInDate(checkIn.checkinDate),
-      mood: mapApiMoodToMoodType(checkIn.mood) ?? MoodType.neutral,
+      mood: mapApiMoodToMoodType(checkIn.mood),
       content: checkIn.note || "",
     }));
   }, [checkInsData]);
@@ -637,7 +636,7 @@ export const CheckInStack = ({ practiceId, checkInsData }: ICheckInStackProps) =
           if (!item) return null;
 
           const { mood, date, content } = item;
-          const Emoji = MOOD_MAP[mood as MoodTypeType];
+          const Emoji = mood ? MOOD_MAP[mood] : undefined;
 
           return (
             <Link

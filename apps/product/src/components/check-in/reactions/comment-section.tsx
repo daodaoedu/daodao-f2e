@@ -46,6 +46,8 @@ export interface ICommentReply {
   content: string;
   reactions?: ReactionTypeType[];
   time: string;
+  /** 組織帶領人留言（authorRole=coach）：淡綠背景＋側邊標示（FR-008） */
+  isCoach?: boolean;
 }
 
 export interface IComment {
@@ -54,6 +56,8 @@ export interface IComment {
   content: string;
   reactions?: ReactionTypeType[];
   time: string;
+  /** 組織帶領人留言（authorRole=coach）：淡綠背景＋側邊標示（FR-008） */
+  isCoach?: boolean;
   replies?: ICommentReply[];
 }
 
@@ -277,7 +281,15 @@ function CommentBubble({
   );
 
   return (
-    <div className={cn("flex gap-[11px] items-start", isReply && "py-1")}>
+    <div
+      className={cn(
+        "flex gap-[11px] items-start",
+        isReply && "py-1",
+        // FR-008：帶領人留言跨入口一致採淡綠背景＋側邊標示；學員與身分未知維持原樣
+        comment.isCoach && "rounded-lg border-l-4 border-[#16B9B3] bg-[#EAF7F5] px-2 py-2"
+      )}
+      data-author-role={comment.isCoach ? "coach" : undefined}
+    >
       {/* Avatar */}
       <div className="shrink-0">
         {authorIslandHref ? (
@@ -309,6 +321,7 @@ function CommentBubble({
               {comment.author.name}
             </span>
           )}
+          {comment.isCoach && <span className="sr-only">{t("comment_coach_sr")}</span>}
           <span className={cn("text-[#295E5C]/50", timeTextClass)}>{comment.time}</span>
           {isOwn && !editing && (
             <div ref={menuRef} className="relative ml-auto">

@@ -1,14 +1,6 @@
 "use client";
 
-import {
-  createLighthouseMessageTemplate,
-  deleteLighthouseMessageTemplate,
-  type LighthouseMessageCategory,
-  sendLighthouseMessage,
-  useLighthouseCohort,
-  useLighthouseMessageTemplates,
-  useLighthouseParticipantMessages,
-} from "@daodao/api";
+import { sendLighthouseMessage, useLighthouseCohort } from "@daodao/api";
 import { useTranslations } from "@daodao/i18n";
 import {
   Dialog,
@@ -19,195 +11,128 @@ import {
   DialogTitle,
 } from "@daodao/ui/components/animate-ui/components/radix/dialog";
 import { Button } from "@daodao/ui/components/button";
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@daodao/ui/components/select";
 import { toast } from "@daodao/ui/components/sonner";
 import { Textarea } from "@daodao/ui/components/textarea";
 import { cn } from "@daodao/ui/lib/utils";
-import { format, parseISO } from "date-fns";
-import { Plus, Trash2 } from "lucide-react";
 import { useEffect, useState } from "react";
+import {
+  canSubmitComment,
+  commentTargetKey,
+  countCommentLength,
+  type ISubmissionState,
+  LIGHTHOUSE_COMMENT_MAX_LENGTH,
+  openSubmission,
+  prepareSubmission,
+  rotateSubmission,
+} from "./focus-comment-logic";
 import {
   useLighthouseOrganization,
   useLighthouseOrganizationGuard,
 } from "./lighthouse-organization-context";
 import { LIGHTHOUSE_SCOPE } from "./lighthouse-scope";
+import { useLighthouseErrorMessage } from "./use-lighthouse-error-message";
 
-type Person = {
+export interface ICohortComposeTarget {
   userId: number;
   nickname: string | null;
   practiceId: number;
-  practiceTitle: string;
-};
-const NO_TEMPLATE = "__none__";
-
-interface HistoryProps {
-  programId: number;
-  cohortId: number;
-  person: Person | null;
-  onClose: () => void;
-}
-
-/** FR-TF-05 訊息紀錄 modal：「與 {名字} 的往來」 */
-export function CohortMessageHistoryDialog({ programId, cohortId, person, onClose }: HistoryProps) {
-  const t = useTranslations("lighthouse");
-  const query = useLighthouseParticipantMessages(programId, cohortId, person?.userId);
-  const data = query.data?.data;
-  const name = person?.nickname || t("learner");
-
-  return (
-    <Dialog open={person !== null} onOpenChange={(open) => !open && onClose()}>
-      <DialogContent
-        className={cn("w-[min(480px,92vw)] rounded-[28px] border-0 bg-white p-6", LIGHTHOUSE_SCOPE)}
-      >
-        <DialogHeader className="items-start text-left">
-          <p className="font-mono text-[10px] uppercase tracking-[0.16em] text-[#0D7773]">
-            {t("col_messages")}
-          </p>
-          <DialogTitle className="text-left text-xl font-semibold text-[#0D3036]">
-            {t("message_history_title", { name })}
-          </DialogTitle>
-          <DialogDescription className="sr-only">{t("col_messages")}</DialogDescription>
-        </DialogHeader>
-        <div className="max-h-[50vh] overflow-y-auto">
-          {query.isLoading && <p className="text-sm text-[#78928F]">{t("loading")}</p>}
-          {data && data.items.length === 0 && (
-            <p className="rounded-2xl border border-dashed border-[#B9DCD8] px-4 py-8 text-center text-sm text-[#5A7B79]">
-              {t("message_history_empty")}
-            </p>
-          )}
-          <ul className="grid gap-3">
-            {data?.items.map((item) => (
-              <li key={item.id} className="rounded-2xl border border-[#DDEFED] bg-[#F9FDFC] p-4">
-                <p className="font-mono text-xs text-[#0D7773]">
-                  {format(parseISO(item.sentAt), "yyyy/MM/dd")} ·{" "}
-                  {t(`message_category_${item.category}`)}
-                </p>
-                <p className="mt-2 whitespace-pre-wrap text-sm leading-6 text-[#0D3036]">
-                  {item.body}
-                </p>
-              </li>
-            ))}
-          </ul>
-        </div>
-        <DialogFooter>
-          <Button type="button" variant="outline" className="rounded-full" onClick={onClose}>
-            {t("close")}
-          </Button>
-        </DialogFooter>
-      </DialogContent>
-    </Dialog>
-  );
+  /** null＝實踐留言；有值＝指定打卡（由抽屜的 checkbox 決定，撰寫中不會改變） */
+  checkinId: number | null;
+  /** 留言成功後刷新抽屜的留言紀錄 */
+  onSent?: () => void;
 }
 
 interface ComposeProps {
   programId: number;
   cohortId: number;
-  organizationId?: number;
-  target: (Person & { category: LighthouseMessageCategory }) | null;
+  target: ICohortComposeTarget | null;
   onClose: () => void;
+  /** 留言成功後刷新焦點角標 */
   onSent: () => void;
 }
 
-/** FR-TF-06 訊息撰寫 modal：「給 {名字}」，類別 pill、範本下拉、存成／刪除範本、送出 */
+const HTTP_CONFLICT = 409;
+const SEND_TIMEOUT_MS = 25_000;
+const createSubmissionId = () => crypto.randomUUID();
+
+/**
+ * FR-010／011／014 撰寫視窗：只有內容與「送出留言」；點送出即發送一次。
+ * 同一次邏輯提交用同一個 submissionId，失敗重試由後端辨識，不會建立第二則留言。
+ */
 export function CohortMessageComposeDialog({
   programId,
   cohortId,
-  organizationId,
   target,
   onClose,
   onSent,
 }: ComposeProps) {
   const t = useTranslations("lighthouse");
+  const lighthouseErrorMessage = useLighthouseErrorMessage();
   const { organization } = useLighthouseOrganization();
   const cohort = useLighthouseCohort(programId, cohortId);
   const cohortName = cohort.data?.data.displayName;
-  const [confirming, setConfirming] = useState(false);
-  const [category, setCategory] = useState<LighthouseMessageCategory>("encourage");
-  const [templateId, setTemplateId] = useState<string>(NO_TEMPLATE);
   const [body, setBody] = useState("");
   const [busy, setBusy] = useState(false);
+  const [submission, setSubmission] = useState<ISubmissionState | null>(null);
   useLighthouseOrganizationGuard(Boolean(target && body), busy);
-  const templatesQuery = useLighthouseMessageTemplates(organizationId, category);
-  const templates = templatesQuery.templates ?? [];
   const name = target?.nickname || t("learner");
+  const length = countCommentLength(body);
+  const tooLong = length > LIGHTHOUSE_COMMENT_MAX_LENGTH;
 
-  // 每次開啟依來源表格帶入類別，並清空上次內容
+  // 每次開啟清空上次內容並產生新的 submissionId
   useEffect(() => {
-    if (target) {
-      setConfirming(false);
-      setCategory(target.category);
-      setTemplateId(NO_TEMPLATE);
-      setBody("");
-    }
+    if (!target) return;
+    setBody("");
+    setSubmission(openSubmission(createSubmissionId));
   }, [target]);
 
-  function pickTemplate(value: string) {
-    setConfirming(false);
-    setTemplateId(value);
-    const template = templates.find((item) => String(item.id) === value);
-    if (template) setBody(template.body);
-  }
-
-  async function saveTemplate() {
-    if (!organizationId || !body.trim()) return;
-    setBusy(true);
-    const response = await createLighthouseMessageTemplate(organizationId, {
-      category,
-      title: body.trim().slice(0, 30),
-      body: body.trim(),
-    });
-    setBusy(false);
-    if (response.error) {
-      toast.error(t("message_template_save_failed"));
-      return;
-    }
-    await templatesQuery.mutate();
-    setTemplateId(String(response.data.data.id));
-    toast.success(t("message_template_saved"));
-  }
-
-  async function removeTemplate() {
-    if (!organizationId || templateId === NO_TEMPLATE) return;
-    setBusy(true);
-    try {
-      const response = await deleteLighthouseMessageTemplate(organizationId, Number(templateId));
-      if (response.error) {
-        toast.error(t("save_failed"));
-        return;
-      }
-      // A deleted reference must not survive a failed or delayed refresh.
-      setTemplateId(NO_TEMPLATE);
-      await templatesQuery.mutate();
-      toast.success(t("message_template_deleted"));
-    } catch (error) {
-      console.error("Failed to delete cohort message template", error);
-      toast.error(t("save_failed"));
-    } finally {
-      setBusy(false);
-    }
-  }
-
   async function send() {
-    if (!target || !body.trim() || !organization || !cohortName || !confirming) return;
+    if (!target || !submission || busy || !canSubmitComment(body)) return;
+    const prepared = prepareSubmission(
+      submission,
+      body,
+      commentTargetKey(target.practiceId, target.checkinId),
+      createSubmissionId
+    );
+    setSubmission(prepared);
     setBusy(true);
-    const response = await sendLighthouseMessage(programId, cohortId, target.userId, {
-      category,
-      body: body.trim(),
-      practiceId: target.practiceId,
-      templateId: templateId === NO_TEMPLATE ? null : Number(templateId),
-    });
+    const controller = new AbortController();
+    const timeoutId = setTimeout(() => controller.abort(), SEND_TIMEOUT_MS);
+    let response: Awaited<ReturnType<typeof sendLighthouseMessage>>;
+    try {
+      response = await sendLighthouseMessage(
+        programId,
+        cohortId,
+        target.userId,
+        {
+          practiceId: target.practiceId,
+          ...(target.checkinId !== null ? { checkinId: target.checkinId } : {}),
+          body: body.trim(),
+          submissionId: prepared.submissionId,
+        },
+        { signal: controller.signal }
+      );
+    } catch (error) {
+      // 網路例外／逾時：結果不明，保留文字與目標；再按送出會帶同一個 submissionId，由後端回放既有結果
+      console.error("Failed to send lighthouse message:", error);
+      setBusy(false);
+      toast.error(t("message_send_retryable"));
+      return;
+    } finally {
+      clearTimeout(timeoutId);
+    }
     setBusy(false);
     if (response.error) {
-      toast.error(t("message_send_failed"));
+      console.error("Failed to send lighthouse message:", response.error);
+      // 409：這個 submissionId 已用於不同內容；下一次送出視為新的提交
+      if (response.response.status === HTTP_CONFLICT)
+        setSubmission(rotateSubmission(createSubmissionId));
+      toast.error(lighthouseErrorMessage(response, t("message_send_failed")));
       return;
     }
     toast.success(t("message_sent"));
+    setSubmission(rotateSubmission(createSubmissionId));
+    target.onSent?.();
     onSent();
     onClose();
   }
@@ -229,116 +154,33 @@ export function CohortMessageComposeDialog({
           </DialogDescription>
         </DialogHeader>
 
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <span className="text-xs text-[#78928F]">{t("message_templates")}</span>
-          <div
-            className="flex gap-1 rounded-full bg-[#E7FAF7] p-1"
-            role="radiogroup"
-            aria-label={t("message_templates")}
-          >
-            {(["encourage", "celebrate"] as const).map((key) => (
-              <Button
-                key={key}
-                type="button"
-                role="radio"
-                aria-checked={category === key}
-                variant="ghost"
-                size="sm"
-                data-chip={category === key ? "true" : undefined}
-                onClick={() => {
-                  setConfirming(false);
-                  setCategory(key);
-                  setTemplateId(NO_TEMPLATE);
-                }}
-                className={cn(
-                  "h-7 rounded-full px-3 text-xs text-[#456B68] hover:bg-transparent",
-                  category === key && "bg-[#0D3036] text-white hover:bg-[#0D3036] hover:text-white"
-                )}
-              >
-                {t(`message_category_${key}`)}
-              </Button>
-            ))}
-          </div>
-        </div>
-        <div className="mt-3 flex flex-wrap items-center gap-2">
-          <Select value={templateId} onValueChange={pickTemplate} disabled={busy}>
-            <SelectTrigger
-              className="h-9 min-w-[200px] flex-1 text-sm"
-              aria-label={t("message_template_select")}
-            >
-              <SelectValue placeholder={t("message_template_select")} />
-            </SelectTrigger>
-            <SelectContent>
-              <SelectItem value={NO_TEMPLATE}>{t("message_template_select")}</SelectItem>
-              {templates.map((template) => (
-                <SelectItem key={template.id} value={String(template.id)}>
-                  {template.title}
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
-          <Button
-            type="button"
-            variant="outline"
-            size="sm"
-            className="rounded-full border-[#CDEBE8]"
-            onClick={saveTemplate}
-            disabled={busy || !body.trim() || !organizationId}
-          >
-            <Plus className="size-3.5" aria-hidden="true" />
-            {t("message_template_save")}
-          </Button>
-          {templateId !== NO_TEMPLATE && (
-            <Button
-              type="button"
-              variant="ghost"
-              size="sm"
-              className="rounded-full text-[#C03A3A]"
-              onClick={removeTemplate}
-              disabled={busy}
-            >
-              <Trash2 className="size-3.5" aria-hidden="true" />
-              {t("message_template_delete")}
-            </Button>
-          )}
-        </div>
-        {confirming && (
-          <output className="mt-3 block text-sm text-[#0D3036]">
-            {t("message_send_confirmation", {
-              name,
-              organization: organization?.name ?? "",
-              cohort: cohortName ?? "",
-            })}
-          </output>
-        )}
         <Textarea
           className="mt-3 min-h-[120px]"
           placeholder={t("message_placeholder")}
           aria-label={t("message_placeholder")}
+          aria-describedby="lighthouse-message-length"
+          aria-invalid={tooLong || undefined}
           disabled={busy}
           value={body}
-          onChange={(event) => {
-            setBody(event.target.value);
-            setConfirming(false);
-          }}
+          onChange={(event) => setBody(event.target.value)}
         />
+        <p
+          id="lighthouse-message-length"
+          className={cn("text-right text-xs", tooLong ? "text-[#A33A3A]" : "text-[#78928F]")}
+          aria-live="polite"
+        >
+          {tooLong
+            ? t("message_too_long", { max: LIGHTHOUSE_COMMENT_MAX_LENGTH })
+            : t("message_length_counter", { count: length, max: LIGHTHOUSE_COMMENT_MAX_LENGTH })}
+        </p>
         <DialogFooter className="mt-2">
           <Button
             type="button"
-            variant="outline"
-            className="rounded-full"
-            onClick={onClose}
-            disabled={busy}
-          >
-            {t("cancel")}
-          </Button>
-          <Button
-            type="button"
             className="rounded-full bg-[#16B9B3] text-white hover:bg-[#12a39e]"
-            onClick={() => (confirming ? void send() : setConfirming(true))}
-            disabled={busy || !body.trim() || !organization || !cohortName}
+            onClick={() => void send()}
+            disabled={busy || !canSubmitComment(body) || !submission}
           >
-            {confirming ? t("message_send_confirm") : t("message_send")}
+            {busy ? t("message_sending") : t("message_send")}
           </Button>
         </DialogFooter>
       </DialogContent>

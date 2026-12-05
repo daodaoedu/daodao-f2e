@@ -1,8 +1,8 @@
 "use client";
 
 import { useTranslations } from "@daodao/i18n";
-import { CustomLink } from "@daodao/ui/components/custom-link";
 import { CalendarDays, ExternalLink, Globe, Lock, MapPin, Video } from "lucide-react";
+import { toSafeHttpUrl } from "@/utils/safe-url";
 
 interface CohortInfo {
   timezone: string;
@@ -25,6 +25,8 @@ interface CohortInfo {
 
 export function CohortInfoPanel({ cohort }: { cohort: CohortInfo }) {
   const t = useTranslations("lighthouse");
+  const meetingUrl = toSafeHttpUrl(cohort.meetingUrl);
+  const externalSignupUrl = toSafeHttpUrl(cohort.externalSignupUrl);
   const modeLabels: Record<string, string> = {
     sync: t("cohort_interaction_mode_sync"),
     async: t("cohort_interaction_mode_async"),
@@ -68,26 +70,20 @@ export function CohortInfoPanel({ cohort }: { cohort: CohortInfo }) {
             </div>
           </div>
         )}
-        {cohort.meetingUrl && (
+        {meetingUrl && (
           <div className="flex items-start gap-3">
             <Video className="mt-0.5 size-4 shrink-0 text-[#0D7773]" aria-hidden="true" />
             <div>
               <p className="text-xs font-medium text-[#78928F]">{t("cohort_info_meeting_url")}</p>
-              <CustomLink
-                href={cohort.meetingUrl}
+              <a
+                href={meetingUrl}
                 target="_blank"
                 rel="noopener noreferrer"
                 className="mt-0.5 inline-flex items-center gap-1 text-sm text-[#0D7773] hover:underline"
               >
-                {(() => {
-                  try {
-                    return new URL(cohort.meetingUrl).hostname;
-                  } catch {
-                    return cohort.meetingUrl;
-                  }
-                })()}
+                {new URL(meetingUrl).hostname}
                 <ExternalLink className="size-3" aria-hidden="true" />
-              </CustomLink>
+              </a>
             </div>
           </div>
         )}
@@ -113,15 +109,15 @@ export function CohortInfoPanel({ cohort }: { cohort: CohortInfo }) {
                 ? t("cohort_info_signup_external")
                 : t("cohort_info_signup_island_form")}
             </p>
-            {cohort.signupMethod === "external" && cohort.externalSignupUrl && (
-              <CustomLink
-                href={cohort.externalSignupUrl}
+            {cohort.signupMethod === "external" && externalSignupUrl && (
+              <a
+                href={externalSignupUrl}
                 target="_blank"
                 rel="noopener noreferrer"
                 className="mt-0.5 inline-flex items-center gap-1 text-xs text-[#0D7773] hover:underline"
               >
-                {cohort.externalSignupUrl}
-              </CustomLink>
+                {externalSignupUrl}
+              </a>
             )}
           </div>
         </div>

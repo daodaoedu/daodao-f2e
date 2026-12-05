@@ -6,6 +6,8 @@ export type ApiCommentNode = {
   userId?: number | null;
   content?: string | null;
   createdAt?: string;
+  /** 留言當時的作者身分（FR-008）；coach＝組織帶領人，unknown 採中性樣式 */
+  authorRole?: "coach" | "participant" | "unknown";
   replies?: unknown[];
   user?: {
     id?: string | null;

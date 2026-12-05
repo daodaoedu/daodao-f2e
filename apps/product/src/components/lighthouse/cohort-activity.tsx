@@ -24,6 +24,7 @@ import {
 } from "./cohort-activity-badge";
 import { CohortActivityDetailDialog } from "./cohort-activity-detail-dialog";
 import { CohortErrorState } from "./cohort-error-state";
+import { practiceGroupOptionLabels } from "./focus-comment-logic";
 
 interface CohortActivityProps {
   programId: number;
@@ -42,7 +43,7 @@ export function CohortActivity({ programId, cohortId }: CohortActivityProps) {
   const t = useTranslations("lighthouse");
   const [range, setRange] = useState<{ from?: string; to?: string }>({});
   const [type, setType] = useState<LighthouseActivityType | "">("");
-  const [practiceTitle, setPracticeTitle] = useState("");
+  const [practiceGroup, setPracticeGroup] = useState("");
   const [keyword, setKeyword] = useState("");
   const [debouncedKeyword, setDebouncedKeyword] = useState("");
   const [hasText, setHasText] = useState(false);
@@ -58,13 +59,13 @@ export function CohortActivity({ programId, cohortId }: CohortActivityProps) {
   // biome-ignore lint/correctness/useExhaustiveDependencies: 只在篩選變動時重置分頁
   useEffect(
     () => setOffset(0),
-    [range.from, range.to, type, practiceTitle, debouncedKeyword, hasText]
+    [range.from, range.to, type, practiceGroup, debouncedKeyword, hasText]
   );
 
   const query: LighthouseActivityQuery = {
     ...range,
     ...(type ? { type } : {}),
-    ...(practiceTitle ? { practiceTitle } : {}),
+    ...(practiceGroup ? { practiceGroup } : {}),
     ...(debouncedKeyword ? { q: debouncedKeyword } : {}),
     ...(hasText ? { hasText: true } : {}),
     limit: PAGE_SIZE,
@@ -77,6 +78,8 @@ export function CohortActivity({ programId, cohortId }: CohortActivityProps) {
   useEffect(() => {
     if (!data) return;
     setRange((current) => {
+      // 預設區間（未手動設定）不回填，重設後才不會被上一筆回應的區間蓋回去
+      if (current.from === undefined && current.to === undefined) return current;
       const from = current.from ?? data.range.from;
       const to = current.to ?? data.range.to;
       if (from === data.range.from && to === data.range.to) return current;
@@ -280,6 +283,16 @@ export function CohortActivity({ programId, cohortId }: CohortActivityProps) {
             className="h-7 w-[124px] rounded-md border-transparent bg-transparent px-1 text-xs shadow-none"
           />
         </fieldset>
+        {/* FR-016：清除手動日期，回到後端依實踐期間給的預設區間 */}
+        <Button
+          type="button"
+          variant="outline"
+          size="sm"
+          className="h-[38px] shrink-0 rounded-full border-[#CDEBE8]"
+          onClick={() => setRange({})}
+        >
+          {t("dashboard_range_reset")}
+        </Button>
         <select
           value={type}
           onChange={(event) => setType(event.target.value as LighthouseActivityType | "")}
@@ -294,15 +307,16 @@ export function CohortActivity({ programId, cohortId }: CohortActivityProps) {
           ))}
         </select>
         <select
-          value={practiceTitle}
-          onChange={(event) => setPracticeTitle(event.target.value)}
+          value={practiceGroup}
+          onChange={(event) => setPracticeGroup(event.target.value)}
           aria-label={t("activity_practice_label")}
           className="h-[38px] w-[150px] shrink-0 rounded-full border border-[#CDEBE8] bg-white px-3 text-sm text-[#0D3036]"
         >
           <option value="">{t("activity_practice_all")}</option>
-          {data?.practices.map((practice) => (
-            <option key={practice.title} value={practice.title}>
-              {practice.title}
+          {/* FR-027：以 practiceGroup 區分，同名選項附期間 */}
+          {practiceGroupOptionLabels(data?.practices ?? []).map((option) => (
+            <option key={option.key} value={option.key}>
+              {option.period ? `${option.label}（${option.period}）` : option.label}
             </option>
           ))}
         </select>

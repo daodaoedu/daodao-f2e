@@ -20,6 +20,7 @@ import { Textarea } from "@daodao/ui/components/textarea";
 import { cn } from "@daodao/ui/lib/utils";
 import { X } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
+import { toSafeHttpUrl } from "@/utils/safe-url";
 import {
   DURATION_QUICK_OPTIONS,
   deriveTemplateName,
@@ -280,6 +281,7 @@ export function TemplateEditorDialog({
   return (
     <Dialog open={open} onOpenChange={(next) => !busy && onOpenChange(next)}>
       <DialogContent
+        showCloseButton={false}
         overlayClassName="bg-[#0F3036]/30"
         className={cn(
           "flex max-h-[calc(100vh-48px)] w-[min(680px,94vw)] sm:max-w-none flex-col gap-0 overflow-hidden rounded-3xl border-0 bg-white p-0",
@@ -617,11 +619,11 @@ export function TemplateEditorDialog({
                         key={resource.key}
                         className="flex h-12 items-center truncate rounded-lg border border-[#DDEFED] px-3.5"
                       >
-                        {resource.url ? (
+                        {toSafeHttpUrl(resource.url) ? (
                           <a
-                            href={resource.url}
+                            href={toSafeHttpUrl(resource.url)}
                             target="_blank"
-                            rel="noreferrer"
+                            rel="noopener noreferrer"
                             title={resource.url}
                             className="text-[#0D7773] underline-offset-2 hover:underline"
                           >
