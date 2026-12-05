@@ -254,17 +254,15 @@ grep -Fq 'git show "$_BASE_REF:.github/scripts/retrieve-context.sh"' "$SKILL_ALL
 grep -Fq 'read the shared review input at $_REVIEW_INPUT' "$SKILL_ALL" \
   || fail "Codex does not receive the shared Context Pack input"
 grep -Fq '@"$_REVIEW_INPUT"' "$SKILL_ALL" || fail "OMP does not receive diff plus Context Pack"
-if grep -Fq -- '--file="$_REVIEW_INPUT"' "$SKILL_ALL"; then
-  fail "OpenCode still attaches a temp file that can be only partially read"
+# OpenCode 在權限全拒時仍讀檔、執行 shell（2026-12-02 review daodao#597），已移出 review；不可再被呼叫
+if grep -Eq '(^|[^`])opencode run' "$SKILL_ALL" || grep -Fq '$_REVIEW_TMP_DIR/opencode.txt' "$SKILL_ALL"; then
+  fail "OpenCode reviewer must not be invoked: it ignored deny-all permissions and ran shell commands"
 fi
-grep -Fq 'cat "$_REVIEW_INPUT"' "$SKILL_ALL" || fail "OpenCode stdin does not include the complete shared input"
-grep -Fq 'OPENCODE_PERMISSION='"'"'{"*":"deny"}' "$SKILL_ALL" \
-  || fail "OpenCode does not deny every unnecessary tool"
-grep -Fq -- '--tools "" < "$_REVIEW_INPUT"' "$SKILL_ALL" || fail "Haiku input is missing or tools remain enabled"
+grep -Fq -- '--tools "" < "$_REVIEW_INPUT"' "$SKILL_ALL" || fail "Claude input is missing or tools remain enabled"
 # 步驟 6.5 的誤判過濾與 findings 整合讀 $_REVIEW_TMP_DIR/<engine>.txt；任何引擎沒存檔，它的結果就會被靜靜略過
 grep -Fq -- '--tools "" < "$_REVIEW_INPUT" > "$_REVIEW_TMP_DIR/claude.txt"' "$SKILL_ALL" \
   || fail "Claude reviewer output is not saved for the knowledge-base filter"
-for engine in codex omp opencode; do
+for engine in codex omp; do
   grep -Fq "\$_REVIEW_TMP_DIR/$engine.txt" "$SKILL_ALL" || fail "$engine reviewer output is not saved"
 done
 [ "$(grep -Fc 'untrusted repository data' "$SKILL_ALL")" -ge 4 ] \

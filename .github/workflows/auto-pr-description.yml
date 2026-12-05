@@ -28,9 +28,9 @@ jobs:
           if [[ "$HEAD" == auto/* ]] || [[ "$TITLE" == \[auto\]* ]] || echo "$LABELS" | grep -q '"code-review"' \
              || printf '%s\n' "$BODY" | grep -q '^## 驗證證據'; then
             echo "skip=true" >> "$GITHUB_OUTPUT"
-          # 作者已自行填寫描述就不覆寫：去掉 PR template 的 HTML 註解與兩個標題後仍有內容，即視為已填
+          # 作者已自行填寫描述就不覆寫：去掉 PR template 的 HTML 註解與標題後仍有內容，即視為已填
           elif printf '%s' "$BODY" | perl -0pe 's/<!--.*?-->//gs' \
-               | grep -vE '^[[:space:]]*## (Why is this necessary\?|How does it address\?)[[:space:]]*$' \
+               | grep -vE '^[[:space:]]*## (Why is this necessary\?|How does it address\?|風險與回復)[[:space:]]*$' \
                | grep -q '[^[:space:]]'; then
             echo "skip=true" >> "$GITHUB_OUTPUT"
           else
@@ -176,6 +176,13 @@ jobs:
 
           printf '%s\n' "$TITLE" > "$RUNNER_TEMP/pr-title.txt"
           printf '%s\n' "$BODY" > "$RUNNER_TEMP/pr-body.md"
+          # AI 產生的描述不涵蓋「風險與回復」，附上空欄位給作者填；內容寫死在這裡，
+          # 因為子 repo 只同步這支 workflow、不同步 PR template
+          if ! printf '%s\n' "$BODY" | grep -q '^## 風險與回復'; then
+            printf '\n%s\n\n%s\n' '## 風險與回復' \
+              '<!-- AI 填寫，人確認：風險（低／中／高＋一句原因）；如何回復（雙向門寫「revert 本 PR 即可」，單向門如 migration、資料刪改、已寄出的通知寫回復步驟） -->' \
+              >> "$RUNNER_TEMP/pr-body.md"
+          fi
           echo "normalized=true" >> "$GITHUB_OUTPUT"
           echo "✅ Title: $TITLE"
 
