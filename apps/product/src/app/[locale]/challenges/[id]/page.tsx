@@ -87,7 +87,7 @@ export default function ChallengeDetailPage() {
   }
 
   return (
-    <ExploreDetailShell guestRedirect={pathname}>
+    <ExploreDetailShell>
       {content}
 
       <JoinChallengeDialog

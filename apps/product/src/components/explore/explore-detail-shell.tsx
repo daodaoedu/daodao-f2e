@@ -1,33 +1,18 @@
-"use client";
-
 import type { ReactNode } from "react";
-import { ExploreGuestHeader } from "@/components/activity/explore-guest-header";
-import { useLayoutGuest } from "@/components/layout/session-hint";
 
 interface ExploreDetailShellProps {
-  /** 訪客登入後要回到的頁面 */
-  guestRedirect: string;
   children: ReactNode;
 }
 
 /**
  * 探索頁點進去的介紹頁外框（共同挑戰介紹頁，daodao#570）：
- * 背景、訪客頁首、內容寬與探索列表頁（ExplorePageShell）一致，標題由內容自己放。
+ * 與活動介紹頁（/activities/[cohortId]）一致——不在共用版型內（沒有側欄、頁尾與訪客頁首），
+ * 白底、內容寬 960 與間距照 ActivityDetailView；標題由內容自己放。
  */
-export function ExploreDetailShell({ guestRedirect, children }: ExploreDetailShellProps) {
-  const showGuestHeader = useLayoutGuest();
-
+export function ExploreDetailShell({ children }: ExploreDetailShellProps) {
   return (
-    <div className="min-h-screen bg-very-light-gray">
-      {showGuestHeader && <ExploreGuestHeader redirect={guestRedirect} />}
-      <main
-        className={
-          // 登入時手機版左上有固定 logo（側邊導覽 mobile），內容要讓開
-          showGuestHeader
-            ? "mx-auto flex w-full max-w-[760px] flex-col gap-6 px-4 pt-7 pb-18"
-            : "mx-auto flex w-full max-w-[760px] flex-col gap-6 px-4 pt-[68px] pb-18 md:pt-8"
-        }
-      >
+    <div className="min-h-screen bg-white">
+      <main className="mx-auto flex w-full max-w-[960px] flex-col gap-[22px] px-4 pt-7 pb-18 min-[481px]:gap-6 min-[481px]:pt-8">
         {children}
       </main>
     </div>
