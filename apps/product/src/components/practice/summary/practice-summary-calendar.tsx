@@ -1,7 +1,8 @@
 "use client";
 
-import type { PracticeCheckIn } from "@daodao/api";
+import type { PracticeSummaryPageCheckIn } from "@daodao/api";
 import { useLocale, useTranslations } from "@daodao/i18n";
+import { Button } from "@daodao/ui/components/button";
 import { cn } from "@daodao/ui/lib/utils";
 import {
   addMonths,
@@ -26,14 +27,14 @@ import { MoodIconMap } from "./mood-icon-map";
 interface PracticeSummaryCalendarProps {
   startDate: string;
   endDate: string;
-  checkIns: PracticeCheckIn[];
-  hiddenCheckInIds?: ReadonlySet<number>;
+  /** 可見的打卡（訪客版已排除隱藏內容，被完整隱藏的打卡不在清單中） */
+  checkIns: PracticeSummaryPageCheckIn[];
 }
 
 interface CalendarDay {
   date: Date;
   inRange: boolean;
-  checkIn: PracticeCheckIn | null;
+  checkIn: PracticeSummaryPageCheckIn | null;
 }
 
 /**
@@ -43,9 +44,8 @@ export function PracticeSummaryCalendar({
   startDate,
   endDate,
   checkIns,
-  hiddenCheckInIds = new Set(),
 }: PracticeSummaryCalendarProps) {
-  const t = useTranslations("practice.summary_poc");
+  const t = useTranslations("practice.summary_view");
   const checkInT = useTranslations("check_in");
   const locale = useLocale();
   const dateFnsLocale = locale === "en" ? enUS : zhTW;
@@ -90,41 +90,46 @@ export function PracticeSummaryCalendar({
     return checkIns.find((c) => isSameDay(parseISO(c.checkinDate), selectedDate)) ?? null;
   }, [selectedDate, checkIns]);
 
-  const selectedMoodType = selectedCheckIn ? mapApiMoodToMoodType(selectedCheckIn.mood) : null;
+  const selectedMoodType = selectedCheckIn
+    ? mapApiMoodToMoodType(selectedCheckIn.mood ?? undefined)
+    : null;
   const SelectedMoodIcon =
     selectedCheckIn?.mood && selectedMoodType ? MoodIconMap[selectedCheckIn.mood] : null;
-  const selectedCheckInIsHidden = selectedCheckIn
-    ? hiddenCheckInIds.has(selectedCheckIn.id)
-    : false;
 
   return (
     <section className="rounded-2xl border border-black/5 bg-white p-2 sm:p-8">
       <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
         <h2 className="sr-only">{t("summary_calendar_title")}</h2>
         <div className="flex items-center gap-2">
-          <button
+          <Button
             type="button"
+            variant="ghost"
+            size="icon"
+            animation="none"
             aria-label={t("summary_calendar_previous_month")}
             title={t("summary_calendar_previous_month")}
             disabled={isSameMonth(displayedMonth, start)}
             onClick={() => setDisplayedMonth((month) => subMonths(month, 1))}
-            className="inline-flex size-8 items-center justify-center rounded-full text-logo-gray transition hover:bg-black/5 disabled:cursor-not-allowed disabled:opacity-30"
+            className="size-8 rounded-full text-logo-gray disabled:opacity-30"
           >
             <ChevronLeft className="size-4" />
-          </button>
+          </Button>
           <span className="min-w-[4.5rem] text-center text-xs text-logo-gray">
             {format(displayedMonth, "yyyy/MM")}
           </span>
-          <button
+          <Button
             type="button"
+            variant="ghost"
+            size="icon"
+            animation="none"
             aria-label={t("summary_calendar_next_month")}
             title={t("summary_calendar_next_month")}
             disabled={isSameMonth(displayedMonth, end)}
             onClick={() => setDisplayedMonth((month) => addMonths(month, 1))}
-            className="inline-flex size-8 items-center justify-center rounded-full text-logo-gray transition hover:bg-black/5 disabled:cursor-not-allowed disabled:opacity-30"
+            className="size-8 rounded-full text-logo-gray disabled:opacity-30"
           >
             <ChevronRight className="size-4" />
-          </button>
+          </Button>
         </div>
       </div>
       <div className="grid grid-cols-1 gap-5 md:grid-cols-[minmax(0,1.15fr)_minmax(220px,0.85fr)] md:items-stretch md:gap-6">
@@ -162,9 +167,11 @@ export function PracticeSummaryCalendar({
                 }
 
                 return (
-                  <button
+                  <Button
                     key={day.date.toISOString()}
                     type="button"
+                    variant="ghost"
+                    animation="none"
                     onClick={() => {
                       setSelectedDate(day.date);
                       setIsNoteExpanded(false);
@@ -172,15 +179,15 @@ export function PracticeSummaryCalendar({
                     aria-label={format(day.date, "yyyy/MM/dd")}
                     aria-pressed={isSelected}
                     className={cn(
-                      "aspect-square min-h-9 min-w-9 rounded-lg text-xs font-bold transition-[filter,outline] hover:brightness-95 active:scale-95",
+                      "aspect-square h-auto min-h-9 min-w-9 rounded-lg p-0 text-xs font-bold transition-[filter,outline] hover:brightness-95 active:scale-95",
                       checked
-                        ? "bg-logo-cyan text-white"
-                        : "border border-light-cyan/60 bg-white text-logo-gray",
+                        ? "bg-logo-cyan text-white hover:bg-logo-cyan hover:text-white"
+                        : "border border-light-cyan/60 bg-white text-logo-gray hover:bg-white",
                       isSelected && "outline outline-2 outline-offset-2 outline-logo-orange"
                     )}
                   >
                     {format(day.date, "d")}
-                  </button>
+                  </Button>
                 );
               })}
             </div>
@@ -190,22 +197,15 @@ export function PracticeSummaryCalendar({
         <div className="min-h-[56px] border-t border-black/5 pt-4 md:border-l md:border-t-0 md:pl-6 md:pt-0">
           {selectedDate && selectedCheckIn ? (
             <div className="flex items-start gap-3">
-              {!selectedCheckInIsHidden && SelectedMoodIcon && (
-                <SelectedMoodIcon className="size-7 shrink-0" />
-              )}
+              {SelectedMoodIcon && <SelectedMoodIcon className="size-7 shrink-0" />}
               <div>
                 <div className="text-sm font-bold text-text-dark">
                   {format(selectedDate, "yyyy/MM/dd")}
-                  {!selectedCheckInIsHidden &&
-                    SelectedMoodIcon &&
+                  {SelectedMoodIcon &&
                     selectedMoodType &&
                     `．${checkInT(`moods.${selectedMoodType}`)}`}
                 </div>
-                {selectedCheckInIsHidden ? (
-                  <p className="mt-1 text-sm text-logo-gray">
-                    {t("summary_page_checkin_hidden_preview")}
-                  </p>
-                ) : selectedCheckIn.note ? (
+                {selectedCheckIn.note ? (
                   <>
                     <p
                       className={cn(
@@ -216,9 +216,11 @@ export function PracticeSummaryCalendar({
                       <CheckInDescriptionText content={selectedCheckIn.note} />
                     </p>
                     {selectedCheckIn.note.length > 120 && (
-                      <button
+                      <Button
                         type="button"
-                        className="mt-1 text-xs font-medium text-logo-cyan hover:underline"
+                        variant="link"
+                        animation="none"
+                        className="mt-1 h-auto p-0 text-xs font-medium text-logo-cyan"
                         aria-expanded={isNoteExpanded}
                         onClick={() => setIsNoteExpanded((expanded) => !expanded)}
                       >
@@ -227,7 +229,7 @@ export function PracticeSummaryCalendar({
                             ? "summary_calendar_show_less"
                             : "summary_calendar_show_more"
                         )}
-                      </button>
+                      </Button>
                     )}
                   </>
                 ) : null}

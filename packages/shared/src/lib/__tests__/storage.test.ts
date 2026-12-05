@@ -1,5 +1,5 @@
-import { describe, expect, it, vi } from "vitest";
-import { getStorage, getStorageKey, StorageEnum } from "../storage";
+import { describe, expect, it } from "vitest";
+import { getStorageKey, StorageEnum } from "../storage";
 
 const expectedStorageKeys: Record<keyof typeof StorageEnum, string> = {
   Quiz: "_quiz",
@@ -16,10 +16,6 @@ const expectedStorageKeys: Record<keyof typeof StorageEnum, string> = {
   LighthouseSidebarCollapsed: "_lighthousesidebarcollapsed",
   ChatPinBannerDismissed: "_chatpinbannerdismissed",
   PracticeExpectationHintSeen: "_practiceexpectationhintseen",
-  PracticeSummaryPocCelebrationSeen: "_practicesummarypoccelebrationseen",
-  PracticeSummaryPocVisited: "_practicesummarypocvisited",
-  PracticeSummaryPocReflection: "_practicesummarypocreflection",
-  PracticeSummaryPocShare: "_practicesummarypocshare",
 };
 
 describe("getStorageKey", () => {
@@ -34,25 +30,4 @@ describe("StorageEnum", () => {
   it("contains all expected keys", () => {
     expect(Object.keys(StorageEnum)).toEqual(Object.keys(expectedStorageKeys));
   });
-});
-
-it("keeps summary visits in local storage across tabs", () => {
-  const setItem = vi.fn();
-  const setSessionItem = vi.fn();
-  vi.stubGlobal("window", {});
-  vi.stubGlobal("localStorage", { setItem });
-  vi.stubGlobal("sessionStorage", { setItem: setSessionItem });
-
-  try {
-    getStorage<Record<string, true>>(StorageEnum.PracticeSummaryPocVisited).set({
-      "practice-1": true,
-    });
-    expect(setItem).toHaveBeenCalledExactlyOnceWith(
-      expectedStorageKeys.PracticeSummaryPocVisited,
-      '{"practice-1":true}'
-    );
-    expect(setSessionItem).not.toHaveBeenCalled();
-  } finally {
-    vi.unstubAllGlobals();
-  }
 });

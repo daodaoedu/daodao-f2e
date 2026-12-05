@@ -1,40 +1,46 @@
 "use client";
 
+import { isApiError } from "@daodao/api";
 import { useTranslations } from "@daodao/i18n";
-import { getStorage, StorageEnum } from "@daodao/shared";
 import { Button } from "@daodao/ui/components/button";
 import { Label } from "@daodao/ui/components/label";
 import { toast } from "@daodao/ui/components/sonner";
 import { Textarea } from "@daodao/ui/components/textarea";
 import { Pencil } from "lucide-react";
 import { type FormEvent, useEffect, useId, useRef, useState } from "react";
+import { useServerErrorMessage } from "@/lib/server-error/use-server-error-message";
+import {
+  getReflectionAnswerError,
+  PRACTICE_REFLECTION_SECTION_ID,
+  REFLECTION_MAX_LENGTH,
+} from "@/utils/practice-summary";
 import { PracticeSummaryQuoteMark, QUOTE_CARD_COLORS } from "./practice-summary-quote-card";
 
 type ReflectionFieldType = "reflection" | "nextIntent";
-type ReflectionAnswersType = Partial<Record<ReflectionFieldType, string>>;
 
 interface ReflectionAnswerFormProps {
   field: ReflectionFieldType;
   label: string;
   prompt: string;
-  initialSavedValue?: string;
+  /** 伺服器上已儲存的答案（沒有則為空白，不從打卡帶入） */
+  savedValue: string | null;
+  /** 送出答案；成功回傳伺服器儲存後的內容，失敗丟出錯誤 */
   onSave: (value: string) => Promise<string>;
 }
-
-const REFLECTION_SECTION_ID = "practice-reflection";
-const MAX_ANSWER_LENGTH = 2000;
 
 function ReflectionAnswerForm({
   field,
   label,
   prompt,
-  initialSavedValue,
+  savedValue,
   onSave,
 }: ReflectionAnswerFormProps) {
   const t = useTranslations("common");
+  const summaryT = useTranslations("practice.summary_view");
+  const { errorMessage } = useServerErrorMessage();
   const id = useId();
   const [draft, setDraft] = useState<string>();
-  const [savedValue, setSavedValue] = useState<string>();
+  const [persistedValue, setPersistedValue] = useState<string | null>(savedValue);
   const [isEditing, setIsEditing] = useState(false);
   const [status, setStatus] = useState<"idle" | "saving" | "error">("idle");
   const [error, setError] = useState("");
@@ -43,11 +49,11 @@ function ReflectionAnswerForm({
   const editButtonRef = useRef<HTMLButtonElement>(null);
   const shouldMoveFocus = useRef(false);
   const isSaving = useRef(false);
-  const persistedValue = savedValue ?? initialSavedValue;
   const showEditor = isEditing || !persistedValue?.trim();
   const value = draft ?? persistedValue ?? "";
   const answer = value.trim();
-  const hasUnsavedAnswer = answer.length > 0 && answer !== persistedValue;
+  const validationError = getReflectionAnswerError(value);
+  const hasUnsavedAnswer = validationError !== "empty" && answer !== persistedValue;
   const cardColor = field === "reflection" ? QUOTE_CARD_COLORS[0] : QUOTE_CARD_COLORS[1];
   const cardClassName = `min-h-32 min-w-0 rounded-2xl p-5 text-text-dark ${cardColor}`;
 
@@ -60,7 +66,7 @@ function ReflectionAnswerForm({
 
   const handleSubmit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
-    if (!hasUnsavedAnswer || answer.length > MAX_ANSWER_LENGTH || isSaving.current) return;
+    if (!hasUnsavedAnswer || validationError || isSaving.current) return;
 
     isSaving.current = true;
     setStatus("saving");
@@ -69,13 +75,18 @@ function ReflectionAnswerForm({
       shouldMoveFocus.current =
         document.activeElement === document.body ||
         !!formRef.current?.contains(document.activeElement);
-      setSavedValue(savedAnswer);
+      setPersistedValue(savedAnswer);
       setDraft(undefined);
       setIsEditing(false);
       setStatus("idle");
       toast.success(t("saveSuccess"));
     } catch (saveError) {
-      setError(saveError instanceof Error ? saveError.message : t("saveError"));
+      console.error(`Failed to save practice ${field}:`, saveError);
+      setError(
+        errorMessage(saveError, t("saveError"), {
+          status: isApiError(saveError) ? saveError.status : undefined,
+        })
+      );
       setStatus("error");
     } finally {
       isSaving.current = false;
@@ -116,6 +127,7 @@ function ReflectionAnswerForm({
       ref={formRef}
       method="post"
       aria-labelledby={`${id}-label`}
+      aria-busy={status === "saving"}
       onSubmit={handleSubmit}
       className={cardClassName}
     >
@@ -132,19 +144,23 @@ function ReflectionAnswerForm({
         name={field}
         aria-describedby={`${id}-prompt`}
         rows={4}
-        maxLength={MAX_ANSWER_LENGTH}
+        maxLength={REFLECTION_MAX_LENGTH}
         value={value}
         readOnly={status === "saving"}
         onChange={(event) => {
           setDraft(event.target.value);
-          setStatus("idle");
+          if (status === "error") setStatus("idle");
         }}
         className="resize-y text-base"
       />
       {(hasUnsavedAnswer || isEditing) && (
         <div className="mt-3 flex flex-wrap items-center gap-3">
           {hasUnsavedAnswer && (
-            <Button type="submit" variant="outline" disabled={status === "saving"}>
+            <Button
+              type="submit"
+              variant="outline"
+              disabled={status === "saving" || validationError !== null}
+            >
               {status === "saving" ? t("saving") : t("save")}
             </Button>
           )}
@@ -163,6 +179,11 @@ function ReflectionAnswerForm({
               {t("cancel")}
             </Button>
           )}
+          {validationError === "tooLong" && (
+            <span role="alert" className="rounded-md bg-white px-2 py-1 text-sm text-red">
+              {summaryT("summary_intentions_too_long")}
+            </span>
+          )}
           {status === "error" && (
             <span role="alert" className="rounded-md bg-white px-2 py-1 text-sm text-red">
               {error}
@@ -174,34 +195,41 @@ function ReflectionAnswerForm({
   );
 }
 
-export function PracticeSummaryReflectionForm() {
-  const t = useTranslations("practice.summary_poc");
+interface PracticeSummaryReflectionFormProps {
+  /** 已儲存的「這段期間的收穫」 */
+  reflection: string | null;
+  /** 已儲存的「接下來想嘗試」 */
+  nextIntent: string | null;
+  onSaveReflection: (value: string) => Promise<string>;
+  onSaveNextIntent: (value: string) => Promise<string>;
+  /** 從結束信「寫下我的回顧」進入時，載入後捲到並聚焦這一區 */
+  focusOnMount?: boolean;
+}
+
+/**
+ * 實踐回顧：兩題只有本人看得到、分開儲存
+ */
+export function PracticeSummaryReflectionForm({
+  reflection,
+  nextIntent,
+  onSaveReflection,
+  onSaveNextIntent,
+  focusOnMount = false,
+}: PracticeSummaryReflectionFormProps) {
+  const t = useTranslations("practice.summary_view");
   const sectionRef = useRef<HTMLElement>(null);
-  const [demoAnswers, setDemoAnswers] = useState<ReflectionAnswersType>({});
 
   useEffect(() => {
-    setDemoAnswers(
-      getStorage<ReflectionAnswersType>(StorageEnum.PracticeSummaryPocReflection).get() ?? {}
-    );
-  }, []);
-
-  useEffect(() => {
-    if (window.location.hash === `#${REFLECTION_SECTION_ID}`) {
+    if (focusOnMount || window.location.hash === `#${PRACTICE_REFLECTION_SECTION_ID}`) {
       sectionRef.current?.focus({ preventScroll: true });
       sectionRef.current?.scrollIntoView({ block: "start" });
     }
-  }, []);
-
-  const saveAnswer = async (field: ReflectionFieldType, value: string) => {
-    const storage = getStorage<ReflectionAnswersType>(StorageEnum.PracticeSummaryPocReflection);
-    storage.set({ ...storage.get(), [field]: value });
-    return value;
-  };
+  }, [focusOnMount]);
 
   return (
     <section
       ref={sectionRef}
-      id={REFLECTION_SECTION_ID}
+      id={PRACTICE_REFLECTION_SECTION_ID}
       tabIndex={-1}
       aria-labelledby="practice-reflection-heading"
       className="mb-6 scroll-mt-20 rounded-2xl border border-black/5 bg-white p-6 text-text-dark sm:p-8"
@@ -215,15 +243,15 @@ export function PracticeSummaryReflectionForm() {
           field="reflection"
           label={t("summary_intentions_takeaway")}
           prompt={t("summary_intentions_takeaway_prompt")}
-          initialSavedValue={demoAnswers.reflection}
-          onSave={(value) => saveAnswer("reflection", value)}
+          savedValue={reflection}
+          onSave={onSaveReflection}
         />
         <ReflectionAnswerForm
           field="nextIntent"
           label={t("summary_intentions_next_step")}
           prompt={t("summary_intentions_next_step_prompt")}
-          initialSavedValue={demoAnswers.nextIntent}
-          onSave={(value) => saveAnswer("nextIntent", value)}
+          savedValue={nextIntent}
+          onSave={onSaveNextIntent}
         />
       </div>
     </section>

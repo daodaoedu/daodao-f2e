@@ -66,6 +66,8 @@ export * from "./persona-hooks";
 // Practice Service
 export * from "./practice";
 export * from "./practice-hooks";
+export * from "./practice-summary-page";
+export * from "./practice-summary-page-hooks";
 // Reaction Service
 export * from "./reaction";
 export * from "./reaction-hooks";

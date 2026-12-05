@@ -1,12 +1,13 @@
 "use client";
 
-import type { PracticeCheckIn } from "@daodao/api";
+import type { PracticeSummaryPageCheckIn } from "@daodao/api";
 import { useTranslations } from "@daodao/i18n";
 import {
   Dialog,
   DialogContent,
   DialogTitle,
 } from "@daodao/ui/components/animate-ui/components/radix/dialog";
+import { Button } from "@daodao/ui/components/button";
 import { Image } from "@daodao/ui/components/image";
 import { format, parseISO } from "date-fns";
 import { ChevronLeft, ChevronRight, X } from "lucide-react";
@@ -15,20 +16,20 @@ import { CheckInDescriptionText } from "@/components/check-in/display/check-in-d
 import { useHorizontalMouseDrag } from "./use-horizontal-mouse-drag";
 
 interface PracticeSummaryPhotosProps {
-  checkIns: PracticeCheckIn[];
+  checkIns: PracticeSummaryPageCheckIn[];
   showEmpty?: boolean;
 }
 
 interface PhotoMoment {
-  checkIn: PracticeCheckIn;
+  checkIn: PracticeSummaryPageCheckIn;
   imageUrl: string;
 }
 
 /**
- * 總結頁照片足跡：僅在有人上傳打卡照片時顯示
+ * 總結頁照片足跡：每筆有照片的打卡一張（訪客版不含隱藏照片）
  */
 export function PracticeSummaryPhotos({ checkIns, showEmpty = false }: PracticeSummaryPhotosProps) {
-  const t = useTranslations("practice.summary_poc");
+  const t = useTranslations("practice.summary_view");
   const commonT = useTranslations("common");
   const [activePhoto, setActivePhoto] = useState<PhotoMoment | null>(null);
   const mouseDrag = useHorizontalMouseDrag({ handleTouch: true });
@@ -86,13 +87,15 @@ export function PracticeSummaryPhotos({ checkIns, showEmpty = false }: PracticeS
           >
             {photoMoments.map((moment) => (
               <div key={moment.checkIn.id} className="w-[180px] shrink-0 snap-start sm:w-[204px]">
-                <button
+                <Button
                   type="button"
+                  variant="ghost"
+                  animation="none"
                   onClick={() => setActivePhoto(moment)}
                   aria-label={t("summary_photos_view_aria", {
                     date: format(parseISO(moment.checkIn.checkinDate), "yyyy/MM/dd"),
                   })}
-                  className="relative aspect-square w-full touch-pan-y overflow-hidden rounded-xl transition-transform hover:scale-[1.04] active:scale-95"
+                  className="aspect-square h-auto w-full touch-pan-y overflow-hidden rounded-xl p-0 transition-transform hover:scale-[1.04] active:scale-95"
                 >
                   <Image
                     src={moment.imageUrl}
@@ -102,7 +105,7 @@ export function PracticeSummaryPhotos({ checkIns, showEmpty = false }: PracticeS
                     sizes="(max-width: 640px) 180px, 204px"
                     className="object-cover"
                   />
-                </button>
+                </Button>
                 <div className="mt-1.5 text-center text-xs text-logo-gray">
                   {format(parseISO(moment.checkIn.checkinDate), "yyyy/MM/dd")}
                 </div>
@@ -111,26 +114,32 @@ export function PracticeSummaryPhotos({ checkIns, showEmpty = false }: PracticeS
           </div>
           {photoMoments.length > 1 && (
             <>
-              <button
+              <Button
                 type="button"
+                variant="ghost"
+                size="icon"
+                animation="none"
                 aria-label={t("summary_photos_previous")}
                 onClick={() =>
                   scrollContainerRef.current?.scrollBy({ left: -216, behavior: "smooth" })
                 }
-                className="pointer-events-none absolute left-2 top-1/2 z-10 flex size-9 -translate-y-1/2 items-center justify-center rounded-full bg-white/90 text-text-dark opacity-0 shadow transition-opacity group-hover:pointer-events-auto group-hover:opacity-100 focus:pointer-events-auto focus:opacity-100"
+                className="pointer-events-none absolute left-2 top-1/2 z-10 size-9 -translate-y-1/2 bg-white/90 opacity-0 shadow transition-opacity group-hover:pointer-events-auto group-hover:opacity-100 focus:pointer-events-auto focus:opacity-100"
               >
                 <ChevronLeft className="size-5" />
-              </button>
-              <button
+              </Button>
+              <Button
                 type="button"
+                variant="ghost"
+                size="icon"
+                animation="none"
                 aria-label={t("summary_photos_next")}
                 onClick={() =>
                   scrollContainerRef.current?.scrollBy({ left: 216, behavior: "smooth" })
                 }
-                className="pointer-events-none absolute right-2 top-1/2 z-10 flex size-9 -translate-y-1/2 items-center justify-center rounded-full bg-white/90 text-text-dark opacity-0 shadow transition-opacity group-hover:pointer-events-auto group-hover:opacity-100 focus:pointer-events-auto focus:opacity-100"
+                className="pointer-events-none absolute right-2 top-1/2 z-10 size-9 -translate-y-1/2 bg-white/90 opacity-0 shadow transition-opacity group-hover:pointer-events-auto group-hover:opacity-100 focus:pointer-events-auto focus:opacity-100"
               >
                 <ChevronRight className="size-5" />
-              </button>
+              </Button>
             </>
           )}
         </div>
@@ -144,14 +153,17 @@ export function PracticeSummaryPhotos({ checkIns, showEmpty = false }: PracticeS
           <DialogTitle className="sr-only">{t("summary_photos_title")}</DialogTitle>
           {activePhoto && (
             <div className="relative">
-              <button
+              <Button
                 type="button"
+                variant="ghost"
+                size="icon"
+                animation="none"
                 onClick={() => setActivePhoto(null)}
                 aria-label={commonT("close")}
-                className="absolute right-3 top-3 z-10 flex size-9 items-center justify-center rounded-full bg-white/90 text-text-dark"
+                className="absolute right-3 top-3 z-10 size-9 bg-white/90"
               >
                 <X className="size-4.5" />
-              </button>
+              </Button>
               <div className="relative aspect-square w-full overflow-hidden rounded-[24px]">
                 <Image src={activePhoto.imageUrl} alt="" fill className="object-cover" />
               </div>

@@ -1,9 +1,10 @@
 "use client";
 
-import type { PracticeCheckIn, PracticeSummary } from "@daodao/api";
+import type { PracticeSummaryPageCheckIn } from "@daodao/api";
 import { useTranslations } from "@daodao/i18n";
+import { Button } from "@daodao/ui/components/button";
 import { cn } from "@daodao/ui/lib/utils";
-import { differenceInCalendarDays, format, parseISO } from "date-fns";
+import { format, parseISO } from "date-fns";
 import { CalendarRange, Footprints, Smile } from "lucide-react";
 import {
   animate,
@@ -15,12 +16,13 @@ import {
 } from "motion/react";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { MoodDistributionChart } from "@/components/check-in/display/mood-distribution-chart";
-import { mapApiMoodToMoodType } from "@/constants/mood";
+import { type ApiMoodType, mapApiMoodToMoodType } from "@/constants/mood";
+import type { PracticeSummaryView } from "@/utils/practice-summary";
 import { MoodIconMap } from "./mood-icon-map";
 
 interface PracticeSummaryStatsProps {
-  summary: PracticeSummary;
-  checkIns: PracticeCheckIn[];
+  summary: PracticeSummaryView;
+  checkIns: PracticeSummaryPageCheckIn[];
 }
 
 function AnimatedCount({ value, reduceMotion }: { value: number; reduceMotion: boolean }) {
@@ -47,7 +49,7 @@ function AnimatedCount({ value, reduceMotion }: { value: number; reduceMotion: b
  * 總結頁統計區塊：成長足跡數、練習期間、過程心情
  */
 export function PracticeSummaryStats({ summary, checkIns }: PracticeSummaryStatsProps) {
-  const t = useTranslations("practice.summary_poc");
+  const t = useTranslations("practice.summary_view");
   const checkInT = useTranslations("check_in");
   const prefersReducedMotion = useReducedMotion() ?? false;
   const [moodView, setMoodView] = useState<"distribution" | "timeline">("distribution");
@@ -61,7 +63,7 @@ export function PracticeSummaryStats({ summary, checkIns }: PracticeSummaryStats
   const { totalDays, dateRangeLabel } = useMemo(() => {
     const start = summary.startDate ? parseISO(summary.startDate) : null;
     const end = summary.endDate ? parseISO(summary.endDate) : null;
-    const days = start && end ? differenceInCalendarDays(end, start) + 1 : null;
+    const days = summary.practiceDays;
     const range =
       start && end
         ? `${format(start, "yyyy/MM/dd")} → ${format(end, "yyyy/MM/dd")}`
@@ -73,11 +75,16 @@ export function PracticeSummaryStats({ summary, checkIns }: PracticeSummaryStats
       totalDays: days,
       dateRangeLabel: range,
     };
-  }, [summary.startDate, summary.endDate]);
+  }, [summary.startDate, summary.endDate, summary.practiceDays]);
 
-  const hasMoodDistribution = summary.topMoods.some(
-    ({ mood, count }) => mood !== "bored" && count > 0
+  const moodStats = useMemo(
+    () =>
+      Object.entries(summary.moodCounts)
+        .map(([mood, count]) => ({ mood: mood as ApiMoodType, count }))
+        .sort((first, second) => second.count - first.count),
+    [summary.moodCounts]
   );
+  const hasMoodDistribution = moodStats.some(({ mood, count }) => mood !== "bored" && count > 0);
   const moodTimeline = useMemo(
     () =>
       checkIns
@@ -85,23 +92,12 @@ export function PracticeSummaryStats({ summary, checkIns }: PracticeSummaryStats
         .sort((first, second) => first.checkinDate.localeCompare(second.checkinDate)),
     [checkIns]
   );
-  const tagCounts = useMemo(() => {
-    const counts = new Map<string, number>();
-    for (const checkIn of checkIns) {
-      for (const tag of checkIn.tags ?? []) {
-        const normalizedTag = tag.trim();
-        if (normalizedTag) counts.set(normalizedTag, (counts.get(normalizedTag) ?? 0) + 1);
-      }
-    }
-    return Array.from(counts, ([tag, count]) => ({ tag, count })).sort(
-      (first, second) => second.count - first.count || first.tag.localeCompare(second.tag)
-    );
-  }, [checkIns]);
+  const tagCounts = summary.tagFrequencies;
   const tagCountValues = tagCounts.map(({ count }) => count);
   const minTagCount = Math.min(...tagCountValues);
   const maxTagCount = Math.max(...tagCountValues);
   const useFixedWordCloudLayout = tagCounts.length <= 4;
-  const distributionMoods = summary.topMoods.flatMap((stat) => {
+  const distributionMoods = moodStats.flatMap((stat) => {
     const mood = mapApiMoodToMoodType(stat.mood);
     return mood ? [{ ...stat, mood }] : [];
   });
@@ -167,32 +163,36 @@ export function PracticeSummaryStats({ summary, checkIns }: PracticeSummaryStats
               className="flex items-center gap-1 rounded-full bg-black/5 p-0.5"
               aria-label={t("summary_stats_mood_view_label")}
             >
-              <button
+              <Button
                 type="button"
+                variant="ghost"
+                animation="none"
                 aria-pressed={moodView === "distribution"}
                 onClick={() => setMoodView("distribution")}
                 className={cn(
-                  "rounded-full px-2 py-1 text-[10px] transition-colors",
+                  "h-auto rounded-full px-2 py-1 text-[10px] transition-colors",
                   moodView === "distribution"
-                    ? "bg-white font-semibold text-text-dark shadow-sm"
-                    : "text-logo-gray hover:text-text-dark"
+                    ? "bg-white font-semibold text-text-dark shadow-sm hover:bg-white"
+                    : "text-logo-gray hover:bg-transparent hover:text-text-dark"
                 )}
               >
                 {t("summary_stats_mood_distribution")}
-              </button>
-              <button
+              </Button>
+              <Button
                 type="button"
+                variant="ghost"
+                animation="none"
                 aria-pressed={moodView === "timeline"}
                 onClick={() => setMoodView("timeline")}
                 className={cn(
-                  "rounded-full px-2 py-1 text-[10px] transition-colors",
+                  "h-auto rounded-full px-2 py-1 text-[10px] transition-colors",
                   moodView === "timeline"
-                    ? "bg-white font-semibold text-text-dark shadow-sm"
-                    : "text-logo-gray hover:text-text-dark"
+                    ? "bg-white font-semibold text-text-dark shadow-sm hover:bg-white"
+                    : "text-logo-gray hover:bg-transparent hover:text-text-dark"
                 )}
               >
                 {t("summary_stats_mood_timeline")}
-              </button>
+              </Button>
             </fieldset>
           )}
         </div>
@@ -244,7 +244,7 @@ export function PracticeSummaryStats({ summary, checkIns }: PracticeSummaryStats
                 />
                 <ul className="relative flex w-full min-w-max">
                   {moodTimeline.map((checkIn, index) => {
-                    const moodType = mapApiMoodToMoodType(checkIn.mood);
+                    const moodType = mapApiMoodToMoodType(checkIn.mood ?? undefined);
                     const Icon = checkIn.mood ? MoodIconMap[checkIn.mood] : null;
                     if (!moodType || !Icon) return null;
 

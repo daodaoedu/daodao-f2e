@@ -10,18 +10,12 @@ import { Button } from "@daodao/ui/components/button";
 import { ChevronLeft, ChevronRight, X } from "lucide-react";
 import { useEffect, useState } from "react";
 import { CheckInDescriptionText } from "@/components/check-in/display/check-in-description-text";
+import type { PracticeSummaryNoteEntry } from "@/utils/practice-summary";
 import { PracticeSummaryQuoteMark, QUOTE_CARD_COLORS } from "./practice-summary-quote-card";
 import { useHorizontalMouseDrag } from "./use-horizontal-mouse-drag";
 
-export interface PracticeSummaryReflectionEntry {
-  id: string;
-  note: string;
-  date?: string;
-  checkInId?: number;
-}
-
 interface PracticeSummaryReflectionsProps {
-  entries: PracticeSummaryReflectionEntry[];
+  entries: PracticeSummaryNoteEntry[];
   showEmpty?: boolean;
 }
 
@@ -37,9 +31,9 @@ export function PracticeSummaryReflections({
   entries,
   showEmpty = false,
 }: PracticeSummaryReflectionsProps) {
-  const t = useTranslations("practice.summary_poc");
+  const t = useTranslations("practice.summary_view");
   const commonT = useTranslations("common");
-  const [activeEntry, setActiveEntry] = useState<PracticeSummaryReflectionEntry | null>(null);
+  const [activeEntry, setActiveEntry] = useState<PracticeSummaryNoteEntry | null>(null);
   const mouseDrag = useHorizontalMouseDrag();
   const scrollContainerRef = mouseDrag.containerRef;
 
@@ -88,7 +82,7 @@ export function PracticeSummaryReflections({
           >
             {entries.map((entry, index) => (
               <div
-                key={entry.id}
+                key={entry.checkInId}
                 className={`relative ${needsFullReflection(entry.note) ? "min-h-[190px]" : "min-h-[120px]"} w-[260px] shrink-0 snap-start touch-pan-x rounded-2xl ${QUOTE_CARD_COLORS[index % QUOTE_CARD_COLORS.length]}`}
               >
                 <div className="size-full rounded-2xl p-5 pb-12 text-left">
@@ -121,26 +115,32 @@ export function PracticeSummaryReflections({
           </div>
           {entries.length > 1 && (
             <>
-              <button
+              <Button
                 type="button"
+                variant="ghost"
+                size="icon"
+                animation="none"
                 aria-label={t("summary_reflections_previous")}
                 onClick={() =>
                   scrollContainerRef.current?.scrollBy({ left: -292, behavior: "smooth" })
                 }
-                className="pointer-events-none absolute left-2 top-1/2 z-10 flex size-9 -translate-y-1/2 items-center justify-center rounded-full bg-white/90 text-text-dark opacity-0 shadow transition-opacity group-hover:pointer-events-auto group-hover:opacity-100 focus:pointer-events-auto focus:opacity-100"
+                className="pointer-events-none absolute left-2 top-1/2 z-10 size-9 -translate-y-1/2 bg-white/90 opacity-0 shadow transition-opacity group-hover:pointer-events-auto group-hover:opacity-100 focus:pointer-events-auto focus:opacity-100"
               >
                 <ChevronLeft className="size-5" />
-              </button>
-              <button
+              </Button>
+              <Button
                 type="button"
+                variant="ghost"
+                size="icon"
+                animation="none"
                 aria-label={t("summary_reflections_next")}
                 onClick={() =>
                   scrollContainerRef.current?.scrollBy({ left: 292, behavior: "smooth" })
                 }
-                className="pointer-events-none absolute right-2 top-1/2 z-10 flex size-9 -translate-y-1/2 items-center justify-center rounded-full bg-white/90 text-text-dark opacity-0 shadow transition-opacity group-hover:pointer-events-auto group-hover:opacity-100 focus:pointer-events-auto focus:opacity-100"
+                className="pointer-events-none absolute right-2 top-1/2 z-10 size-9 -translate-y-1/2 bg-white/90 opacity-0 shadow transition-opacity group-hover:pointer-events-auto group-hover:opacity-100 focus:pointer-events-auto focus:opacity-100"
               >
                 <ChevronRight className="size-5" />
-              </button>
+              </Button>
             </>
           )}
         </div>
