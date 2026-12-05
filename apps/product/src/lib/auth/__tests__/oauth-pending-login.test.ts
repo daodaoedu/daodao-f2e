@@ -74,8 +74,12 @@ describe("OAuth return paths with multiple pending logins", () => {
   });
 
   it("preserves an in-flight login created by the previous client version", () => {
-    const legacy = createOAuthState("/challenges/185");
-    getStorage<number>(StorageEnum.OAuthNonce, legacy.nonce).remove();
+    const legacy = {
+      redirectUrl: "/challenges/185",
+      source: "app" as const,
+      nonce: "legacy-in-flight-fixture",
+      timestamp: Date.now(),
+    };
     getStorage<string>(StorageEnum.OAuthNonce).set(legacy.nonce);
     const next = createOAuthState("/activities/159");
     expect(verifyAndConsumeOAuthState(legacy)).toBe(true);
@@ -105,7 +109,12 @@ describe("OAuth return paths with multiple pending logins", () => {
     "not-a-number",
     null,
   ])("rejects invalid timestamp %j even with a matching legacy nonce", (timestamp) => {
-    const state = createOAuthState("/challenges/185");
+    const state = {
+      redirectUrl: "/challenges/185",
+      source: "app" as const,
+      nonce: "legacy-timestamp-fixture",
+      timestamp: Date.now(),
+    };
     getStorage<string>(StorageEnum.OAuthNonce).set(state.nonce);
     const malformed = JSON.parse(JSON.stringify({ ...state, timestamp }));
     expect(verifyAndConsumeOAuthState(malformed)).toBe(false);
