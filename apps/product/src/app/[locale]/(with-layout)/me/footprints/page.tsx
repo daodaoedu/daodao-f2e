@@ -8,8 +8,8 @@ export default async function FootprintsPage({ params }: PageProps<"/[locale]/me
   const t = await getTranslations({ locale, namespace: "app_product" });
   return (
     <PageShell
-      headerProps={{ leftAction: "back", title: t("footprints_title"), className: "max-w-5xl" }}
-      mainClassName="max-w-5xl"
+      headerProps={{ leftAction: "back", title: t("footprints_title"), className: "max-w-[488px]" }}
+      mainClassName="max-w-[488px]"
     >
       <FootprintsPageContent />
     </PageShell>

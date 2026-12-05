@@ -14,6 +14,7 @@ import {
 } from "@daodao/ui/components/dropdown-menu";
 import { Image } from "@daodao/ui/components/image";
 import { Ellipsis, Globe, Share2 } from "lucide-react";
+import { toSafeHttpUrl } from "@/utils/safe-url";
 
 interface ResourceDetailProps {
   resource: Pick<ResourceData, "id" | "name" | "url" | "imageUrl" | "tags" | "level" | "type">;
@@ -27,6 +28,7 @@ export function ResourceDetail({
   isOwnResource = false,
 }: ResourceDetailProps) {
   const t = useTranslations("app_product");
+  const resourceUrl = toSafeHttpUrl(resource.url);
   const targetAudienceLabel =
     resource.level === "beginner"
       ? t("resource_level_beginner")
@@ -102,12 +104,14 @@ export function ResourceDetail({
         </div>
 
         <div className="flex items-center gap-3 pt-2">
-          <Button size="default" asChild>
-            <CustomLink href={resource.url} target="_blank">
-              <Globe size={16} />
-              {t("resource_view")}
-            </CustomLink>
-          </Button>
+          {resourceUrl && (
+            <Button size="default" asChild>
+              <a href={resourceUrl} target="_blank" rel="noopener noreferrer">
+                <Globe size={16} />
+                {t("resource_view")}
+              </a>
+            </Button>
+          )}
           <Button size="default" onClick={handleShare}>
             <Share2 size={16} />
           </Button>

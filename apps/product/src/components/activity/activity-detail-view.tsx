@@ -25,6 +25,7 @@ import {
   resolveLocationDisplay,
   resolvePracticeDisplay,
 } from "@/utils/activity-detail";
+import { toSafeHttpUrl } from "@/utils/safe-url";
 
 /** 互動方式 i18n key 對照 */
 const MODE_LABEL: Record<string, string> = {
@@ -232,9 +233,9 @@ export function ActivityDetailView({
             {activity.organization.bio && (
               <p className="text-sm leading-[1.6] text-text-dark/70">{activity.organization.bio}</p>
             )}
-            {activity.organization.externalLink && (
+            {toSafeHttpUrl(activity.organization.externalLink) && (
               <a
-                href={activity.organization.externalLink}
+                href={toSafeHttpUrl(activity.organization.externalLink)}
                 target="_blank"
                 rel="noopener noreferrer"
                 className="inline-flex items-center gap-1 text-sm text-logo-cyan hover:underline"
