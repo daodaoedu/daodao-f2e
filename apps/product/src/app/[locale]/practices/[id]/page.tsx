@@ -569,8 +569,17 @@ export default function PracticeDetailPage() {
           </div>
           <BackgroundAnimation />
           <main className="max-w-[448px] mx-auto px-5 pb-6 pt-4">
-            <div className="text-center text-text-dark">
-              {error ? t("load_failed") : t("not_found")}
+            <div className="flex flex-col items-center gap-3 text-center text-text-dark">
+              <p role={error ? "alert" : undefined}>{error ? t("load_failed") : t("not_found")}</p>
+              {error ? (
+                <button
+                  type="button"
+                  onClick={() => void mutatePractice()}
+                  className="rounded-full border border-logo-cyan px-4 py-1.5 text-sm text-logo-cyan hover:bg-logo-cyan/10"
+                >
+                  {tCohort("retry")}
+                </button>
+              ) : null}
             </div>
           </main>
         </div>
