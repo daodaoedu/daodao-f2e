@@ -1,6 +1,6 @@
 # Review Knowledge — code review 誤判知識庫
 
-AI code review 有兩個來源：**CI**（`code-review.yml`，Workers AI）與**本機**（`review-change` skill，Codex／OMP／OpenCode／Haiku 四引擎）。兩邊都用同一份 `false-positives.jsonl` 與同一支 `.github/scripts/review-knowledge.cjs`。
+AI code review 有兩個來源：**CI**（`code-review.yml`，Workers AI）與**本機**（`review-change` skill，Codex／OMP／Claude 三引擎；OpenCode 已於 2026-12-05 移除，舊紀錄的 `engine: opencode` 保留原樣）。兩邊都用同一份 `false-positives.jsonl` 與同一支 `.github/scripts/review-knowledge.cjs`。
 
 **2026-10-29 起不再收集新的誤判紀錄**（`record` 已退役、`/fp` 不再匯入）。盤點當時發現 filter 是寫死的樣態規則、prompt-block 每個樣態只取最後一筆當例子，181 筆裡只有 18 筆真的被測試跑到；既有紀錄因此全部轉成回歸測試，之後只靠這些 fixture 守住規則。
 
