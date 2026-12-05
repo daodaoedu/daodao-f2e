@@ -1,7 +1,7 @@
 "use client";
 
 import { getRequiredEnv } from "@daodao/config";
-import { getStorage, StorageEnum } from "@daodao/shared";
+import { getStorage, getStorageScopes, StorageEnum } from "@daodao/shared";
 import type { OAuthState } from "../types";
 import { DEFAULT_REDIRECT_URL } from "./auth-constants";
 
@@ -10,6 +10,23 @@ import { DEFAULT_REDIRECT_URL } from "./auth-constants";
  * 預設 10 分鐘
  */
 const OAUTH_STATE_EXPIRY = 10 * 60 * 1000;
+
+// Each login owns a separate key so tabs cannot overwrite or resurrect each
+// other's nonce through a shared read-modify-write operation.
+const removeExpiredOAuthNonces = () => {
+  const now = Date.now();
+  for (const nonce of getStorageScopes(StorageEnum.OAuthNonce)) {
+    const storage = getStorage<number>(StorageEnum.OAuthNonce, nonce);
+    const timestamp = storage.get();
+    if (
+      typeof timestamp !== "number" ||
+      !Number.isFinite(timestamp) ||
+      now - timestamp > OAUTH_STATE_EXPIRY
+    ) {
+      storage.remove();
+    }
+  }
+};
 
 /**
  * 生成加密安全的隨機字串（用於 nonce）
@@ -66,7 +83,7 @@ export const validateOAuthState = (state: OAuthState): boolean => {
   const elapsed = now - state.timestamp;
 
   // 檢查時效性（10 分鐘內有效，且不允許未來時間戳）
-  if (elapsed < 0 || elapsed > OAUTH_STATE_EXPIRY) {
+  if (!Number.isFinite(state.timestamp) || elapsed < 0 || elapsed > OAUTH_STATE_EXPIRY) {
     return false;
   }
 
@@ -75,9 +92,11 @@ export const validateOAuthState = (state: OAuthState): boolean => {
     return false;
   }
 
-  // 驗證 nonce 是否與存儲的值一致（防止偽造）
-  const storedNonce = getStorage<string>(StorageEnum.OAuthNonce).get();
-  if (storedNonce !== state.nonce) {
+  // Each pending login has its own one-time nonce, including across tabs.
+  const timestamp = getStorage<number>(StorageEnum.OAuthNonce, state.nonce).get();
+  const legacyNonce = getStorage<string>(StorageEnum.OAuthNonce).get();
+  const matchesPendingNonce = typeof timestamp === "number" && timestamp === state.timestamp;
+  if (!matchesPendingNonce && legacyNonce !== state.nonce) {
     return false;
   }
 
@@ -97,12 +116,14 @@ export const createOAuthState = (
   const nonce = generateNonce();
 
   // 存儲 nonce（用於後續 callback 驗證；用 localStorage 以容忍手機跨域 redirect）
-  getStorage<string>(StorageEnum.OAuthNonce).set(nonce);
+  const timestamp = Date.now();
+  removeExpiredOAuthNonces();
+  getStorage<number>(StorageEnum.OAuthNonce, nonce).set(timestamp);
 
   return {
     redirectUrl,
     source,
-    timestamp: Date.now(),
+    timestamp,
     nonce,
   };
 };
@@ -151,8 +172,11 @@ export const verifyAndConsumeOAuthState = (state: OAuthState): boolean => {
   const isValid = validateOAuthState(state);
 
   if (isValid) {
-    // 驗證成功後清除存儲的 nonce（防止重放攻擊）
-    getStorage<string>(StorageEnum.OAuthNonce).remove();
+    // Consume only this login; other tabs must retain their pending callbacks.
+    getStorage<number>(StorageEnum.OAuthNonce, state.nonce).remove();
+    // Old bundles can finish an already-started login without touching newer logins.
+    const legacyStorage = getStorage<string>(StorageEnum.OAuthNonce);
+    if (legacyStorage.get() === state.nonce) legacyStorage.remove();
   }
 
   return isValid;
