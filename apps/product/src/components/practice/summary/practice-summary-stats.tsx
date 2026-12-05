@@ -18,6 +18,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { MoodDistributionChart } from "@/components/check-in/display/mood-distribution-chart";
 import { type ApiMoodType, mapApiMoodToMoodType } from "@/constants/mood";
 import type { PracticeSummaryView } from "@/utils/practice-summary";
+import { getSummaryTagCloud } from "@/utils/practice-summary-tag-cloud";
 import { MoodIconMap } from "./mood-icon-map";
 
 interface PracticeSummaryStatsProps {
@@ -93,10 +94,7 @@ export function PracticeSummaryStats({ summary, checkIns }: PracticeSummaryStats
     [checkIns]
   );
   const tagCounts = summary.tagFrequencies;
-  const tagCountValues = tagCounts.map(({ count }) => count);
-  const minTagCount = Math.min(...tagCountValues);
-  const maxTagCount = Math.max(...tagCountValues);
-  const useFixedWordCloudLayout = tagCounts.length <= 4;
+  const cloud = getSummaryTagCloud(tagCounts);
   const distributionMoods = moodStats.flatMap((stat) => {
     const mood = mapApiMoodToMoodType(stat.mood);
     return mood ? [{ ...stat, mood }] : [];
@@ -288,38 +286,16 @@ export function PracticeSummaryStats({ summary, checkIns }: PracticeSummaryStats
             {t("summary_stats_tags_title")}
           </h2>
           <ul
-            className={cn(
-              "mx-auto w-full max-w-[560px]",
-              useFixedWordCloudLayout
-                ? "relative h-40"
-                : "flex min-h-40 flex-wrap items-center justify-center gap-x-5 gap-y-3"
-            )}
+            className={cn("mx-auto w-full max-w-[560px]", cloud.containerClassName)}
             aria-label={t("summary_stats_tags_title")}
           >
-            {tagCounts.map(({ tag, count }, index) => (
+            {cloud.entries.map(({ tag, className, fontScale }, index) => (
               <motion.li
                 key={tag}
                 aria-label={tag}
-                className={cn(
-                  "inline-flex whitespace-nowrap font-bold leading-none",
-                  useFixedWordCloudLayout && "absolute",
-                  useFixedWordCloudLayout &&
-                    (index === 0
-                      ? "left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 text-text-dark"
-                      : index === 1
-                        ? "left-[7%] top-[66%] -translate-y-1/2 text-[#6D8F27]"
-                        : index === 2
-                          ? "right-[7%] top-[22%] text-[#94651C]"
-                          : "right-[25%] bottom-[12%] [writing-mode:vertical-rl] text-logo-cyan"),
-                  !useFixedWordCloudLayout &&
-                    (index % 3 === 0
-                      ? "text-text-dark"
-                      : index % 3 === 1
-                        ? "text-[#6D8F27]"
-                        : "text-[#94651C]")
-                )}
+                className={cn("inline-flex font-bold leading-none", className)}
                 style={{
-                  fontSize: `${minTagCount === maxTagCount ? 24 : 16 + ((count - minTagCount) / (maxTagCount - minTagCount)) * 32}px`,
+                  fontSize: `${16 * fontScale}px`,
                 }}
                 initial={prefersReducedMotion ? false : { opacity: 0, y: 5, scale: 0.98 }}
                 whileInView={prefersReducedMotion ? undefined : { opacity: 1, y: 0, scale: 1 }}

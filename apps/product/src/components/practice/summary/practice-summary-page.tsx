@@ -3,10 +3,10 @@
 import {
   isApiError,
   type PracticeSummaryPageData,
+  type PracticeSummarySettings,
   type PracticeSummarySettingsPatch,
   updatePracticeNextIntent,
   updatePracticeReflection,
-  updatePracticeSummarySettings,
 } from "@daodao/api";
 import { ArrowLeftOutlineSvg, ArrowRightOutlineSvg, DefaultAvatarSvg } from "@daodao/assets";
 // VerifiedSvg 不在 barrel 匯出，改用 path import
@@ -19,7 +19,7 @@ import { ConfettiAnimation } from "@daodao/ui/components/confetti-animation";
 import { toast } from "@daodao/ui/components/sonner";
 import { Copy, Eye, Lock, Unlock, X } from "lucide-react";
 import { motion, useReducedMotion } from "motion/react";
-import { useMemo, useRef, useState } from "react";
+import { useMemo, useState } from "react";
 import type { KeyedMutator } from "swr";
 import { BackgroundAnimation } from "@/components/layout";
 import { WithLayoutFrame } from "@/components/layout/with-layout-frame";
@@ -29,7 +29,6 @@ import {
   getNoteEntries,
   toPracticeSummaryView,
 } from "@/utils/practice-summary";
-import { createSummarySettingsQueue } from "@/utils/practice-summary-settings-queue";
 import { PracticeSummaryCalendar } from "./practice-summary-calendar";
 import { PracticeSummaryPhotos } from "./practice-summary-photos";
 import { PracticeSummaryReflectionForm } from "./practice-summary-reflection-form";
@@ -47,15 +46,21 @@ interface PracticeSummaryPageProps {
   mode: PracticeSummaryPageMode;
   /** 本人版更新快取（分享設定、回顧答案） */
   mutate?: KeyedMutator<PracticeSummaryPageData>;
+  /** Route-owned queue survives owner/preview loading transitions. */
+  onUpdateSettings?: (
+    patch: PracticeSummarySettingsPatch,
+    options?: { optimistic?: boolean }
+  ) => Promise<PracticeSummarySettings>;
   /** 從結束信進入：載入後捲到實踐回顧 */
   focusReflection?: boolean;
   /** 本人首次開啟：播放慶祝動畫 */
   showCelebration?: boolean;
+  onCelebrationComplete?: () => void;
   onOpenPreview?: () => void;
   onClosePreview?: () => void;
 }
 
-function PracticeSummaryCelebration() {
+function PracticeSummaryCelebration({ onComplete }: { onComplete?: () => void }) {
   const [hasCompleted, setHasCompleted] = useState(false);
 
   if (hasCompleted) return null;
@@ -68,7 +73,10 @@ function PracticeSummaryCelebration() {
       <ConfettiAnimation
         className="absolute -inset-y-24"
         playbackRate={3}
-        onComplete={() => setHasCompleted(true)}
+        onComplete={() => {
+          setHasCompleted(true);
+          onComplete?.();
+        }}
       />
       <motion.div
         className="relative z-10"
@@ -89,8 +97,10 @@ export function PracticeSummaryPage({
   data,
   mode,
   mutate,
+  onUpdateSettings,
   focusReflection = false,
   showCelebration = false,
+  onCelebrationComplete,
   onOpenPreview,
   onClosePreview,
 }: PracticeSummaryPageProps) {
@@ -117,16 +127,10 @@ export function PracticeSummaryPage({
     [data, isOwner]
   );
   const [isUpdatingVisibility, setIsUpdatingVisibility] = useState(false);
-  const settingsQueueRef = useRef<{
-    practiceId: string;
-    queue: ReturnType<typeof createSummarySettingsQueue>;
-  } | null>(null);
-
-  const showServerError = (error: unknown, fallback: string, retry?: () => void) => {
+  const showServerError = (error: unknown, fallback: string) => {
     console.error("Practice summary request failed:", error);
     toast.error(
-      errorMessage(error, fallback, { status: isApiError(error) ? error.status : undefined }),
-      retry ? { action: { label: t("summary_page_retry"), onClick: retry } } : undefined
+      errorMessage(error, fallback, { status: isApiError(error) ? error.status : undefined })
     );
   };
 
@@ -138,53 +142,26 @@ export function PracticeSummaryPage({
       { revalidate: false }
     );
 
-  const getSettingsQueue = () => {
-    if (!owner) return null;
-    if (!settingsQueueRef.current || settingsQueueRef.current.practiceId !== practiceId) {
-      settingsQueueRef.current = {
-        practiceId,
-        queue: createSummarySettingsQueue({
-          initial: {
-            summaryPublic: owner.summaryPublic,
-            hiddenPhotoCheckinIds: owner.hiddenPhotoCheckinIds,
-            hiddenNoteCheckinIds: owner.hiddenNoteCheckinIds,
-          },
-          save: (patch) => updatePracticeSummarySettings(practiceId, patch),
-          onChange: (settings) => {
-            void applyOwnerPatch(settings);
-          },
-        }),
-      };
-    }
-    return settingsQueueRef.current.queue;
-  };
-
-  /** 分享設定：保留後續的樂觀選擇，失敗只撤回該次變更並可重試 */
+  /** Retry through the current checkbox intent; never replay stale full-list patches. */
   const updateSettings = (patch: PracticeSummarySettingsPatch) => {
-    void getSettingsQueue()
-      ?.enqueue(patch)
-      .catch((error) => {
-        showServerError(error, t("summary_page_settings_failed"), () => updateSettings(patch));
-      });
+    void onUpdateSettings?.(patch).catch((error) => {
+      showServerError(error, t("summary_page_settings_failed"));
+    });
   };
 
   const handleToggleVisibility = async () => {
-    if (!owner || isUpdatingVisibility) return;
+    if (!owner || !onUpdateSettings || isUpdatingVisibility) return;
     const nextPublic = !owner.summaryPublic;
     setIsUpdatingVisibility(true);
     try {
-      const queue = getSettingsQueue();
-      if (!queue) return;
-      const saved = await queue.enqueue({ summaryPublic: nextPublic }, { optimistic: false });
+      const saved = await onUpdateSettings({ summaryPublic: nextPublic }, { optimistic: false });
       toast.success(
         t(
           saved.summaryPublic ? "summary_page_visibility_public" : "summary_page_visibility_private"
         )
       );
     } catch (error) {
-      showServerError(error, t("summary_page_visibility_failed"), () => {
-        void handleToggleVisibility();
-      });
+      showServerError(error, t("summary_page_visibility_failed"));
     } finally {
       setIsUpdatingVisibility(false);
     }
@@ -359,7 +336,9 @@ export function PracticeSummaryPage({
             {isOwner && (
               <>
                 <p className="mb-4 text-text-dark">{t("summary_page_subtitle")}</p>
-                {showCelebration && !prefersReducedMotion && <PracticeSummaryCelebration />}
+                {showCelebration && !prefersReducedMotion && (
+                  <PracticeSummaryCelebration onComplete={onCelebrationComplete} />
+                )}
                 <p className="font-inter text-center text-sm font-normal leading-loose text-text-dark">
                   {t("summary_page_journey")}
                 </p>

@@ -34,7 +34,7 @@ interface PracticeSummaryCalendarProps {
 interface CalendarDay {
   date: Date;
   inRange: boolean;
-  checkIn: PracticeSummaryPageCheckIn | null;
+  hasCheckIn: boolean;
 }
 
 /**
@@ -50,14 +50,22 @@ export function PracticeSummaryCalendar({
   const locale = useLocale();
   const dateFnsLocale = locale === "en" ? enUS : zhTW;
   const [selectedDate, setSelectedDate] = useState<Date | null>(null);
-  const [isNoteExpanded, setIsNoteExpanded] = useState(false);
+  const [expandedCheckIns, setExpandedCheckIns] = useState<Record<number, boolean>>({});
   const start = parseISO(startDate);
   const end = parseISO(endDate);
   const [displayedMonth, setDisplayedMonth] = useState(() => startOfMonth(start));
 
-  const { weeks, weekdayLabels } = useMemo(() => {
-    const checkInsByDate = new Map(checkIns.map((c) => [c.checkinDate, c]));
+  const checkInsByDate = useMemo(() => {
+    const grouped = new Map<string, PracticeSummaryPageCheckIn[]>();
+    for (const checkIn of checkIns) {
+      const entries = grouped.get(checkIn.checkinDate) ?? [];
+      entries.push(checkIn);
+      grouped.set(checkIn.checkinDate, entries);
+    }
+    return grouped;
+  }, [checkIns]);
 
+  const { weeks, weekdayLabels } = useMemo(() => {
     const gridStart = startOfWeek(startOfMonth(displayedMonth), { locale: dateFnsLocale });
     const gridEnd = endOfWeek(endOfMonth(displayedMonth), { locale: dateFnsLocale });
     const allDays = eachDayOfInterval({ start: gridStart, end: gridEnd });
@@ -68,7 +76,7 @@ export function PracticeSummaryCalendar({
       return {
         date,
         inRange,
-        checkIn: inRange ? (checkInsByDate.get(key) ?? null) : null,
+        hasCheckIn: inRange && (checkInsByDate.get(key)?.length ?? 0) > 0,
       };
     });
 
@@ -83,18 +91,11 @@ export function PracticeSummaryCalendar({
     }).map((d) => format(d, "EEEEEE", { locale: dateFnsLocale }));
 
     return { weeks: chunked, weekdayLabels: labels };
-  }, [start, end, displayedMonth, checkIns, dateFnsLocale]);
+  }, [start, end, displayedMonth, checkInsByDate, dateFnsLocale]);
 
-  const selectedCheckIn = useMemo(() => {
-    if (!selectedDate) return null;
-    return checkIns.find((c) => isSameDay(parseISO(c.checkinDate), selectedDate)) ?? null;
-  }, [selectedDate, checkIns]);
-
-  const selectedMoodType = selectedCheckIn
-    ? mapApiMoodToMoodType(selectedCheckIn.mood ?? undefined)
-    : null;
-  const SelectedMoodIcon =
-    selectedCheckIn?.mood && selectedMoodType ? MoodIconMap[selectedCheckIn.mood] : null;
+  const selectedCheckIns = selectedDate
+    ? (checkInsByDate.get(format(selectedDate, "yyyy-MM-dd")) ?? [])
+    : [];
 
   return (
     <section className="rounded-2xl border border-black/5 bg-white p-2 sm:p-8">
@@ -151,7 +152,7 @@ export function PracticeSummaryCalendar({
             <div key={weekIndex} className="mb-1.5 grid grid-cols-7 gap-x-0.5 gap-y-1.5 sm:gap-1.5">
               {week.map((day) => {
                 const isSelected = selectedDate ? isSameDay(day.date, selectedDate) : false;
-                const checked = !!day.checkIn;
+                const checked = day.hasCheckIn;
 
                 if (!day.inRange) {
                   return (
@@ -174,7 +175,7 @@ export function PracticeSummaryCalendar({
                     animation="none"
                     onClick={() => {
                       setSelectedDate(day.date);
-                      setIsNoteExpanded(false);
+                      setExpandedCheckIns({});
                     }}
                     aria-label={format(day.date, "yyyy/MM/dd")}
                     aria-pressed={isSelected}
@@ -195,46 +196,57 @@ export function PracticeSummaryCalendar({
         </div>
 
         <div className="min-h-[56px] border-t border-black/5 pt-4 md:border-l md:border-t-0 md:pl-6 md:pt-0">
-          {selectedDate && selectedCheckIn ? (
-            <div className="flex items-start gap-3">
-              {SelectedMoodIcon && <SelectedMoodIcon className="size-7 shrink-0" />}
-              <div>
-                <div className="text-sm font-bold text-text-dark">
-                  {format(selectedDate, "yyyy/MM/dd")}
-                  {SelectedMoodIcon &&
-                    selectedMoodType &&
-                    `．${checkInT(`moods.${selectedMoodType}`)}`}
-                </div>
-                {selectedCheckIn.note ? (
-                  <>
-                    <p
-                      className={cn(
-                        "mt-1 break-words text-sm leading-relaxed text-logo-gray",
-                        !isNoteExpanded && "line-clamp-3"
-                      )}
-                    >
-                      <CheckInDescriptionText content={selectedCheckIn.note} />
-                    </p>
-                    {selectedCheckIn.note.length > 120 && (
-                      <Button
-                        type="button"
-                        variant="link"
-                        animation="none"
-                        className="mt-1 h-auto p-0 text-xs font-medium text-logo-cyan"
-                        aria-expanded={isNoteExpanded}
-                        onClick={() => setIsNoteExpanded((expanded) => !expanded)}
-                      >
-                        {t(
-                          isNoteExpanded
-                            ? "summary_calendar_show_less"
-                            : "summary_calendar_show_more"
-                        )}
-                      </Button>
-                    )}
-                  </>
-                ) : null}
-              </div>
-            </div>
+          {selectedDate && selectedCheckIns.length > 0 ? (
+            <ul className="space-y-4">
+              {selectedCheckIns.map((checkIn) => {
+                const moodType = mapApiMoodToMoodType(checkIn.mood ?? undefined);
+                const MoodIcon = checkIn.mood && moodType ? MoodIconMap[checkIn.mood] : null;
+                const isNoteExpanded = expandedCheckIns[checkIn.id] === true;
+
+                return (
+                  <li key={checkIn.id} className="flex min-w-0 items-start gap-3">
+                    {MoodIcon && <MoodIcon className="size-7 shrink-0" />}
+                    <div className="min-w-0">
+                      <div className="text-sm font-bold text-text-dark">
+                        {format(selectedDate, "yyyy/MM/dd")}
+                        {MoodIcon && moodType && `．${checkInT(`moods.${moodType}`)}`}
+                      </div>
+                      {checkIn.note ? (
+                        <>
+                          <p
+                            className={cn(
+                              "mt-1 whitespace-pre-wrap break-words text-sm leading-relaxed text-logo-gray",
+                              !isNoteExpanded && "line-clamp-3"
+                            )}
+                          >
+                            <CheckInDescriptionText content={checkIn.note} />
+                          </p>
+                          <Button
+                            type="button"
+                            variant="link"
+                            animation="none"
+                            className="mt-1 h-auto p-0 text-xs font-medium text-logo-cyan"
+                            aria-expanded={isNoteExpanded}
+                            onClick={() =>
+                              setExpandedCheckIns((expanded) => ({
+                                ...expanded,
+                                [checkIn.id]: !expanded[checkIn.id],
+                              }))
+                            }
+                          >
+                            {t(
+                              isNoteExpanded
+                                ? "summary_calendar_show_less"
+                                : "summary_calendar_show_more"
+                            )}
+                          </Button>
+                        </>
+                      ) : null}
+                    </div>
+                  </li>
+                );
+              })}
+            </ul>
           ) : selectedDate ? (
             <p className="text-sm text-logo-gray">
               {format(selectedDate, "yyyy/MM/dd")}．{t("summary_calendar_no_checkin")}

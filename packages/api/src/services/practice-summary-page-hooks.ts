@@ -22,13 +22,19 @@ import {
  */
 export const usePracticeSummaryPage = (
   practiceId: string | null | undefined,
-  options?: { enabled?: boolean }
+  options?: { enabled?: boolean; viewerId?: string | null }
 ) => {
   const enabled = options?.enabled !== false && !!practiceId;
-  const { data, error, isLoading, mutate } = useSWR<PracticeSummaryPageData, ApiError>(
-    enabled ? ["practice-summary-page", practiceId] : null,
+  const { data, error, isLoading, isValidating, mutate } = useSWR<
+    PracticeSummaryPageData,
+    ApiError
+  >(
+    enabled ? ["practice-summary-page", practiceId, options?.viewerId ?? "anon"] : null,
     () => getPracticeSummaryPage(practiceId as string),
     {
+      keepPreviousData: false,
+      revalidateOnMount: true,
+      dedupingInterval: 0,
       revalidateOnFocus: false,
       revalidateOnReconnect: false,
       shouldRetryOnError: false,
@@ -39,15 +45,18 @@ export const usePracticeSummaryPage = (
     ? classifyPracticeSummaryError(error)
     : null;
 
+  // A cached public response is not current permission to show its content.
+  const awaitsVisitorPermission = data?.viewer === "visitor" && isValidating;
+
   return {
     /** 總結頁資料 */
-    data: data ?? null,
+    data: awaitsVisitorPermission ? null : (data ?? null),
     /** 原始錯誤（ApiError，含 status） */
     error: error ?? null,
     /** 錯誤分類 */
     errorKind,
     /** 是否載入中（尚未取得任何結果） */
-    isLoading: enabled && isLoading,
+    isLoading: enabled && (isLoading || awaitsVisitorPermission),
     /** 重新取得或就地更新快取 */
     mutate,
   };

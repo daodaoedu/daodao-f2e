@@ -1,6 +1,12 @@
 "use client";
 
-import { markPracticeSummaryFirstView, usePracticeById, usePracticeSummaryPage } from "@daodao/api";
+import {
+  markPracticeSummaryFirstView,
+  type PracticeSummarySettingsPatch,
+  updatePracticeSummarySettings,
+  usePracticeById,
+  usePracticeSummaryPage,
+} from "@daodao/api";
 import { useAuth } from "@daodao/auth";
 import { useTranslations } from "@daodao/i18n";
 import { useParams, useRouter } from "@daodao/i18n/navigation";
@@ -15,6 +21,7 @@ import {
   SUMMARY_PREVIEW_PARAM,
   WRITE_REFLECTION_PARAM,
 } from "@/utils/practice-summary";
+import { createSummarySettingsQueue } from "@/utils/practice-summary-settings-queue";
 
 /**
  * 頁面狀態 Shell（Loading / Error / 重新導向等共用外框）
@@ -47,20 +54,25 @@ export default function PracticeSummaryPageRoute() {
   const practiceId = params.id as string;
   const isPreviewRequested = searchParams.get(SUMMARY_PREVIEW_PARAM) === "1";
   const shouldFocusReflection = searchParams.get(WRITE_REFLECTION_PARAM) === "1";
-  const { isAuthenticated, isLoading: isAuthLoading } = useAuth();
+  const { user, isAuthenticated, isLoading: isAuthLoading } = useAuth();
+  const viewerId = user?.id ?? "anon";
+  const needsReflectionLogin = !isAuthLoading && shouldFocusReflection && !isAuthenticated;
 
   // 等登入狀態確定再請求，避免以未登入身分拿到 404 而誤導去登入
   const { data, errorKind, mutate } = usePracticeSummaryPage(practiceId, {
-    enabled: !isAuthLoading,
+    enabled: !isAuthLoading && !needsReflectionLogin,
+    viewerId,
   });
   const isOwner = data?.viewer === "owner";
   const isPreview = isOwner && isPreviewRequested;
 
   // 預覽需要知道本人是否分享「最初的目標」（與公開頁一致）
-  const { data: practiceDetail, error: practiceDetailError } = usePracticeById(
-    isPreview ? practiceId : undefined
-  );
-  const isPreviewReady = !isPreview || !!practiceDetail || !!practiceDetailError;
+  const {
+    data: practiceDetail,
+    error: practiceDetailError,
+    mutate: retryPracticeDetail,
+  } = usePracticeById(isPreview ? practiceId : undefined);
+  const isPreviewReady = !isPreview || (!!practiceDetail?.data && !practiceDetailError);
   const previewData = useMemo(
     () =>
       data && isPreview && isPreviewReady
@@ -68,6 +80,48 @@ export default function PracticeSummaryPageRoute() {
         : null,
     [data, isPreview, isPreviewReady, practiceDetail]
   );
+
+  // Owner content may unmount while preview detail loads. Keep one writer here,
+  // scoped to the practice and authenticated viewer, until the route itself leaves.
+  const settingsQueueRef = useRef<{
+    key: string;
+    queue: ReturnType<typeof createSummarySettingsQueue>;
+  } | null>(null);
+  const updateSettings = (
+    patch: PracticeSummarySettingsPatch,
+    options?: { optimistic?: boolean }
+  ) => {
+    if (!data?.owner || isAuthLoading)
+      return Promise.reject(new Error("Summary owner unavailable"));
+    const key = `${viewerId}:${practiceId}`;
+    if (!settingsQueueRef.current || settingsQueueRef.current.key !== key) {
+      settingsQueueRef.current = {
+        key,
+        queue: createSummarySettingsQueue({
+          initial: {
+            summaryPublic: data.owner.summaryPublic,
+            hiddenPhotoCheckinIds: data.owner.hiddenPhotoCheckinIds,
+            hiddenNoteCheckinIds: data.owner.hiddenNoteCheckinIds,
+          },
+          save: (settings) => updatePracticeSummarySettings(practiceId, settings),
+          onChange: (settings) => {
+            void mutate(
+              (current) =>
+                current?.owner ? { ...current, owner: { ...current.owner, ...settings } } : current,
+              { revalidate: false }
+            );
+          },
+        }),
+      };
+    }
+    return settingsQueueRef.current.queue.enqueue(patch, options);
+  };
+
+  useEffect(() => {
+    if (needsReflectionLogin) {
+      router.replace(buildSummaryLoginPath(window.location.pathname, window.location.search));
+    }
+  }, [needsReflectionLogin, router]);
 
   useEffect(() => {
     if (!errorKind || isAuthLoading) return;
@@ -92,6 +146,31 @@ export default function PracticeSummaryPageRoute() {
       .then(({ shouldCelebrate }) => setShowCelebration(shouldCelebrate))
       .catch((error) => console.error("Failed to record summary first view:", error));
   }, [data, isPreviewRequested, practiceId]);
+
+  if (isAuthLoading) return <PageShell message={t("summary_page_loading")} />;
+  if (needsReflectionLogin) return <PageShell message={t("summary_page_redirecting")} />;
+
+  if (isPreview && practiceDetailError) {
+    return (
+      <PageShell
+        message={t("summary_page_load_failed")}
+        action={
+          <div className="flex flex-wrap justify-center gap-3">
+            <Button type="button" variant="outline" onClick={() => void retryPracticeDetail()}>
+              {t("summary_page_retry")}
+            </Button>
+            <Button
+              type="button"
+              variant="ghost"
+              onClick={() => router.replace(`/practices/${practiceId}/summary`)}
+            >
+              {t("summary_page_close_preview")}
+            </Button>
+          </div>
+        }
+      />
+    );
+  }
 
   if (errorKind === "notFound" || errorKind === "notEnded") {
     return <PageShell message={t("summary_page_redirecting")} />;
@@ -130,11 +209,14 @@ export default function PracticeSummaryPageRoute() {
       data={data}
       mode={isOwner ? "owner" : "visitor"}
       mutate={mutate}
+      onUpdateSettings={updateSettings}
       focusReflection={isOwner && shouldFocusReflection}
       showCelebration={showCelebration}
-      onOpenPreview={() =>
-        router.push(`/practices/${practiceId}/summary?${SUMMARY_PREVIEW_PARAM}=1`)
-      }
+      onCelebrationComplete={() => setShowCelebration(false)}
+      onOpenPreview={() => {
+        setShowCelebration(false);
+        router.push(`/practices/${practiceId}/summary?${SUMMARY_PREVIEW_PARAM}=1`);
+      }}
     />
   );
 }

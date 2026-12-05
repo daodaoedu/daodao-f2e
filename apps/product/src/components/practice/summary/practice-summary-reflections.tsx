@@ -19,11 +19,6 @@ interface PracticeSummaryReflectionsProps {
   showEmpty?: boolean;
 }
 
-function needsFullReflection(text: string) {
-  const containsCjk = /[\u3000-\u9fff]/.test(text);
-  return Array.from(text).length > (containsCjk ? 110 : 220);
-}
-
 /**
  * 總結頁的印象深刻瞬間：打卡筆記以可橫向滑動的卡片呈現
  */
@@ -83,7 +78,7 @@ export function PracticeSummaryReflections({
             {entries.map((entry, index) => (
               <div
                 key={entry.checkInId}
-                className={`relative ${needsFullReflection(entry.note) ? "min-h-[190px]" : "min-h-[120px]"} w-[260px] shrink-0 snap-start touch-pan-x rounded-2xl ${QUOTE_CARD_COLORS[index % QUOTE_CARD_COLORS.length]}`}
+                className={`relative min-h-[120px] w-[260px] shrink-0 snap-start touch-pan-x rounded-2xl ${QUOTE_CARD_COLORS[index % QUOTE_CARD_COLORS.length]}`}
               >
                 <div className="size-full rounded-2xl p-5 pb-12 text-left">
                   <div className="mb-2 flex items-center justify-between">
@@ -98,18 +93,16 @@ export function PracticeSummaryReflections({
                     <CheckInDescriptionText content={entry.note} />
                   </p>
                 </div>
-                {needsFullReflection(entry.note) && (
-                  <Button
-                    type="button"
-                    variant="ghost"
-                    size="sm"
-                    className="absolute bottom-2 right-3 z-10 h-8 rounded-full bg-white/70 px-3 text-xs font-semibold text-text-dark hover:bg-white"
-                    onPointerDown={(event) => event.stopPropagation()}
-                    onClick={() => setActiveEntry(entry)}
-                  >
-                    {t("summary_reflections_read_full")}
-                  </Button>
-                )}
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="sm"
+                  className="absolute bottom-2 right-3 z-10 h-8 rounded-full bg-white/70 px-3 text-xs font-semibold text-text-dark hover:bg-white"
+                  aria-haspopup="dialog"
+                  onClick={() => setActiveEntry(entry)}
+                >
+                  {t("summary_reflections_read_full")}
+                </Button>
               </div>
             ))}
           </div>

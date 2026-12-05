@@ -6,6 +6,7 @@ import { cn } from "@daodao/ui/lib/utils";
 import { format, parseISO } from "date-fns";
 import { forwardRef, useId } from "react";
 import type { PracticeSummaryView } from "@/utils/practice-summary";
+import { getSummaryTagCloud } from "@/utils/practice-summary-tag-cloud";
 
 function AchievementRibbon() {
   const goldGradientId = useId();
@@ -77,37 +78,23 @@ interface FeaturedTag {
 
 function TagWordCloud({ tags, isLandscape }: { tags: FeaturedTag[]; isLandscape: boolean }) {
   const t = useTranslations("practice.summary_view");
-  const minCount = Math.min(...tags.map(({ count }) => count));
-  const maxCount = Math.max(...tags.map(({ count }) => count));
-  const useFixedLayout = tags.length <= 4;
-  const fixedPositions = [
-    "absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 text-text-dark",
-    "absolute left-[7%] top-[66%] -translate-y-1/2 text-[#6D8F27]",
-    "absolute right-[7%] top-[22%] text-[#94651C]",
-    "absolute right-[25%] bottom-[12%] [writing-mode:vertical-rl] text-logo-cyan",
-  ];
-  const listColors = ["text-text-dark", "text-[#6D8F27]", "text-[#94651C]"];
+  const cloud = getSummaryTagCloud(tags);
 
   return (
     <ul
       className={cn(
         "w-full flex-1 px-2 py-4",
-        useFixedLayout
-          ? "relative min-h-40"
-          : "flex min-h-0 flex-col items-center justify-center gap-3",
+        cloud.containerClassName,
         isLandscape ? "mt-2" : "mt-1"
       )}
       aria-label={t("summary_card_content_tags")}
     >
-      {tags.map(({ tag, count }, index) => (
+      {cloud.entries.map(({ tag, className, fontScale }) => (
         <li
           key={tag}
-          className={cn(
-            "inline-flex whitespace-nowrap font-bold leading-none",
-            useFixedLayout ? fixedPositions[index] : listColors[index % listColors.length]
-          )}
+          className={cn("inline-flex font-bold leading-none", className)}
           style={{
-            fontSize: `${minCount === maxCount ? 16 : 12 + ((count - minCount) / (maxCount - minCount)) * 20}px`,
+            fontSize: `${12 * fontScale}px`,
           }}
         >
           {tag}

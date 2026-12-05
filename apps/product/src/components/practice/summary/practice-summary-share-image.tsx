@@ -14,7 +14,7 @@ import {
 } from "@daodao/ui/components/select";
 import { toast } from "@daodao/ui/components/sonner";
 import { Download, ImagePlus, LoaderCircle, Share2 } from "lucide-react";
-import { useEffect, useId, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 import type { PracticeSummaryNoteEntry, PracticeSummaryView } from "@/utils/practice-summary";
 import { usePracticeSummaryImage } from "./hooks";
 import { PracticeSummaryCard } from "./practice-summary-card";
@@ -52,12 +52,14 @@ export function PracticeSummaryShareImage({
     usePracticeSummaryImage({
       practiceName: summary.practiceName,
       minScale: 4,
-      retainImageOnError: true,
+      retainImageOnError: false,
     });
 
+  const refreshRequestRef = useRef(0);
   const refreshImage = async () => {
+    const request = ++refreshRequestRef.current;
     const generatedImage = await generateImage();
-    if (!generatedImage) {
+    if (!generatedImage && request === refreshRequestRef.current) {
       toast.error(t("summary_image_error_generation_failed"), {
         action: { label: t("summary_image_retry"), onClick: () => void refreshImage() },
       });
