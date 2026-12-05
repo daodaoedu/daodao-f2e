@@ -35,6 +35,8 @@ interface ChallengeCardProps {
   challenge: ChallengeSummaryType;
   /** 點擊「現在加入」；未登入時由外層導向登入 */
   onJoinClick: (challenge: ChallengeSummaryType) => void;
+  /** 等待登入資料時保留卡片瀏覽，暫停加入動作。 */
+  joinPending?: boolean;
   /** 點擊抽卡 icon（有指派卡組且已加入時顯示） */
   onDrawClick?: (challenge: ChallengeSummaryType) => void;
   /**
@@ -58,6 +60,7 @@ interface ChallengeCardProps {
 export const ChallengeCard = ({
   challenge,
   onJoinClick,
+  joinPending = false,
   onDrawClick,
   practiceId,
   href,
@@ -192,10 +195,11 @@ export const ChallengeCard = ({
         {action.kind === "join" ? (
           <span className="mt-2 shrink-0 flex justify-end">
             <Button
-              className="pointer-events-auto"
+              className={cn("pointer-events-auto", joinPending && "disabled:pointer-events-auto")}
               variant="secondary"
               size="sm"
-              disabled={action.disabled}
+              disabled={action.disabled || joinPending}
+              aria-busy={joinPending || undefined}
               onClick={() => onJoinClick(challenge)}
             >
               {actionLabel}
