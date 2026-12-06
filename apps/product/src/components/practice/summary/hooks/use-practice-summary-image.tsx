@@ -2,13 +2,17 @@
 
 import { useTranslations } from "@daodao/i18n";
 import { type CapturedImageData, captureElementAsImage } from "@daodao/shared";
-import { useCallback, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 
 interface UsePracticeSummaryImageOptions {
   /** 實踐名稱，用於下載檔案命名 */
   practiceName: string;
   /** 圖片生成超時時間（毫秒），預設 10000 */
   timeout?: number;
+  /** 圖片擷取的最低倍率 */
+  minScale?: number;
+  /** 重新擷取失敗時保留上一張預覽 */
+  retainImageOnError?: boolean;
 }
 
 interface UsePracticeSummaryImageReturn {
@@ -52,14 +56,22 @@ const sanitizeFilename = (name: string): string => {
 export const usePracticeSummaryImage = ({
   practiceName,
   timeout = 10000,
+  minScale,
+  retainImageOnError = false,
 }: UsePracticeSummaryImageOptions): UsePracticeSummaryImageReturn => {
   const t = useTranslations("practice");
   const summaryCardRef = useRef<HTMLDivElement | null>(null);
   const [isGenerating, setIsGenerating] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [imageData, setImageData] = useState<CapturedImageData | null>(null);
-  // 追蹤是否已取消，用於防止競態條件
-  const isCancelledRef = useRef(false);
+  // A timeout, reset or newer selection must invalidate only the older capture.
+  const generationRef = useRef(0);
+  useEffect(
+    () => () => {
+      generationRef.current += 1;
+    },
+    []
+  );
 
   /**
    * 生成圖片
@@ -71,32 +83,40 @@ export const usePracticeSummaryImage = ({
       return null;
     }
 
-    // 重置取消狀態
-    isCancelledRef.current = false;
+    const generation = ++generationRef.current;
     setIsGenerating(true);
     setError(null);
+    if (!retainImageOnError) setImageData(null);
 
-    // 設置超時計時器
-    const timeoutId = setTimeout(() => {
-      isCancelledRef.current = true;
-      setIsGenerating(false);
-      setError(t("summary_image_error_timeout"));
-    }, timeout);
+    let timeoutId: ReturnType<typeof setTimeout> | undefined;
+    const timedOut = new Promise<null>((resolve) => {
+      timeoutId = setTimeout(() => {
+        if (generation === generationRef.current) {
+          generationRef.current += 1;
+          setIsGenerating(false);
+          setError(t("summary_image_error_timeout"));
+        }
+        resolve(null);
+      }, timeout);
+    });
 
     try {
-      const result = await captureElementAsImage(summaryCardRef.current);
+      const result = await Promise.race([
+        captureElementAsImage(summaryCardRef.current, undefined, minScale),
+        timedOut,
+      ]);
 
       // 清除超時計時器
       clearTimeout(timeoutId);
 
       // 如果已經超時取消，忽略結果
-      if (isCancelledRef.current) {
+      if (generation !== generationRef.current) {
         return null;
       }
 
       if (!result) {
         setError(t("summary_image_error_generation_failed"));
-        setImageData(null);
+        if (!retainImageOnError) setImageData(null);
         return null;
       }
 
@@ -107,21 +127,21 @@ export const usePracticeSummaryImage = ({
       clearTimeout(timeoutId);
 
       // 如果已經超時取消，忽略錯誤
-      if (isCancelledRef.current) {
+      if (generation !== generationRef.current) {
         return null;
       }
 
       const errorMessage = err instanceof Error ? err.message : t("summary_image_error_unknown");
       setError(errorMessage);
-      setImageData(null);
+      if (!retainImageOnError) setImageData(null);
       return null;
     } finally {
       // 只有在未取消時才設置 isGenerating 為 false
-      if (!isCancelledRef.current) {
+      if (generation === generationRef.current) {
         setIsGenerating(false);
       }
     }
-  }, [timeout, t]);
+  }, [timeout, minScale, retainImageOnError, t]);
 
   /**
    * 下載圖片
@@ -175,7 +195,7 @@ export const usePracticeSummaryImage = ({
    * 重置狀態
    */
   const reset = useCallback((): void => {
-    isCancelledRef.current = true; // 取消任何進行中的操作
+    generationRef.current += 1;
     setIsGenerating(false);
     setError(null);
     setImageData(null);

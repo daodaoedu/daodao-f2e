@@ -25122,7 +25122,6 @@ export interface paths {
                                         title: string;
                                         /** @description 所屬實踐期間內最近 10 則打卡筆記 */
                                         checkinSummary: string[];
-                                        reflectionExcerpt: string | null;
                                     }[];
                                 }[];
                             };
@@ -27969,6 +27968,561 @@ export interface paths {
         options?: never;
         head?: never;
         patch?: never;
+        trace?: never;
+    };
+    "/api/v1/practices/{id}/summary": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * 取得實踐總結頁資料
+         * @description 本人（viewer=owner）取得完整打卡、統計與私人回顧；訪客（viewer=visitor）僅在實踐已結束且總結公開時可讀，且已移除本人隱藏的照片與打卡文字、不含任何私人欄位。私人或未結束的總結對訪客回 404；本人開啟尚未結束的實踐回 409（error.details.reason = PRACTICE_NOT_ENDED），前端應導回實踐詳情。
+         */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description 成功取得總結 */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            /**
+                             * @description Indicates successful API response
+                             * @enum {boolean}
+                             */
+                            success: true;
+                            data: components["schemas"]["PracticeSummaryResponse"];
+                            /**
+                             * Format: date-time
+                             * @description ISO 8601 timestamp of the response
+                             */
+                            timestamp: string;
+                            /**
+                             * @description Optional metadata about the response
+                             * @example {
+                             *       "searchQuery": "JavaScript教程",
+                             *       "searchTime": 45,
+                             *       "cacheHit": false,
+                             *       "processingTime": 123.5,
+                             *       "requestId": "req-123e4567-e89b-12d3-a456-426614174000"
+                             *     }
+                             * @example {
+                             *       "categoryCounts": {
+                             *         "前端開發": 25,
+                             *         "後端開發": 18,
+                             *         "資料科學": 12
+                             *       },
+                             *       "filters": {
+                             *         "difficulty": "intermediate",
+                             *         "language": "zh-TW"
+                             *       }
+                             *     }
+                             */
+                            meta?: {
+                                /** @description Search query used for filtering results */
+                                searchQuery?: string;
+                                /** @description Time taken to execute the search query in milliseconds */
+                                searchTime?: number;
+                                /** @description Applied filters for the request */
+                                filters?: {
+                                    [key: string]: unknown;
+                                };
+                                /** @description Count of items per category */
+                                categoryCounts?: {
+                                    [key: string]: number;
+                                };
+                                /** @description Aggregated statistical data */
+                                aggregateData?: {
+                                    [key: string]: unknown;
+                                };
+                                /** @description Unique identifier for request tracking */
+                                requestId?: string;
+                                /** @description Whether the response was served from cache */
+                                cacheHit?: boolean;
+                                /** @description Total processing time in milliseconds */
+                                processingTime?: number;
+                            } & {
+                                [key: string]: unknown;
+                            };
+                        };
+                    };
+                };
+                404: components["responses"]["NotFoundError"];
+                /** @description 本人：實踐尚未結束（details.reason = PRACTICE_NOT_ENDED） */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                500: components["responses"]["InternalServerError"];
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/practices/{id}/summary-settings": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /**
+         * 更新總結分享設定
+         * @description 設定總結是否公開，以及訪客版要隱藏照片／打卡文字的打卡（整批取代）。僅本人、僅已結束實踐。
+         */
+        patch: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: {
+                content: {
+                    "application/json": components["schemas"]["PatchSummarySettingsRequest"];
+                };
+            };
+            responses: {
+                /** @description 更新後的設定 */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            /**
+                             * @description Indicates successful API response
+                             * @enum {boolean}
+                             */
+                            success: true;
+                            data: components["schemas"]["SummarySettingsResponse"];
+                            /**
+                             * Format: date-time
+                             * @description ISO 8601 timestamp of the response
+                             */
+                            timestamp: string;
+                            /**
+                             * @description Optional metadata about the response
+                             * @example {
+                             *       "searchQuery": "JavaScript教程",
+                             *       "searchTime": 45,
+                             *       "cacheHit": false,
+                             *       "processingTime": 123.5,
+                             *       "requestId": "req-123e4567-e89b-12d3-a456-426614174000"
+                             *     }
+                             * @example {
+                             *       "categoryCounts": {
+                             *         "前端開發": 25,
+                             *         "後端開發": 18,
+                             *         "資料科學": 12
+                             *       },
+                             *       "filters": {
+                             *         "difficulty": "intermediate",
+                             *         "language": "zh-TW"
+                             *       }
+                             *     }
+                             */
+                            meta?: {
+                                /** @description Search query used for filtering results */
+                                searchQuery?: string;
+                                /** @description Time taken to execute the search query in milliseconds */
+                                searchTime?: number;
+                                /** @description Applied filters for the request */
+                                filters?: {
+                                    [key: string]: unknown;
+                                };
+                                /** @description Count of items per category */
+                                categoryCounts?: {
+                                    [key: string]: number;
+                                };
+                                /** @description Aggregated statistical data */
+                                aggregateData?: {
+                                    [key: string]: unknown;
+                                };
+                                /** @description Unique identifier for request tracking */
+                                requestId?: string;
+                                /** @description Whether the response was served from cache */
+                                cacheHit?: boolean;
+                                /** @description Total processing time in milliseconds */
+                                processingTime?: number;
+                            } & {
+                                [key: string]: unknown;
+                            };
+                        };
+                    };
+                };
+                400: components["responses"]["BadRequestError"];
+                401: components["responses"]["UnauthorizedError"];
+                403: components["responses"]["ForbiddenError"];
+                404: components["responses"]["NotFoundError"];
+                /** @description 實踐尚未結束（details.reason = PRACTICE_NOT_ENDED） */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                500: components["responses"]["InternalServerError"];
+            };
+        };
+        trace?: never;
+    };
+    "/api/v1/practices/{id}/summary/first-view": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * 記錄首次開啟總結
+         * @description 本人第一次開啟已結束實踐的總結時回 shouldCelebrate=true，之後（含其他裝置）皆為 false。
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description 是否播放慶祝動畫 */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            /**
+                             * @description Indicates successful API response
+                             * @enum {boolean}
+                             */
+                            success: true;
+                            data: components["schemas"]["SummaryFirstViewResponse"];
+                            /**
+                             * Format: date-time
+                             * @description ISO 8601 timestamp of the response
+                             */
+                            timestamp: string;
+                            /**
+                             * @description Optional metadata about the response
+                             * @example {
+                             *       "searchQuery": "JavaScript教程",
+                             *       "searchTime": 45,
+                             *       "cacheHit": false,
+                             *       "processingTime": 123.5,
+                             *       "requestId": "req-123e4567-e89b-12d3-a456-426614174000"
+                             *     }
+                             * @example {
+                             *       "categoryCounts": {
+                             *         "前端開發": 25,
+                             *         "後端開發": 18,
+                             *         "資料科學": 12
+                             *       },
+                             *       "filters": {
+                             *         "difficulty": "intermediate",
+                             *         "language": "zh-TW"
+                             *       }
+                             *     }
+                             */
+                            meta?: {
+                                /** @description Search query used for filtering results */
+                                searchQuery?: string;
+                                /** @description Time taken to execute the search query in milliseconds */
+                                searchTime?: number;
+                                /** @description Applied filters for the request */
+                                filters?: {
+                                    [key: string]: unknown;
+                                };
+                                /** @description Count of items per category */
+                                categoryCounts?: {
+                                    [key: string]: number;
+                                };
+                                /** @description Aggregated statistical data */
+                                aggregateData?: {
+                                    [key: string]: unknown;
+                                };
+                                /** @description Unique identifier for request tracking */
+                                requestId?: string;
+                                /** @description Whether the response was served from cache */
+                                cacheHit?: boolean;
+                                /** @description Total processing time in milliseconds */
+                                processingTime?: number;
+                            } & {
+                                [key: string]: unknown;
+                            };
+                        };
+                    };
+                };
+                400: components["responses"]["BadRequestError"];
+                401: components["responses"]["UnauthorizedError"];
+                403: components["responses"]["ForbiddenError"];
+                404: components["responses"]["NotFoundError"];
+                /** @description 實踐尚未結束（details.reason = PRACTICE_NOT_ENDED） */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                500: components["responses"]["InternalServerError"];
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/practices/{id}/reflection": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /**
+         * 更新「這次的收穫」
+         * @description 僅實踐擁有者可寫入；內容只回傳給本人。
+         */
+        patch: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: {
+                content: {
+                    "application/json": components["schemas"]["PatchReflectionRequest"];
+                };
+            };
+            responses: {
+                /** @description 更新後的內容 */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            /**
+                             * @description Indicates successful API response
+                             * @enum {boolean}
+                             */
+                            success: true;
+                            data: components["schemas"]["ReflectionResponse"];
+                            /**
+                             * Format: date-time
+                             * @description ISO 8601 timestamp of the response
+                             */
+                            timestamp: string;
+                            /**
+                             * @description Optional metadata about the response
+                             * @example {
+                             *       "searchQuery": "JavaScript教程",
+                             *       "searchTime": 45,
+                             *       "cacheHit": false,
+                             *       "processingTime": 123.5,
+                             *       "requestId": "req-123e4567-e89b-12d3-a456-426614174000"
+                             *     }
+                             * @example {
+                             *       "categoryCounts": {
+                             *         "前端開發": 25,
+                             *         "後端開發": 18,
+                             *         "資料科學": 12
+                             *       },
+                             *       "filters": {
+                             *         "difficulty": "intermediate",
+                             *         "language": "zh-TW"
+                             *       }
+                             *     }
+                             */
+                            meta?: {
+                                /** @description Search query used for filtering results */
+                                searchQuery?: string;
+                                /** @description Time taken to execute the search query in milliseconds */
+                                searchTime?: number;
+                                /** @description Applied filters for the request */
+                                filters?: {
+                                    [key: string]: unknown;
+                                };
+                                /** @description Count of items per category */
+                                categoryCounts?: {
+                                    [key: string]: number;
+                                };
+                                /** @description Aggregated statistical data */
+                                aggregateData?: {
+                                    [key: string]: unknown;
+                                };
+                                /** @description Unique identifier for request tracking */
+                                requestId?: string;
+                                /** @description Whether the response was served from cache */
+                                cacheHit?: boolean;
+                                /** @description Total processing time in milliseconds */
+                                processingTime?: number;
+                            } & {
+                                [key: string]: unknown;
+                            };
+                        };
+                    };
+                };
+                400: components["responses"]["BadRequestError"];
+                401: components["responses"]["UnauthorizedError"];
+                403: components["responses"]["ForbiddenError"];
+                404: components["responses"]["NotFoundError"];
+                500: components["responses"]["InternalServerError"];
+            };
+        };
+        trace?: never;
+    };
+    "/api/v1/practices/{id}/next-intent": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /**
+         * 更新「接下來想嘗試」
+         * @description 僅實踐擁有者可寫入；內容只回傳給本人。saveDraft=true 時會同時複製此實踐建立草稿。
+         */
+        patch: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: {
+                content: {
+                    "application/json": components["schemas"]["PatchNextIntentRequest"];
+                };
+            };
+            responses: {
+                /** @description 更新後的內容 */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            /**
+                             * @description Indicates successful API response
+                             * @enum {boolean}
+                             */
+                            success: true;
+                            data: components["schemas"]["NextIntentResponse"];
+                            /**
+                             * Format: date-time
+                             * @description ISO 8601 timestamp of the response
+                             */
+                            timestamp: string;
+                            /**
+                             * @description Optional metadata about the response
+                             * @example {
+                             *       "searchQuery": "JavaScript教程",
+                             *       "searchTime": 45,
+                             *       "cacheHit": false,
+                             *       "processingTime": 123.5,
+                             *       "requestId": "req-123e4567-e89b-12d3-a456-426614174000"
+                             *     }
+                             * @example {
+                             *       "categoryCounts": {
+                             *         "前端開發": 25,
+                             *         "後端開發": 18,
+                             *         "資料科學": 12
+                             *       },
+                             *       "filters": {
+                             *         "difficulty": "intermediate",
+                             *         "language": "zh-TW"
+                             *       }
+                             *     }
+                             */
+                            meta?: {
+                                /** @description Search query used for filtering results */
+                                searchQuery?: string;
+                                /** @description Time taken to execute the search query in milliseconds */
+                                searchTime?: number;
+                                /** @description Applied filters for the request */
+                                filters?: {
+                                    [key: string]: unknown;
+                                };
+                                /** @description Count of items per category */
+                                categoryCounts?: {
+                                    [key: string]: number;
+                                };
+                                /** @description Aggregated statistical data */
+                                aggregateData?: {
+                                    [key: string]: unknown;
+                                };
+                                /** @description Unique identifier for request tracking */
+                                requestId?: string;
+                                /** @description Whether the response was served from cache */
+                                cacheHit?: boolean;
+                                /** @description Total processing time in milliseconds */
+                                processingTime?: number;
+                            } & {
+                                [key: string]: unknown;
+                            };
+                        };
+                    };
+                };
+                400: components["responses"]["BadRequestError"];
+                401: components["responses"]["UnauthorizedError"];
+                403: components["responses"]["ForbiddenError"];
+                404: components["responses"]["NotFoundError"];
+                500: components["responses"]["InternalServerError"];
+            };
+        };
         trace?: never;
     };
     "/api/v1/practices": {
@@ -46450,6 +47004,37 @@ export interface components {
              */
             reasons?: string[];
         };
+        /**
+         * @description 更新實踐總結分享設定（僅擁有者、僅已結束實踐）
+         * @example {
+         *       "summaryPublic": true,
+         *       "hiddenPhotoCheckinIds": [
+         *         456
+         *       ],
+         *       "hiddenNoteCheckinIds": []
+         *     }
+         */
+        PatchSummarySettingsRequest: {
+            /**
+             * @description 總結是否公開給訪客
+             * @example true
+             */
+            summaryPublic?: boolean;
+            /**
+             * @description 訪客版隱藏照片的打卡 ID（整數，須屬於此實踐；整批取代）
+             * @example [
+             *       456
+             *     ]
+             */
+            hiddenPhotoCheckinIds?: number[];
+            /**
+             * @description 訪客版隱藏打卡文字的打卡 ID（整數，須屬於此實踐；整批取代）
+             * @example [
+             *       457
+             *     ]
+             */
+            hiddenNoteCheckinIds?: number[];
+        };
         PracticeStatsQuery: {
             /**
              * @description 開始日期
@@ -58696,6 +59281,240 @@ export interface components {
         PersonaCarouselDismiss: {
             /** @description 是否成功 dismiss */
             dismissed: boolean;
+        };
+        /** @description The main response data */
+        PracticeSummaryResponse: {
+            /**
+             * @description 目前檢視者身分
+             * @example owner
+             * @enum {string}
+             */
+            viewer: "owner" | "visitor";
+            practice: {
+                /** @description 實踐 external ID（UUID） */
+                id: string;
+                /**
+                 * @description 實踐名稱
+                 * @example 每日閱讀 30 分鐘
+                 */
+                title: string;
+                /**
+                 * Format: date
+                 * @description 開始日
+                 * @example 2024-01-15
+                 */
+                startDate: string | null;
+                /**
+                 * Format: date
+                 * @description 結束日
+                 * @example 2024-01-28
+                 */
+                endDate: string | null;
+                /**
+                 * @description 實踐狀態
+                 * @example completed
+                 */
+                status: string;
+                /**
+                 * @description 最初的目標；訪客僅在擁有者選擇分享時提供
+                 * @example null
+                 */
+                expectedOutcome: string | null;
+                /**
+                 * @description 所屬場次名稱
+                 * @example null
+                 */
+                cohortName: string | null;
+                /**
+                 * @description 所屬組織名稱
+                 * @example null
+                 */
+                organizationName: string | null;
+                owner: {
+                    /** @description 擁有者 external ID */
+                    id: string;
+                    /**
+                     * @description 擁有者暱稱
+                     * @example 小島
+                     */
+                    name: string;
+                    /**
+                     * @description 擁有者頭像 URL
+                     * @example null
+                     */
+                    avatar: string | null;
+                };
+            };
+            stats: components["schemas"]["PracticeSummaryStats"];
+            /** @description 打卡紀錄（日期由舊到新）；訪客版不含被完全隱藏的打卡 */
+            checkins: components["schemas"]["PracticeSummaryCheckin"][];
+            owner?: components["schemas"]["PracticeSummaryOwnerData"];
+        };
+        /** @description 總結頁統計（訪客版不因隱藏設定而減少） */
+        PracticeSummaryStats: {
+            /**
+             * @description 打卡總次數（不受訪客隱藏設定影響）
+             * @example 12
+             */
+            checkinCount: number;
+            /**
+             * @description 有打卡的天數（不同日期數）
+             * @example 10
+             */
+            checkinDays: number;
+            /**
+             * @description 實踐期間天數（開始日到結束日，含頭尾）
+             * @example 14
+             */
+            practiceDays: number | null;
+            /**
+             * @description 各心情出現次數
+             * @example {
+             *       "happy": 5,
+             *       "good": 3
+             *     }
+             */
+            moodCounts: {
+                [key: string]: number;
+            };
+            /** @description 打卡標籤出現次數（由多到少） */
+            tagFrequencies: {
+                /**
+                 * @description 標籤名稱
+                 * @example 專注
+                 */
+                tag: string;
+                /**
+                 * @description 出現次數
+                 * @example 4
+                 */
+                count: number;
+            }[];
+        };
+        /** @description 總結頁打卡紀錄 */
+        PracticeSummaryCheckin: {
+            /**
+             * @description 打卡 ID（practice_checkins.id）
+             * @example 456
+             */
+            id: number;
+            /**
+             * Format: date
+             * @description 打卡日期
+             * @example 2024-01-20
+             */
+            checkinDate: string;
+            /**
+             * @description 打卡心情
+             * @example happy
+             * @enum {string|null}
+             */
+            mood: "give_up" | "frustrated" | "bored" | "neutral" | "good" | "happy" | null;
+            /**
+             * @description 打卡文字；訪客版被隱藏時為 null
+             * @example 今天閱讀了第三章
+             */
+            note: string | null;
+            /**
+             * @description 打卡照片；訪客版被隱藏時為空陣列
+             * @example []
+             */
+            imageUrls: string[];
+            /**
+             * @description 打卡標籤
+             * @example [
+             *       "專注"
+             *     ]
+             */
+            tags: string[];
+            /**
+             * Format: date-time
+             * @description 建立時間
+             * @example 2024-01-20T15:45:00.000Z
+             */
+            createdAt: string;
+        };
+        /** @description 僅 viewer=owner 時提供 */
+        PracticeSummaryOwnerData: {
+            /**
+             * @description 「這次的收穫」（僅本人）
+             * @example null
+             */
+            reflection: string | null;
+            /**
+             * @description 「接下來想嘗試」（僅本人）
+             * @example null
+             */
+            nextIntent: string | null;
+            /**
+             * @description 總結是否公開
+             * @example false
+             */
+            summaryPublic: boolean;
+            /**
+             * @description 訪客版隱藏照片的打卡 ID
+             * @example []
+             */
+            hiddenPhotoCheckinIds: number[];
+            /**
+             * @description 訪客版隱藏打卡文字的打卡 ID
+             * @example []
+             */
+            hiddenNoteCheckinIds: number[];
+            /**
+             * @description 擁有者是否已開啟過總結（慶祝動畫已播過）
+             * @example false
+             */
+            hasViewedSummary: boolean;
+        };
+        /** @description The main response data */
+        SummarySettingsResponse: {
+            /**
+             * @description 總結是否公開給訪客
+             * @example false
+             */
+            summaryPublic: boolean;
+            /**
+             * @description 訪客版隱藏照片的打卡 ID
+             * @example [
+             *       456
+             *     ]
+             */
+            hiddenPhotoCheckinIds: number[];
+            /**
+             * @description 訪客版隱藏打卡文字的打卡 ID
+             * @example []
+             */
+            hiddenNoteCheckinIds: number[];
+        };
+        /** @description The main response data */
+        SummaryFirstViewResponse: {
+            /**
+             * @description 是否為擁有者第一次開啟（只有第一次為 true，跨裝置）
+             * @example true
+             */
+            shouldCelebrate: boolean;
+        };
+        /** @description The main response data */
+        ReflectionResponse: {
+            /**
+             * @description 使用者的實踐反思文字
+             * @example 這次實踐讓我學到了很多
+             */
+            reflection: string;
+        };
+        /** @description The main response data */
+        NextIntentResponse: {
+            /**
+             * @description 接下來想做的事
+             * @example 我想繼續保持每天閱讀的習慣
+             */
+            nextIntent: string;
+            /**
+             * @description 複製建立的草稿實踐外部 ID（UUID），僅在 saveDraft 為 true 時提供
+             * @example 550e8400-e29b-41d4-a716-446655440000
+             */
+            draftId?: string;
         };
         /** @description The main response data */
         DeleteTemplateResponse: {
