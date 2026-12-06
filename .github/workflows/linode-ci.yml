@@ -33,6 +33,34 @@ env:
   PNPM_VERSION: 10
 
 jobs:
+  scope:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+    outputs:
+      product: ${{ steps.scope.outputs.product }}
+      blog_native: ${{ steps.scope.outputs.blog_native }}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          ref: ${{ github.sha }}
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Classify changed paths
+        id: scope
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        shell: bash
+        run: |
+          if [ "$GITHUB_EVENT_NAME" != pull_request ]; then
+            echo "product=true" >> "$GITHUB_OUTPUT"
+            echo "blog_native=true" >> "$GITHUB_OUTPUT"
+          else
+            python3 .github/scripts/ci_scope.py --base "$BASE_SHA" --head "$HEAD_SHA" --output "$GITHUB_OUTPUT"
+          fi
+
   workflow-tests:
     runs-on: ubuntu-latest
     timeout-minutes: 10
@@ -58,37 +86,55 @@ jobs:
 
   # ===== 主要測試與品質檢查階段 =====
   test:
-    needs: workflow-tests
+    needs: [scope, workflow-tests]
+    if: ${{ always() }}
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
+      - name: Require successful scope and workflow contracts
+        env:
+          SCOPE_RESULT: ${{ needs.scope.result }}
+          CONTRACT_RESULT: ${{ needs.workflow-tests.result }}
+          PRODUCT: ${{ needs.scope.outputs.product }}
+        run: |
+          test "$SCOPE_RESULT" = success
+          test "$CONTRACT_RESULT" = success
+          case "$PRODUCT" in true|false) ;; *) exit 1 ;; esac
+      - name: Explain CD-only skip
+        if: needs.scope.outputs.product == 'false'
+        run: echo "CD-only workflow change; runtime checks are not applicable. Workflow contracts still ran."
       # ===== 代碼檢出 =====
-      - name: Checkout code
+      - if: ${{ success() && needs.scope.outputs.product == 'true' }}
+        name: Checkout code
         uses: actions/checkout@v4
         with:
           fetch-depth: 1
           ref: ${{ github.event.pull_request.head.sha || github.sha }}
 
       # ===== Node.js 環境設定 =====
-      - name: Set up Node.js
+      - if: ${{ success() && needs.scope.outputs.product == 'true' }}
+        name: Set up Node.js
         uses: actions/setup-node@v4
         with:
           node-version: ${{ env.NODE_VERSION }}
 
       # ===== 安裝 pnpm =====
-      - name: Install pnpm
+      - if: ${{ success() && needs.scope.outputs.product == 'true' }}
+        name: Install pnpm
         uses: pnpm/action-setup@v4
         with:
           run_install: false
 
       # ===== 取得 pnpm store 路徑 =====
-      - name: Get pnpm store directory
+      - if: ${{ success() && needs.scope.outputs.product == 'true' }}
+        name: Get pnpm store directory
         shell: bash
         run: |
-          echo "STORE_PATH=$(pnpm store path --silent)" >> $GITHUB_ENV
+          echo "STORE_PATH=$(pnpm store path --silent)" >> "$GITHUB_ENV"
 
       # ===== pnpm 依賴快取 =====
-      - name: Setup pnpm cache
+      - if: ${{ success() && needs.scope.outputs.product == 'true' }}
+        name: Setup pnpm cache
         uses: actions/cache@v4
         with:
           path: ${{ env.STORE_PATH }}
@@ -97,11 +143,13 @@ jobs:
             ${{ runner.os }}-pnpm-store-
 
       # ===== 依賴安裝 =====
-      - name: Install dependencies
+      - if: ${{ success() && needs.scope.outputs.product == 'true' }}
+        name: Install dependencies
         run: pnpm install --frozen-lockfile
 
       # ===== 並行品質檢查 =====
-      - name: Run checks in parallel
+      - if: ${{ success() && needs.scope.outputs.product == 'true' }}
+        name: Run checks in parallel
         shell: bash
         run: |
           echo "🔍 Running TypeScript type checking..."
