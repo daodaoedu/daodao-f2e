@@ -505,7 +505,7 @@ footer .wrap{max-width:1200px;margin-inline:auto;padding-inline:clamp(16px,5vw,4
       <div>
         <div class="sec-head" style="margin-bottom:0"><p class="eyebrow">免費試用方案</p><h2 id="pi-title" class="h2">免費試用一整梯，島島陪你一起帶</h2><p class="lede">適合正在籌備下一梯團體陪跑的導師與教練。本季名額有限，試用期間不收費；正式收費前會提前通知。</p></div>
         <ul class="plist"><li><span class="k">開始前</span><div>島島團隊協助你完成設定。</div></li><li><span class="k">陪跑中</span><div>整梯免費試用，遇到卡關直接找島島。</div></li><li><span class="k">結業後</span><div>一起回顧這一梯，聽你說哪裡要改。</div></li></ul>
-        <img src="/assets/landing-page/staircase.svg" alt="" aria-hidden="true" style="width:100%;margin-top:24px;display:block">
+        <img src="/assets/landing-page/staircase.svg" alt="" aria-hidden="true" style="width:75%;margin:24px auto 0;display:block">
       </div>
       <form id="pilot-form" novalidate>
         <label for="f-name">你的名字或品牌<input id="f-name" name="name" autocomplete="name" required></label>
