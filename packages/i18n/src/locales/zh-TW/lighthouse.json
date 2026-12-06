@@ -1,5 +1,7 @@
 {
   "review_participant_practices": "檢視參與者實踐",
+  "copy_check_in_link": "複製打卡連結",
+  "check_in_link_copied": "已複製打卡連結",
   "activity_description": "看見這個場次最近的打卡、回應，以及學習節奏的變化。",
   "activity_stat_checkin": "打卡",
   "activity_stat_comment": "留言與回應",
