@@ -26,6 +26,7 @@ import { tokenizeMentionContent } from "@/components/check-in/reactions/comment-
 import { formatChatClock } from "@/hooks/use-chat-timeline";
 import { formatRelativeTime } from "@/utils/format-time";
 import { ChatAvatar } from "./chat-avatar";
+import { ChatExternalLinkDialog } from "./chat-external-link-dialog";
 
 // POC 訊息.dc.html 的色票：TEAL = oklch(0.711 0.12 190.6)、SLATE = oklch(0.445 0.056 192)
 const ACTION_BUTTON =
@@ -74,6 +75,7 @@ export function ChatMessageItem({
   onMutate,
 }: ChatMessageItemProps) {
   const t = useTranslations("messages");
+  const [pendingExternalUrl, setPendingExternalUrl] = useState<string | null>(null);
   const [liked, setLiked] = useState(message.likedByMe);
   const [likeCount, setLikeCount] = useState(message.likeCount);
 
@@ -211,6 +213,10 @@ export function ChatMessageItem({
                     href={segment.value}
                     target="_blank"
                     rel="noopener noreferrer"
+                    onClick={(event) => {
+                      event.preventDefault();
+                      setPendingExternalUrl(segment.value);
+                    }}
                     className={cn("underline break-all", isOwn ? "text-white" : "text-logo-cyan")}
                   >
                     {segment.value}
@@ -359,6 +365,14 @@ export function ChatMessageItem({
           </span>
         </div>
       </div>
+      <ChatExternalLinkDialog
+        url={pendingExternalUrl}
+        onCancel={() => setPendingExternalUrl(null)}
+        onConfirm={(url) => {
+          setPendingExternalUrl(null);
+          window.open(url, "_blank", "noopener,noreferrer");
+        }}
+      />
     </div>
   );
 }
