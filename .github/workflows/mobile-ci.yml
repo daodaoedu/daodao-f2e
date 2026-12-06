@@ -53,7 +53,13 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          CHANGED=$(gh pr diff ${{ github.event.pull_request.number }} --name-only)
+          # 不用 `gh pr diff`：超過 300 個檔案的 PR（例如 release 合併）會回 HTTP 406 讓整個 job 失敗。
+          # pulls/files API 分頁可列到 3000 個檔案；查詢失敗時保守地當作相關，照跑檢查。
+          if ! CHANGED=$(gh api --paginate "repos/${{ github.repository }}/pulls/${{ github.event.pull_request.number }}/files" --jq '.[].filename'); then
+            echo "⚠️ Could not list changed files; running checks anyway"
+            echo "relevant=true" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
           # 改到這支 workflow 本身也要跑，才驗得到 CI 設定的修正
           if echo "$CHANGED" | grep -qE '^(apps/mobile/|packages/design-tokens/|packages/shared/|packages/api/|pnpm-lock\.yaml|\.github/workflows/mobile-ci\.yml)'; then
             echo "relevant=true" >> "$GITHUB_OUTPUT"

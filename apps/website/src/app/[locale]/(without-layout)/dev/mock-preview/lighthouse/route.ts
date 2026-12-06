@@ -117,9 +117,9 @@ html.dark-nav .btn-cta{background:var(--primary-lighter);color:var(--bg-dark)}
   .hv-teacher img{width:130px;height:130px}
   .hv-s1 img,.hv-s2 img,.hv-s3 img{width:80px;height:80px}
   .hv-teacher{right:-24px;bottom:-48px}
-  .hv-s1{left:-52px;top:-8px}
-  .hv-s2{left:-18px;top:52px}
-  .hv-s3{left:-56px;top:106px}
+  .hv-s1{left:-30px;bottom:220px}
+  .hv-s2{left:0px;bottom:155px}
+  .hv-s3{left:-30px;bottom:90px}
 }
 section{padding-block:clamp(64px,8vw,112px)}
 .sec-head{display:grid;gap:12px;max-width:46em;margin-bottom:48px}
@@ -183,7 +183,7 @@ html.dark-nav body::after{opacity:1}
 .uc-tab-btn[aria-selected="true"]{background:var(--bg-dark);color:var(--white)}
 .uc-tab-btn:focus-visible{outline:2px solid var(--primary-base);outline-offset:2px}
 .case-panel{display:grid;gap:32px;background:var(--white);border-radius:24px;padding:clamp(20px,4vw,44px);box-shadow:0 24px 50px -34px rgba(13,48,54,.3)}.case-panel[hidden]{display:none}
-@media (min-width:940px){.case-panel{grid-template-columns:1.1fr 1fr;gap:56px}}
+@media (min-width:940px){.case-panel{gap:56px}}
 .case-story{display:grid;gap:14px;align-content:start;min-width:0}
 .case-for{font-size:var(--s-1);color:var(--primary-darker);font-weight:600}
 .case-story h3{font-size:var(--s2);color:var(--primary-darker)}
@@ -305,9 +305,12 @@ details{background:var(--white);border:1px solid var(--bg-gray);border-radius:16
 details[open]{border-color:var(--primary-lightest)}
 summary{cursor:pointer;list-style:none;padding:18px 0;font-weight:600;color:var(--bg-dark);display:flex;justify-content:space-between;gap:16px;align-items:center;min-height:52px}
 summary::-webkit-details-marker{display:none}
-summary::after{content:"";flex:none;width:24px;height:24px;border-radius:50%;background:var(--primary-palest) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M8 10l4 4 4-4' stroke='%230D7A77' stroke-width='2' fill='none' stroke-linecap='round'/%3E%3C/svg%3E") center/18px no-repeat;transition:transform .2s}
+summary::after{content:"";flex:none;width:24px;height:24px;border-radius:50%;background:var(--primary-palest) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M8 10l4 4 4-4' stroke='%230D7A77' stroke-width='2' fill='none' stroke-linecap='round'/%3E%3C/svg%3E") center/18px no-repeat;transition:transform .3s}
 details[open] summary::after{transform:rotate(180deg)}
-details p{padding-bottom:20px;color:var(--text-muted)}
+.faq-body{display:grid;grid-template-rows:0fr;transition:grid-template-rows .3s ease}
+details[open] .faq-body{grid-template-rows:1fr}
+.faq-body>p{overflow:hidden;min-height:0;padding-bottom:0;margin:0;color:var(--text-muted);transition:padding-bottom .3s ease}
+details[open] .faq-body>p{padding-bottom:20px}
 .closing{position:relative;overflow:hidden;background:linear-gradient(180deg,var(--page),#DDF3F6)}
 .closing .wrap{display:grid;gap:22px;justify-items:center;text-align:center}
 .closing h2{font-size:var(--s3);color:var(--primary-darker);max-width:18em}
@@ -504,7 +507,7 @@ footer .wrap{max-width:1200px;margin-inline:auto;padding-inline:clamp(16px,5vw,4
       <div>
         <div class="sec-head" style="margin-bottom:0"><p class="eyebrow">免費試用方案</p><h2 id="pi-title" class="h2">免費試用一整梯，島島陪你一起帶</h2><p class="lede">適合正在籌備下一梯團體陪跑的導師與教練。本季名額有限，試用期間不收費；正式收費前會提前通知。</p></div>
         <ul class="plist"><li><span class="k">開始前</span><div>島島團隊協助你完成設定。</div></li><li><span class="k">陪跑中</span><div>整梯免費試用，遇到卡關直接找島島。</div></li><li><span class="k">結業後</span><div>一起回顧這一梯，聽你說哪裡要改。</div></li></ul>
-        <img src="/assets/landing-page/staircase.svg" alt="" aria-hidden="true" style="width:min(280px,100%);margin-top:16px;display:block">
+        <img src="/assets/landing-page/staircase.svg" alt="" aria-hidden="true" style="width:100%;margin-top:24px;display:block">
       </div>
       <form id="pilot-form" novalidate>
         <label for="f-name">你的名字或品牌<input id="f-name" name="name" autocomplete="name" required></label>
@@ -521,10 +524,10 @@ footer .wrap{max-width:1200px;margin-inline:auto;padding-inline:clamp(16px,5vw,4
     <div class="wrap">
       <div class="sec-head center"><h2 id="q-title" class="h2">常見問題</h2></div>
       <div class="faq">
-        <details><summary>參與者的打卡，誰看得到？</summary><p>打卡只在這個場次裡流通，導師與教練、以及共同管理者可以在燈塔看到全部打卡紀錄。場次要不要出現在探索頁面、要不要開放邀請連結，都由你決定。</p></details>
-        <details><summary>他們還能繼續用 LINE 嗎？</summary><p>完全沒問題。很多導師在開始時讓 LINE 群繼續放公告，打卡和回饋放進燈塔，慢慢熟悉之後再調整。</p></details>
-        <details><summary>參與者需要另外註冊嗎？</summary><p>需要一個島島帳號。收到邀請信或點邀請連結就能加入，加入後自動進到聊天室。</p></details>
-        <details><summary>怎麼收費？</summary><p>試用期間整梯免費，由島島團隊協助設定。正式方案確定後會在開始收費前先通知你。</p></details>
+        <details><summary>參與者的打卡，誰看得到？</summary><div class="faq-body"><p>打卡只在這個場次裡流通，導師與教練、以及共同管理者可以在燈塔看到全部打卡紀錄。場次要不要出現在探索頁面、要不要開放邀請連結，都由你決定。</p></div></details>
+        <details><summary>他們還能繼續用 LINE 嗎？</summary><div class="faq-body"><p>完全沒問題。很多導師在開始時讓 LINE 群繼續放公告，打卡和回饋放進燈塔，慢慢熟悉之後再調整。</p></div></details>
+        <details><summary>參與者需要另外註冊嗎？</summary><div class="faq-body"><p>需要一個島島帳號。收到邀請信或點邀請連結就能加入，加入後自動進到聊天室。</p></div></details>
+        <details><summary>怎麼收費？</summary><div class="faq-body"><p>試用期間整梯免費，由島島團隊協助設定。正式方案確定後會在開始收費前先通知你。</p></div></details>
       </div>
     </div>
   </section>
@@ -662,7 +665,7 @@ footer .wrap{max-width:1200px;margin-inline:auto;padding-inline:clamp(16px,5vw,4
                   <span style="font-size:.7rem;color:#6aacaa;font-weight:500">QR Code</span>
                 </div>
                 <button type="button" style="width:100%;padding:8px;border:2px solid var(--primary-base);border-radius:999px;background:transparent;color:var(--primary-darker);font:600 .78rem var(--f-body);cursor:pointer">複製連結</button>
-                <div style="display:flex;justify-content:center;gap:8px;margin-top:10px"><span class="mini-btn">重置加入連結</span><span style="font:600 .72rem var(--f-body);padding:5px 8px;color:var(--text-muted)">暫停加入</span></div>
+                <div style="display:flex;flex-direction:column;align-items:stretch;gap:8px;margin-top:10px"><span class="mini-btn" style="text-align:center">重置加入連結</span><span style="font:600 .72rem var(--f-body);padding:5px 8px;color:var(--text-muted);text-align:center">暫停加入</span></div>
               </div>
             </div>
           </div>
