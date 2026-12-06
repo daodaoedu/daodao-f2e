@@ -19,7 +19,11 @@ interface ChatExternalLinkDialogProps {
 }
 
 /** 聊天室外部連結提醒：點擊訊息內網址時先提醒，確認後才另開分頁（#1257） */
-export function ChatExternalLinkDialog({ url, onCancel, onConfirm }: ChatExternalLinkDialogProps) {
+export function ChatExternalLinkDialog({
+  url,
+  onCancel,
+  onConfirm,
+}: Readonly<ChatExternalLinkDialogProps>) {
   const t = useTranslations("messages");
 
   return (
