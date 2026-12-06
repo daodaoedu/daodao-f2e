@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
 """Conservative CI scope. Only the audited CD-only path avoids runtime checks."""
 import argparse
-import json
+import re
+import subprocess
 from pathlib import Path, PurePosixPath
 
 CD_WORKFLOW = ".github/workflows/linode-cd.yml"
@@ -19,23 +20,19 @@ def classify(paths):
 
 def main():
     parser = argparse.ArgumentParser()
-    parser.add_argument("--files-json", type=Path, required=True)
+    parser.add_argument("--base", required=True)
+    parser.add_argument("--head", required=True)
     parser.add_argument("--output", type=Path, required=True)
     args = parser.parse_args()
-    pages = json.loads(args.files_json.read_text())
-    if not isinstance(pages, list) or not all(isinstance(page, list) for page in pages):
-        raise ValueError("Expected paginated PR files")
-    files = [item for page in pages for item in page]
-    # GitHub exposes at most 3000 files; a truncated diff must never skip work.
-    if len(files) >= 3000:
-        result = {"product": True, "blog_native": True}
-    else:
-        paths = []
-        for item in files:
-            paths.append(item["filename"])
-            if item.get("status") == "renamed":
-                paths.append(item["previous_filename"])
-        result = classify(paths)
+    if not all(re.fullmatch(r"[0-9a-f]{40}", sha) for sha in [args.base, args.head]):
+        raise ValueError("Expected immutable base and head commit SHAs")
+    # Use the event's immutable revisions, never the PR's mutable current files.
+    # Disabling rename detection preserves both the deleted and added path.
+    paths = subprocess.check_output([
+        "git", "diff", "--no-renames", "--name-only", "-z",
+        f"{args.base}...{args.head}", "--",
+    ]).decode().split("\0")
+    result = classify(paths[:-1] if paths[-1] == "" else paths)
     with args.output.open("a") as output:
         for key, value in result.items():
             output.write(f"{key}={str(value).lower()}\n")

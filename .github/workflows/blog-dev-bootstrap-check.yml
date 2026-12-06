@@ -44,28 +44,27 @@ jobs:
     timeout-minutes: 5
     permissions:
       contents: read
-      pull-requests: read
     outputs:
       product: ${{ steps.scope.outputs.product }}
       blog_native: ${{ steps.scope.outputs.blog_native }}
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
-          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          ref: ${{ github.sha }}
+          fetch-depth: 0
           persist-credentials: false
       - name: Classify changed paths
         id: scope
         env:
-          GH_TOKEN: ${{ github.token }}
-          PR_NUMBER: ${{ github.event.pull_request.number }}
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
         shell: bash
         run: |
           if [ "$GITHUB_EVENT_NAME" != pull_request ]; then
             echo "product=true" >> "$GITHUB_OUTPUT"
             echo "blog_native=true" >> "$GITHUB_OUTPUT"
           else
-            gh api --paginate --slurp "repos/$GITHUB_REPOSITORY/pulls/$PR_NUMBER/files" > "$RUNNER_TEMP/ci-files.json"
-            python3 .github/scripts/ci_scope.py --files-json "$RUNNER_TEMP/ci-files.json" --output "$GITHUB_OUTPUT"
+            python3 .github/scripts/ci_scope.py --base "$BASE_SHA" --head "$HEAD_SHA" --output "$GITHUB_OUTPUT"
           fi
 
   contract:
