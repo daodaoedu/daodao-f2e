@@ -24,7 +24,7 @@ def environment():
     return {
         "GITHUB_REPOSITORY": REPOSITORY,
         "GITHUB_EVENT_NAME": "workflow_dispatch",
-        "GITHUB_REF": "refs/heads/prod",
+        "GITHUB_REF": "refs/heads/main",
         "GITHUB_SHA": SHA,
         "BLOG_PROD_CONTENT_SHA": CONTENT,
         "BLOG_PROD_PUBLISHED_CONTENT_SHA": "d" * 40,
@@ -56,7 +56,7 @@ class GateTests(unittest.TestCase):
             "path": ".github/workflows/linode-ci.yml",
             "repository": {"full_name": REPOSITORY, "fork": False},
             "head_repository": {"full_name": REPOSITORY, "fork": False},
-            "head_branch": "prod",
+            "head_branch": "main",
             "head_sha": SHA,
             "event": "push",
             "status": "completed",
@@ -67,7 +67,7 @@ class GateTests(unittest.TestCase):
 
     def api(self, endpoint):
         self.calls.append(endpoint)
-        if endpoint.endswith("git/ref/heads/prod"):
+        if endpoint.endswith("git/ref/heads/main"):
             return {"object": {"sha": SHA}}
         if endpoint.endswith("actions/workflows/linode-ci.yml"):
             return copy.deepcopy(self.workflow)
@@ -137,6 +137,8 @@ class GateTests(unittest.TestCase):
             ("path", ".github/workflows/fake.yml"),
             ("head_sha", "d" * 40),
             ("head_branch", "dev"),
+            # CI on the frozen prod branch no longer certifies a production release.
+            ("head_branch", "prod"),
             ("event", "pull_request"),
             ("status", "in_progress"),
             ("conclusion", "failure"),
