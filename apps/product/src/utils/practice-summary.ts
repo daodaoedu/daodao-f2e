@@ -152,6 +152,20 @@ export function getReflectionAnswerError(value: string): "empty" | "tooLong" | n
 }
 
 /**
+ * 登入頁的 redirect 是否為總結頁的「寫下我的回顧」目的地（PE07／PE08 未登入入口）
+ * 只認站內相對路徑，避免外部網址借用回顧提示
+ * @param redirect 登入頁收到的 redirect 參數
+ */
+export function isReflectionLoginRedirect(redirect: string | null): boolean {
+  if (!redirect?.startsWith("/") || redirect.startsWith("//")) return false;
+  const url = new URL(redirect, "https://daodao.invalid");
+  return (
+    /^(?:\/[a-zA-Z-]+)?\/practices\/[^/]+\/summary\/?$/.test(url.pathname) &&
+    url.searchParams.get(WRITE_REFLECTION_PARAM) === "1"
+  );
+}
+
+/**
  * 未登入開啟非公開總結時的登入網址：登入後回到同一份總結的實踐回顧區
  * @param pathname 目前路徑（含語系前綴）
  * @param search 目前查詢字串
