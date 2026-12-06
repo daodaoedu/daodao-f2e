@@ -307,10 +307,8 @@ summary{cursor:pointer;list-style:none;padding:18px 0;font-weight:600;color:var(
 summary::-webkit-details-marker{display:none}
 summary::after{content:"";flex:none;width:24px;height:24px;border-radius:50%;background:var(--primary-palest) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M8 10l4 4 4-4' stroke='%230D7A77' stroke-width='2' fill='none' stroke-linecap='round'/%3E%3C/svg%3E") center/18px no-repeat;transition:transform .3s}
 details[open] summary::after{transform:rotate(180deg)}
-.faq-body{display:grid;grid-template-rows:0fr;transition:grid-template-rows .3s ease}
-details[open] .faq-body{grid-template-rows:1fr}
-.faq-body>p{overflow:hidden;min-height:0;padding-bottom:0;margin:0;color:var(--text-muted);transition:padding-bottom .3s ease}
-details[open] .faq-body>p{padding-bottom:20px}
+.faq-body{overflow:hidden;height:0}
+.faq-body>p{padding-bottom:20px;margin:0;color:var(--text-muted)}
 .closing{position:relative;overflow:hidden;background:linear-gradient(180deg,var(--page),#DDF3F6)}
 .closing .wrap{display:grid;gap:22px;justify-items:center;text-align:center}
 .closing h2{font-size:var(--s3);color:var(--primary-darker);max-width:18em}
@@ -802,6 +800,34 @@ footer .wrap{max-width:1200px;margin-inline:auto;padding-inline:clamp(16px,5vw,4
     const io=new IntersectionObserver(entries=>{entries.forEach(e=>{if(e.isIntersecting){e.target.classList.add('visible');io.unobserve(e.target)}})},{threshold:0.1,rootMargin:'0px 0px -40px 0px'});
     els.forEach((el,i)=>{el.style.animationDelay=(i*0.04)+'s';io.observe(el)});
   }
+  // FAQ smooth open/close animation
+  document.querySelectorAll('.faq details').forEach(det=>{
+    det.addEventListener('click',e=>{
+      if(!e.target.closest('summary')) return;
+      e.preventDefault();
+      const body=det.querySelector('.faq-body');
+      if(!body) return;
+      const tr='height .3s ease';
+      if(det.open){
+        // closing: read scrollHeight (may be auto), set px, reflow, animate to 0
+        body.style.transition='none';
+        body.style.height=body.scrollHeight+'px';
+        void body.offsetHeight;
+        body.style.transition=tr;
+        body.style.height='0px';
+        setTimeout(()=>{det.removeAttribute('open');body.style.height='';body.style.transition='';},320);
+      } else {
+        // opening: open, set height 0, force reflow, animate to full height, then auto
+        det.setAttribute('open','');
+        body.style.transition='none';
+        body.style.height='0px';
+        void body.offsetHeight;
+        body.style.transition=tr;
+        body.style.height=body.scrollHeight+'px';
+        setTimeout(()=>{body.style.height='auto';body.style.transition='';},320);
+      }
+    });
+  });
   initReveal();
   // dark navbar when pain section is visible
   const painEl=document.getElementById('pain-section');
