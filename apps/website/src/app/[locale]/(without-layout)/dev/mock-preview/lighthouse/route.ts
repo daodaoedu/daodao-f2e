@@ -184,7 +184,7 @@ html.dark-nav body::after{opacity:1}
 .uc-tab-btn:focus-visible{outline:2px solid var(--primary-base);outline-offset:2px}
 .case-panel{display:grid;gap:32px;background:var(--white);border-radius:24px;padding:clamp(20px,4vw,44px);box-shadow:0 24px 50px -34px rgba(13,48,54,.3)}.case-panel[hidden]{display:none}
 @media (min-width:940px){.case-panel{gap:56px}}
-.case-story{display:grid;gap:14px;align-content:start;min-width:0}
+.case-story{display:grid;gap:14px;align-content:start;min-width:0;text-align:center;justify-items:center}
 .case-for{font-size:var(--s-1);color:var(--primary-darker);font-weight:600}
 .case-story h3{font-size:var(--s2);color:var(--primary-darker)}
 .case-story>p:not(.case-for):not(.case-value){color:var(--text-muted)}
