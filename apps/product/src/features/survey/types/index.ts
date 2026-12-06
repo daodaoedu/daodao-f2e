@@ -25,6 +25,7 @@ export interface Survey {
   responseCount: number;
   createdAt: string;
   updatedAt: string;
+  tags?: string[];
 }
 
 export interface SurveyConfig {
@@ -41,6 +42,16 @@ export interface SurveyConfig {
 export interface SurveyWithQuestions extends Survey {
   questions: SurveyQuestion[];
   coverUrl?: string;
+  logoUrl?: string;
+  managedVersion?: number;
+  isPublic?: boolean;
+  hasResponded?: boolean;
+  cohortFeedback?: {
+    state: "login_required" | "ineligible" | "ready" | "completed";
+    privacyNotice: string;
+    organizationName?: string;
+    cohortName?: string;
+  };
 }
 
 export interface SurveyQuestion {
@@ -48,6 +59,11 @@ export interface SurveyQuestion {
   surveyId: string;
   questionText: string;
   questionType: QuestionType;
+  inputType?: "text" | "textarea" | "email" | "url";
+  scaleMin?: number | null;
+  scaleMax?: number | null;
+  scaleMinLabel?: string | null;
+  scaleMaxLabel?: string | null;
   options: QuestionOption[];
   isRequired: boolean;
   conditions: Condition[];

@@ -4,7 +4,7 @@
  */
 
 import { client, getApiBaseUrl, unauthorizedHandler } from "../client";
-import { extractApiErrorMessage } from "./check-in-form-data";
+import { type ApiError, apiErrorFromBody } from "../errors";
 import type { components, paths } from "../types";
 
 // ============================================================================
@@ -302,11 +302,13 @@ const buildUserFormData = (data: UpdateUserFormDataRequest, photoFile?: File): F
 const sendUserFormDataRequest = async <T>(
   method: "POST" | "PUT",
   formData: FormData,
-  errorMessage: string
+  errorMessage: string,
+  headers?: Record<string, string>
 ): Promise<T> => {
   const baseUrl = getApiBaseUrl();
   const response = await unauthorizedHandler.wrapFetch(`${baseUrl}/api/v1/users/me`, {
     method,
+    headers,
     body: formData,
     credentials: "include",
   });
@@ -315,7 +317,7 @@ const sendUserFormDataRequest = async <T>(
     const errorData = await response.json().catch(() => ({
       error: { message: errorMessage },
     }));
-    const error = new Error(extractApiErrorMessage(errorData, errorMessage)) as Error & {
+    const error = apiErrorFromBody(response.status, errorData, errorMessage) as ApiError & {
       details?: Array<{ path?: string; message?: string }>;
     };
     // 附加驗證錯誤詳情（供表單使用）
@@ -328,8 +330,9 @@ const sendUserFormDataRequest = async <T>(
       "details" in errorData.error &&
       Array.isArray((errorData.error as { details?: unknown }).details)
     ) {
-      error.details = (errorData.error as { details: Array<{ path?: string; message?: string }> })
-        .details;
+      error.details = (
+        errorData.error as { details: Array<{ path?: string; message?: string }> }
+      ).details;
     }
     throw error;
   }
@@ -365,10 +368,11 @@ type CreateUserResponse =
  */
 export const createCurrentUserWithFormData = async (
   data: UpdateUserFormDataRequest,
-  photoFile?: File
+  photoFile?: File,
+  headers?: Record<string, string>
 ): Promise<CreateUserResponse> => {
   const formData = buildUserFormData(data, photoFile);
-  return sendUserFormDataRequest<CreateUserResponse>("POST", formData, "創建失敗");
+  return sendUserFormDataRequest<CreateUserResponse>("POST", formData, "創建失敗", headers);
 };
 
 /**
@@ -400,6 +404,13 @@ export const deleteUser = async (id: string) => {
     params: {
       path: { id },
     },
+  });
+};
+
+/** Check name availability before submitting onboarding. */
+export const checkNameAvailability = async (name: string) => {
+  return client.GET("/api/v1/users/name/check", {
+    params: { query: { name } },
   });
 };
 

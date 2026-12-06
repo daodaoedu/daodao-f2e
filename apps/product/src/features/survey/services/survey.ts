@@ -1,3 +1,9 @@
+import {
+  apiErrorFromBody,
+  getPublicSurvey,
+  submitPublicSurvey,
+  unauthorizedHandler,
+} from "@daodao/api";
 import type { AIGenerateInput, CreateSurveyInput, SubmitResponseInput } from "../schema";
 import type {
   AIGenerateResponse,
@@ -25,9 +31,14 @@ type RawQuestion = {
   id: number;
   question_text: string;
   question_type: string;
+  input_type?: SurveyQuestion["inputType"];
+  scale_min?: number | null;
+  scale_max?: number | null;
+  scale_min_label?: string | null;
+  scale_max_label?: string | null;
   is_required: boolean;
   position: number;
-  conditions: RawCondition[];
+  conditions?: RawCondition[];
   options: Array<{ id: number; option_text: string; position: number }>;
 };
 
@@ -38,13 +49,24 @@ type RawSurvey = {
   description: string | null;
   status: string;
   is_anonymous: boolean;
+  is_public?: boolean;
+  managed_version?: number | null;
+  has_responded?: boolean;
+  logo_url?: string | null;
+  thank_you_message?: string | null;
   max_responses: number | null;
-  tags: string[];
+  tags?: string[];
   cover_url: string | null;
-  created_by: number;
-  created_at: string;
-  updated_at: string;
+  created_by?: number;
+  created_at?: string;
+  updated_at?: string;
   questions: RawQuestion[];
+  cohort_feedback?: {
+    state: "login_required" | "ineligible" | "ready" | "completed";
+    privacy_notice: string;
+    organization_name?: string;
+    cohort_name?: string;
+  };
 };
 
 type RawListItem = {
@@ -68,6 +90,11 @@ function mapQuestion(q: RawQuestion, allQuestions: RawQuestion[]): SurveyQuestio
     surveyId: "",
     questionText: q.question_text,
     questionType: q.question_type as QuestionType,
+    inputType: q.input_type,
+    scaleMin: q.scale_min,
+    scaleMax: q.scale_max,
+    scaleMinLabel: q.scale_min_label,
+    scaleMaxLabel: q.scale_max_label,
     options: q.options.map((o) => ({ id: o.id, label: o.option_text, order: o.position })),
     isRequired: q.is_required,
     conditions: (q.conditions ?? []).map((c) => ({
@@ -91,21 +118,34 @@ function mapSurvey(raw: RawSurvey): SurveyWithQuestions {
     description: raw.description ?? "",
     purpose: "",
     status: raw.status as SurveyStatus,
-    createdBy: String(raw.created_by),
+    createdBy: raw.created_by === undefined ? "" : String(raw.created_by),
     coverUrl: raw.cover_url ?? undefined,
+    logoUrl: raw.logo_url ?? undefined,
+    managedVersion: raw.managed_version ?? undefined,
+    isPublic: raw.is_public,
+    hasResponded: raw.has_responded,
     config: {
       isAnonymous: raw.is_anonymous,
       isPublished: raw.status === "active",
       maxResponses: raw.max_responses,
       deadlineAt: null,
       submitButtonText: "提交",
-      successMessage: "感謝你的回應！",
+      successMessage: raw.managed_version === 1 ? (raw.thank_you_message ?? "") : "感謝你的回應！",
       showProgressBar: true,
       oneResponsePerUser: false,
     },
     responseCount: 0,
-    createdAt: raw.created_at,
-    updatedAt: raw.updated_at,
+    createdAt: raw.created_at ?? "",
+    updatedAt: raw.updated_at ?? "",
+    tags: raw.tags,
+    cohortFeedback: raw.cohort_feedback
+      ? {
+          state: raw.cohort_feedback.state,
+          privacyNotice: raw.cohort_feedback.privacy_notice,
+          organizationName: raw.cohort_feedback.organization_name?.trim() ?? "",
+          cohortName: raw.cohort_feedback.cohort_name?.trim() ?? "",
+        }
+      : undefined,
     questions: raw.questions.map((q) => ({
       ...mapQuestion(q, raw.questions),
       surveyId: String(raw.id),
@@ -135,6 +175,7 @@ function mapListItem(raw: RawListItem): Survey {
     responseCount: raw.response_count,
     createdAt: raw.created_at,
     updatedAt: raw.created_at,
+    tags: raw.tags,
   };
 }
 
@@ -186,8 +227,8 @@ export async function getSurveyById(id: string): Promise<SurveyWithQuestions> {
 }
 
 export async function getSurveyByShareId(shareId: string): Promise<SurveyWithQuestions> {
-  const res = await api<{ success: true; data: RawSurvey }>(`/surveys/public/${shareId}`);
-  return mapSurvey(res.data);
+  const data = await getPublicSurvey(shareId);
+  return mapSurvey(data);
 }
 
 export async function listSurveys(_params?: SurveyQueryParams): Promise<{
@@ -232,7 +273,7 @@ export async function updateSurveyStatus(id: string, status: string): Promise<Su
 // Responses
 // ---------------------------------------------------------------------------
 
-export async function submitResponse(input: SubmitResponseInput): Promise<{ response_id: number }> {
+export async function submitResponse(input: SubmitResponseInput) {
   const answers = input.answers.map((a) => {
     const v = a.value;
     if (typeof v === "boolean") return { question_id: Number(a.questionId), boolean_value: v };
@@ -241,14 +282,11 @@ export async function submitResponse(input: SubmitResponseInput): Promise<{ resp
       return { question_id: Number(a.questionId), selected_option_ids: v.map(Number) };
     return { question_id: Number(a.questionId), answer_text: v ?? undefined };
   });
-  const body: Record<string, unknown> = { answers };
-  if (input.startedAt) body.started_at = input.startedAt;
-  if (input.sessionKey) body.session_key = input.sessionKey;
-  const res = await api<{ success: true; data: { response_id: number } }>(
-    `/surveys/public/${input.surveyId}/responses`,
-    { method: "POST", body: JSON.stringify(body) }
-  );
-  return res.data;
+  return submitPublicSurvey(input.externalId, {
+    answers,
+    ...(input.startedAt ? { started_at: input.startedAt } : {}),
+    ...(input.sessionKey ? { session_key: input.sessionKey } : {}),
+  });
 }
 
 export type ResponseListItem = {
@@ -341,7 +379,9 @@ export async function generateAnalytics(surveyId: string): Promise<SurveyAnalyti
 }
 
 export async function trackView(shareId: string): Promise<void> {
-  await api(`/surveys/public/${shareId}/views`, { method: "POST" }).catch(() => {});
+  await api(`/surveys/public/${shareId}/views`, { method: "POST" }, { anonymous: true }).catch(
+    () => {}
+  );
 }
 
 export async function trackPartial(
@@ -349,10 +389,14 @@ export async function trackPartial(
   sessionKey: string,
   lastPosition: number
 ): Promise<void> {
-  await api(`/surveys/public/${shareId}/partial`, {
-    method: "POST",
-    body: JSON.stringify({ session_key: sessionKey, last_position: lastPosition }),
-  }).catch(() => {});
+  await api(
+    `/surveys/public/${shareId}/partial`,
+    {
+      method: "POST",
+      body: JSON.stringify({ session_key: sessionKey, last_position: lastPosition }),
+    },
+    { anonymous: true }
+  ).catch(() => {});
 }
 
 export async function deleteResponse(surveyId: string, responseId: string): Promise<void> {
@@ -400,26 +444,28 @@ export async function generateSurveyQuestions(input: AIGenerateInput): Promise<A
 // Fetch client
 // ---------------------------------------------------------------------------
 
-async function api<T>(path: string, options: RequestInit = {}): Promise<T> {
+async function api<T>(
+  path: string,
+  options: RequestInit = {},
+  { anonymous = false }: { anonymous?: boolean } = {}
+): Promise<T> {
   const baseUrl = `${process.env.NEXT_PUBLIC_API_URL ?? ""}/api/v1`;
+  const url = `${baseUrl}${path.startsWith("/") ? "" : "/"}${path}`;
   const headers: Record<string, string> = {
     "Content-Type": "application/json",
     ...(options.headers as Record<string, string>),
   };
 
-  if (typeof window !== "undefined") {
-    const token = localStorage.getItem("accessToken");
-    if (token) headers["Authorization"] = `Bearer ${token}`;
-  }
-
-  const res = await fetch(`${baseUrl}${path.startsWith("/") ? "" : "/"}${path}`, {
-    ...options,
-    headers,
-  });
+  // 登入狀態走 HttpOnly cookie；經共用 client 的 wrapFetch 會帶 cookie，401 時刷新後重試。
+  // 公開問卷的匿名計數不帶 cookie，避免把填答者身分綁到瀏覽紀錄。
+  const res = anonymous
+    ? await fetch(url, { ...options, headers, credentials: "omit" })
+    : await unauthorizedHandler.wrapFetch(url, { ...options, headers, credentials: "include" });
 
   if (!res.ok) {
-    const body = await res.text().catch(() => "");
-    throw new Error(`Survey API ${res.status}: ${body}`);
+    // 拋出結構化 ApiError，畫面透過 useServerErrorMessage 顯示 server 訊息，不露出原始 body（#525）
+    const body: unknown = await res.json().catch(() => undefined);
+    throw apiErrorFromBody(res.status, body, "問卷服務暫時無法使用");
   }
 
   if (res.status === 204) return undefined as T;

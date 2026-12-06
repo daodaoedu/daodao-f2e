@@ -56,16 +56,14 @@ export function BlogSearch({
       }),
     [articles, activeTag, locale, normalizedQuery]
   );
-  const toggleTag = (tag: string) => setActiveTag((current) => (current === tag ? null : tag));
+  const toggleTag = (tag: string) =>
+    setActiveTag((current) => (current === tag ? null : tag));
 
   return (
     <section className="blog-intro" aria-label={locale === "en" ? "Articles" : "文章"}>
       <div className="blog-list-controls">
         {allTags.length > 0 && (
-          <nav
-            className="blog-tag-filters"
-            aria-label={locale === "en" ? "Filter by tag" : "依標籤篩選文章"}
-          >
+          <nav className="blog-tag-filters" aria-label={locale === "en" ? "Filter by tag" : "依標籤篩選文章"}>
             {allTags.map((tag) => (
               <button
                 key={tag}
@@ -120,21 +118,14 @@ export function BlogSearch({
       </div>
       {hasFilters && (
         <p className="blog-search-status" aria-live="polite">
-          {results.length === 0
-            ? noResults
-            : locale === "en"
-              ? `${results.length} results`
-              : `找到 ${results.length} 篇文章`}
+          {results.length === 0 ? noResults : locale === "en" ? `${results.length} results` : `找到 ${results.length} 篇文章`}
         </p>
       )}
       {results.length === 0 && !hasFilters ? (
         <p className="blog-empty">{locale === "en" ? "No articles yet." : "目前沒有文章。"}</p>
       ) : results.length === 0 ? null : (
         results.map((article) => (
-          <article
-            key={article.id}
-            className={`blog-post ${article.cover ? "blog-post-cover" : ""}`}
-          >
+          <article key={article.id} className={`blog-post ${article.cover ? "blog-post-cover" : ""}`}>
             <div>
               <p className="blog-by">{article.author}</p>
               <h2>
@@ -164,7 +155,12 @@ export function BlogSearch({
               </div>
             </div>
             {article.cover && (
-              <Image src={article.cover} alt={article.coverAlt || ""} width={156} height={126} />
+              <Image
+                src={article.cover}
+                alt={article.coverAlt || ""}
+                width={156}
+                height={126}
+              />
             )}
           </article>
         ))

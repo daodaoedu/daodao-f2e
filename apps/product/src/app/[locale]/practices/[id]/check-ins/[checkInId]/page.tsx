@@ -1,17 +1,22 @@
 "use client";
 
 import {
+  useAllPracticeCheckIns,
+  useCohortMemberHome,
   useCurrentUser,
+  useLighthouseCohort,
   usePracticeById,
   usePracticeCheckIns,
+  useRecordView,
   useUpdatePracticeCheckIn,
 } from "@daodao/api";
 import { Deco4Svg } from "@daodao/assets";
 import { useTranslations } from "@daodao/i18n";
-import { useParams } from "@daodao/i18n/navigation";
+import { useParams, useSearchParams } from "@daodao/i18n/navigation";
+import { Button } from "@daodao/ui/components/button";
 import { toast } from "@daodao/ui/components/sonner";
 import { addDays, format, isValid, parse } from "date-fns";
-import { useMemo } from "react";
+import { useEffect, useMemo } from "react";
 import {
   CheckInButton,
   CheckInDateSelector,
@@ -19,8 +24,10 @@ import {
   SameDayCheckInNav,
 } from "@/components/check-in";
 import type { ICheckInDisplayData, ICheckInFormData } from "@/components/check-in/types";
-import { PageHeader } from "@/components/layout";
+import { PageHeader, WithLayoutFrame } from "@/components/layout";
 import { mapApiMoodToMoodType, mapMoodTypeToApiMood } from "@/constants/mood";
+
+import { useCohortViewQuery } from "@/lib/cohort-view-query";
 
 /**
  * 將 API 的 checkinDate 格式轉換為顯示格式
@@ -75,29 +82,75 @@ const generateFullDateRange = (
 
 export default function CheckInDetailPage() {
   const t = useTranslations("practice");
+  const cohortT = useTranslations("cohort");
   const params = useParams();
+  const searchParams = useSearchParams();
   const practiceId = params.id as string;
   const checkInId = params.checkInId as string;
-  const practiceDetailPath = `/practices/${practiceId}`;
+  const view = searchParams.get("view");
+  const cohortId = Number(searchParams.get("cohortId"));
+  const programId = Number(searchParams.get("programId"));
+  const validCohortId = Number.isInteger(cohortId) && cohortId > 0 ? cohortId : undefined;
+  const validProgramId = Number.isInteger(programId) && programId > 0 ? programId : undefined;
+  const cohortMemberHome = useCohortMemberHome(
+    view === "cohort-member" ? validCohortId : undefined
+  );
+  const lighthouseCohort = useLighthouseCohort(
+    view === "cohort-admin" ? validProgramId : undefined,
+    view === "cohort-admin" ? validCohortId : undefined
+  );
+  const cohortViewQuery = useCohortViewQuery();
+  const isCohortAdminView = new URLSearchParams(cohortViewQuery).get("view") === "cohort-admin";
+  const practiceDetailPath = `/practices/${practiceId}${cohortViewQuery}`;
 
   // 獲取 practice 資料
   const { data: practiceData, isLoading: isLoadingPractice } = usePracticeById(practiceId);
+  const practice = practiceData?.data;
+  const practiceCohortName =
+    practice && "cohortName" in practice && typeof practice.cohortName === "string"
+      ? practice.cohortName
+      : undefined;
+  const practiceOrganizationName =
+    practice && "organizationName" in practice && typeof practice.organizationName === "string"
+      ? practice.organizationName
+      : undefined;
+  let cohortNameFromView: string | undefined;
+  let organizationNameFromView: string | undefined;
+  if (view === "cohort-member") {
+    cohortNameFromView = cohortMemberHome.data?.data?.displayName;
+    organizationNameFromView = cohortMemberHome.data?.data?.organization.name;
+  } else if (view === "cohort-admin") {
+    cohortNameFromView = lighthouseCohort.data?.data?.displayName;
+    organizationNameFromView = lighthouseCohort.data?.data?.organizationName;
+  }
+
+  const recordView = useRecordView();
+
+  // 記錄打卡觀看（fire-and-forget，未登入時後端回 401，錯誤已被吞掉）
+  useEffect(() => {
+    if (!practiceId || !checkInId) return;
+    recordView("practice_checkin", checkInId, { practiceId });
+  }, [practiceId, checkInId, recordView]);
 
   const { data: currentUserData, isLoading: isLoadingCurrentUser } = useCurrentUser();
 
   // 更新打卡記錄
   const { updateCheckIn } = useUpdatePracticeCheckIn(practiceId, checkInId);
 
-  // 獲取所有 check-ins
-  const { data: checkInsData, isLoading: isLoadingCheckIns } = usePracticeCheckIns(practiceId, {
-    limit: 30,
-  });
+  // Cohort review links can target any check-in, including later pages. The mode
+  // only selects pagination; each request retains the API's own access checks.
+  const standardCheckIns = usePracticeCheckIns(practiceId, { limit: 30 }, !isCohortAdminView);
+  const allCheckIns = useAllPracticeCheckIns(practiceId, isCohortAdminView);
+  const checkInsQuery = isCohortAdminView ? allCheckIns : standardCheckIns;
+  const { data: checkInsData, isLoading: isLoadingCheckIns, error: checkInsError } = checkInsQuery;
+  const checkInRecordCount = checkInsData?.pagination?.totalItems ?? checkInsData?.data?.length;
 
   // 將 API 的 check-ins 轉換為 ICheckInDisplayData 格式
   const checkInsMap = useMemo(() => {
     const map = new Map<string, ICheckInDisplayData>();
+    const practice = practiceData?.data;
 
-    if (!checkInsData?.data || !practiceData?.data) {
+    if (!checkInsData?.data || !practice) {
       return map;
     }
 
@@ -109,7 +162,10 @@ export default function CheckInDetailPage() {
         content: checkIn.note || "",
         tags: checkIn.tags || [],
         images: checkIn.imageUrls || [],
-        practiceTitle: practiceData.data.title,
+        practiceTitle: practice.title,
+        authorName: practice.user?.name ?? undefined,
+        // viewCount 尚未同步進 generated types（server dev branch 合併後才有）
+        viewCount: (checkIn as { viewCount?: number }).viewCount ?? 0,
       };
 
       map.set(String(checkIn.id), displayData);
@@ -220,16 +276,41 @@ export default function CheckInDetailPage() {
   // Loading 狀態
   if (isLoadingPractice || isLoadingCheckIns || isLoadingCurrentUser) {
     return (
-      <div className="relative w-screen min-h-screen z-10 overflow-hidden overflow-y-auto bg-logo-cyan">
+      <WithLayoutFrame className="bg-logo-cyan">
+        <div className="relative w-full min-h-screen z-10 overflow-hidden overflow-y-auto bg-logo-cyan">
+          <Deco4Svg className="absolute top-0 right-0 -z-10" width={270} height={484} />
+          <PageHeader
+            title={t("checkin_title")}
+            variant="light"
+            disableLightOn="mobile"
+            rightActionTo={practiceDetailPath}
+          />
+          <main className="max-w-[448px] mx-auto pt-[88px] md:pt-[72px] px-5 pb-40">
+            <div className="text-center text-white">{t("checkin_loading")}</div>
+          </main>
+        </div>
+      </WithLayoutFrame>
+    );
+  }
+
+  // An incomplete/failed page is not evidence that the target check-in is absent.
+  if (checkInsError) {
+    return (
+      <div className="relative w-full min-h-screen z-10 overflow-hidden overflow-y-auto bg-logo-cyan">
         <Deco4Svg className="absolute top-0 right-0 -z-10" width={270} height={484} />
-        <PageHeader
-          title={t("checkin_title")}
-          variant="light"
-          disableLightOn="mobile"
-          rightActionTo={practiceDetailPath}
-        />
+        <PageHeader title={t("checkin_title")} variant="light" rightActionTo={practiceDetailPath} />
         <main className="max-w-[448px] mx-auto pt-[88px] md:pt-[72px] px-5 pb-40">
-          <div className="text-center text-white">{t("checkin_loading")}</div>
+          <div role="alert" className="text-center text-white">
+            <p>{t("load_failed")}</p>
+            <Button
+              variant="outline"
+              onClick={() => {
+                void checkInsQuery.mutate();
+              }}
+            >
+              {cohortT("retry")}
+            </Button>
+          </div>
         </main>
       </div>
     );
@@ -238,28 +319,32 @@ export default function CheckInDetailPage() {
   // Error 或找不到 check-in 的狀態
   if (!checkInData || !practiceData?.data) {
     return (
-      <div className="relative w-screen min-h-screen z-10 overflow-hidden overflow-y-auto bg-logo-cyan">
-        <Deco4Svg className="absolute top-0 right-0 -z-10" width={270} height={484} />
-        <PageHeader
-          title={t("checkin_title")}
-          variant="light"
-          disableLightOn="mobile"
-          rightActionTo={practiceDetailPath}
-        />
-        <main className="max-w-[448px] mx-auto pt-[88px] md:pt-[72px] px-5 pb-40">
-          <div className="text-center text-white">{t("checkin_not_found")}</div>
-        </main>
-      </div>
+      <WithLayoutFrame className="bg-logo-cyan">
+        <div className="relative w-full min-h-screen z-10 overflow-hidden overflow-y-auto bg-logo-cyan">
+          <Deco4Svg className="absolute top-0 right-0 -z-10" width={270} height={484} />
+          <PageHeader
+            title={t("checkin_title")}
+            variant="light"
+            disableLightOn="mobile"
+            rightActionTo={practiceDetailPath}
+          />
+          <main className="max-w-[448px] mx-auto pt-[88px] md:pt-[72px] px-5 pb-40">
+            <div className="text-center text-white">{t("checkin_not_found")}</div>
+          </main>
+        </div>
+      </WithLayoutFrame>
     );
   }
 
   // 判斷當前用戶是否為實踐的擁有者
   const isOwner =
-    !!practiceData?.data?.user?.id && practiceData.data.user.id === currentUserData?.data?.id;
+    view !== "visitor" &&
+    !!practiceData?.data?.user?.id &&
+    practiceData.data.user.id === currentUserData?.data?.id;
+  const canEditCheckIn = isOwner && !isCohortAdminView;
 
-  const handleCheckInComplete = (data: unknown) => {
+  const handleCheckInComplete = () => {
     // TODO: 處理打卡資料
-    console.log("Check-in data:", data);
   };
 
   const handleEditComplete = async (data: ICheckInFormData) => {
@@ -281,57 +366,64 @@ export default function CheckInDetailPage() {
   };
 
   return (
-    <div className="relative w-screen min-h-screen z-10 overflow-hidden overflow-y-auto bg-logo-cyan">
-      <Deco4Svg className="absolute top-0 right-0 -z-10" width={270} height={484} />
-
-      {/* 日期選擇器（mobile 版本整合標題列） */}
-      <CheckInDateSelector
-        checkInDates={fullCheckInDates}
-        checkIns={checkInsRecord}
-        activeCheckInId={checkInId}
-        activeDate={activeCheckInDate}
-        practiceId={practiceId}
-        title={t("checkin_title")}
-        closeActionTo={practiceDetailPath}
-      />
-
-      {/* Desktop 版本的標題列 */}
-      <div className="hidden md:block">
-        <PageHeader title={t("checkin_title")} variant="light" rightActionTo={practiceDetailPath} />
-      </div>
-
-      <main className="max-w-[448px] mx-auto pt-[150px] md:pt-10 px-5 pb-52">
-        <CheckInDetail
-          checkInData={checkInData}
-          onEditComplete={isOwner ? handleEditComplete : undefined}
-          afterTitle={
-            <SameDayCheckInNav
-              sameDayCheckInIds={sameDayCheckInIds}
-              currentIndex={currentIndexInDay}
-              practiceId={practiceId}
-            />
-          }
-          parentPracticeHref={practiceDetailPath}
+    <WithLayoutFrame className="bg-logo-cyan">
+      <div className="relative w-full min-h-screen z-10 overflow-hidden overflow-y-auto bg-logo-cyan">
+        <Deco4Svg className="absolute top-0 right-0 -z-10" width={270} height={484} />
+        {/* 日期選擇器（mobile 版本整合標題列） */}
+        <CheckInDateSelector
+          checkInDates={fullCheckInDates}
+          checkIns={checkInsRecord}
+          activeCheckInId={checkInId}
+          activeDate={activeCheckInDate}
+          practiceId={practiceId}
+          checkInCount={checkInRecordCount}
+          title={t("checkin_title")}
+          closeActionTo={practiceDetailPath}
         />
-      </main>
-
-      {isOwner && (
-        <footer className="fixed bottom-0 left-0 right-0 flex justify-center gap-6 p-6 border-t border-light-gray bg-very-light-gray z-20">
-          {/* 打卡按鈕 */}
-          <CheckInButton
-            variant="orange"
-            className="w-full sm:max-w-[288px]"
-            practiceId={practiceId}
-            practiceStatus={practiceData?.data?.status}
-            lastCheckInDate={checkInIdToDateMap.get(checkInId) || null}
-            startDate={practiceData?.data?.startDate || null}
-            endDate={practiceData?.data?.endDate || null}
-            taskTitle={checkInData.practiceTitle}
-            onComplete={handleCheckInComplete}
-            progressPercentage={practiceData?.data?.progressPercentage ?? 0}
+        {/* Desktop 版本的標題列 */}
+        <div className="hidden md:block">
+          <PageHeader
+            title={t("checkin_title")}
+            variant="light"
+            rightActionTo={practiceDetailPath}
           />
-        </footer>
-      )}
-    </div>
+        </div>
+        <main className="max-w-[448px] mx-auto pt-[150px] md:pt-10 px-5 pb-52">
+          <CheckInDetail
+            checkInData={checkInData}
+            cohortName={cohortNameFromView ?? practiceCohortName}
+            organizationName={organizationNameFromView ?? practiceOrganizationName}
+            onEditComplete={canEditCheckIn ? handleEditComplete : undefined}
+            afterTitle={
+              <SameDayCheckInNav
+                sameDayCheckInIds={sameDayCheckInIds}
+                currentIndex={currentIndexInDay}
+                practiceId={practiceId}
+              />
+            }
+            parentPracticeHref={practiceDetailPath}
+            visitorView={!isOwner}
+            isOwner={isOwner}
+          />
+        </main>
+        {canEditCheckIn && (
+          <footer className="fixed bottom-[calc(4.5rem+env(safe-area-inset-bottom))] left-0 right-0 flex justify-center gap-6 border-t border-light-gray bg-very-light-gray p-6 z-20 md:bottom-0">
+            {/* 打卡按鈕 */}
+            <CheckInButton
+              variant="orange"
+              className="w-full sm:max-w-[288px] md:translate-x-[var(--sidebar-center-offset)]"
+              practiceId={practiceId}
+              practiceStatus={practiceData?.data?.status}
+              lastCheckInDate={checkInIdToDateMap.get(checkInId) || null}
+              startDate={practiceData?.data?.startDate || null}
+              endDate={practiceData?.data?.endDate || null}
+              taskTitle={checkInData.practiceTitle}
+              onComplete={handleCheckInComplete}
+              progressPercentage={practiceData?.data?.progressPercentage ?? 0}
+            />
+          </footer>
+        )}
+      </div>
+    </WithLayoutFrame>
   );
 }

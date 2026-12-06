@@ -15,6 +15,8 @@ from pathlib import Path
 REPOSITORY = "daodaoedu/daodao-f2e"
 PREFIX = f"repos/{REPOSITORY}"
 CI_PATH = ".github/workflows/linode-ci.yml"
+# Production is released from main (the prod branch is frozen).
+PRODUCTION_BRANCH = "main"
 ROOT = Path(__file__).resolve().parents[2]
 MAX_SNAPSHOT_BYTES = 1024 * 1024
 
@@ -52,7 +54,7 @@ def context(environment):
     required = {
         "GITHUB_REPOSITORY": REPOSITORY,
         "GITHUB_EVENT_NAME": "workflow_dispatch",
-        "GITHUB_REF": "refs/heads/prod",
+        "GITHUB_REF": f"refs/heads/{PRODUCTION_BRANCH}",
         "BLOG_PROD_RELEASE_MANAGED": "true",
     }
     if any(environment.get(key) != value for key, value in required.items()):
@@ -82,7 +84,7 @@ def require_idle_legacy_cd(api):
     for page in range(1, 1001):
         endpoint = (
             f"{PREFIX}/actions/workflows/linode-cd.yml/runs"
-            f"?branch=prod&per_page=100&page={page}"
+            f"?branch={PRODUCTION_BRANCH}&per_page=100&page={page}"
         )
         result = api(endpoint)
         runs = result.get("workflow_runs")
@@ -103,7 +105,7 @@ def authorize(environment, ci_run_id, checkout_sha, api):
     approvals = preview_helper().production_approvals(environment)
     if checkout_sha != frontend:
         raise ValueError("Frontend checkout differs from the workflow revision")
-    current = api(f"{PREFIX}/git/ref/heads/prod")
+    current = api(f"{PREFIX}/git/ref/heads/{PRODUCTION_BRANCH}")
     if current.get("object", {}).get("sha") != frontend:
         raise ValueError("Production source advanced; start a new release")
     workflow = api(f"{PREFIX}/actions/workflows/linode-ci.yml")
@@ -123,7 +125,7 @@ def authorize(environment, ci_run_id, checkout_sha, api):
         or run.get("path") != CI_PATH
         or not official_repository(run.get("repository"))
         or not official_repository(run.get("head_repository"))
-        or run.get("head_branch") != "prod"
+        or run.get("head_branch") != PRODUCTION_BRANCH
         or run.get("head_sha") != frontend
         or run.get("event") not in ("push", "workflow_dispatch")
         or run.get("status") != "completed"

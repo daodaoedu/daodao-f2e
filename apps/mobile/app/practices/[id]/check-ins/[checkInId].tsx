@@ -41,7 +41,7 @@ import { ReactionPickerButton } from "@/components/reactions/ReactionPickerButto
 import { Button } from "@/components/ui/button";
 import {
   type ApiMoodType,
-  MOOD_OPTIONS,
+  MOOD_DISPLAY_OPTIONS,
   type MoodType,
   mapApiMoodToMoodType,
   mapMoodTypeToApiMood,
@@ -119,7 +119,7 @@ const normalizeMood = (mood?: ApiMoodType | MoodType | null): MoodType | null =>
   const apiMood = mapApiMoodToMoodType(mood as ApiMoodType);
   if (apiMood) return apiMood;
 
-  return MOOD_OPTIONS.some((option) => option.id === mood) ? (mood as MoodType) : null;
+  return MOOD_DISPLAY_OPTIONS.some((option) => option.id === mood) ? (mood as MoodType) : null;
 };
 
 /** 檢舉表單（對齊 product 的 tally 連結） */
@@ -192,7 +192,7 @@ function EditCheckInModal({
 
   return (
     <Modal visible={visible} animationType="slide" presentationStyle="pageSheet">
-      <SafeAreaView style={{ flex: 1 }} edges={["top"]}>
+      <SafeAreaView style={{ flex: 1 }} edges={["top", "bottom"]}>
         <YStack flex={1} backgroundColor="$background">
           <XStack padding="$4" alignItems="center" justifyContent="space-between">
             <Button size="$3" chromeless onPress={onClose} disabled={isSaving}>
@@ -442,7 +442,7 @@ export default function CheckInDetailScreen() {
 
   if (isLoading) {
     return (
-      <SafeAreaView style={{ flex: 1 }} edges={["top"]}>
+      <SafeAreaView style={{ flex: 1 }} edges={["top", "bottom"]}>
         <YStack flex={1} alignItems="center" justifyContent="center" backgroundColor="$background">
           <Spinner size="large" color={colors.primary.base} />
         </YStack>
@@ -452,7 +452,7 @@ export default function CheckInDetailScreen() {
 
   if (error || !practice || !checkIn) {
     return (
-      <SafeAreaView style={{ flex: 1 }} edges={["top"]}>
+      <SafeAreaView style={{ flex: 1 }} edges={["top", "bottom"]}>
         <YStack flex={1} backgroundColor="$background">
           <XStack padding="$4" alignItems="center" gap="$3">
             <Button
@@ -488,7 +488,7 @@ export default function CheckInDetailScreen() {
   }
 
   return (
-    <SafeAreaView style={{ flex: 1, backgroundColor: colors.logo.cyan }} edges={["top"]}>
+    <SafeAreaView style={{ flex: 1, backgroundColor: colors.logo.cyan }} edges={["top", "bottom"]}>
       <YStack flex={1} backgroundColor={colors.logo.cyan}>
         {/* 頂部半透明青色 nav：標題置中 + X 關閉 + 日期選擇器 */}
         <CheckInDateSelector

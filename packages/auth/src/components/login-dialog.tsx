@@ -3,8 +3,10 @@
 import { GoogleFilledSvg } from "@daodao/assets";
 import desktopLoginPng from "@daodao/assets/images/login/desktop-login.png";
 import mobileLoginPng from "@daodao/assets/images/login/mobile-login.png";
-import { useTranslations } from "@daodao/i18n";
+import { getEnv } from "@daodao/config";
+import { useLocale, useTranslations } from "@daodao/i18n";
 import { useIsMobile } from "@daodao/shared";
+import { getTermsUrl } from "@daodao/shared/lib/terms-url";
 import {
   Dialog,
   DialogContent,
@@ -21,7 +23,6 @@ import {
 } from "@daodao/ui/components/animate-ui/components/radix/sheet";
 import { Button } from "@daodao/ui/components/button";
 import { Image } from "@daodao/ui/components/image";
-import { getEnv } from "@daodao/config";
 import { initiateOAuthLogin } from "../lib/auth-client";
 
 const websiteUrl = getEnv("NEXT_PUBLIC_WEBSITE_URL", "");
@@ -41,6 +42,8 @@ export interface LoginDialogProps {
   onLogin?: () => void;
   /** 是否允許關閉（預設: true） */
   dismissible?: boolean;
+  /** 覆寫標題（預設：歡迎回來島島阿學） */
+  title?: string;
 }
 
 /**
@@ -66,9 +69,13 @@ export const LoginDialog = ({
   className,
   onLogin,
   dismissible = true,
+  title,
 }: LoginDialogProps) => {
   const t = useTranslations("auth");
+  const locale = useLocale();
   const isMobile = useIsMobile();
+  const termsOfServiceUrl = getTermsUrl(websiteUrl, locale, "service");
+  const privacyPolicyUrl = getTermsUrl(websiteUrl, locale, "privacy-policy");
 
   const handleGoogleLogin = () => {
     if (onLogin) {
@@ -78,7 +85,6 @@ export const LoginDialog = ({
     const defaultSource = source || (window.location.hostname.includes("app.") ? "app" : "website");
     initiateOAuthLogin(redirectUrl, defaultSource);
   };
-
 
   // 處理關閉事件（如果不可關閉，則阻止關閉）
   const handleOpenChange = (newOpen: boolean) => {
@@ -122,7 +128,7 @@ export const LoginDialog = ({
         >
           <SheetHeader showCloseButton={dismissible}>
             <SheetTitle className="text-3xl font-medium text-bg-dark mb-2 mt-10">
-              {t("login_dialog_title")}
+              {title ?? t("login_dialog_title")}
             </SheetTitle>
             <SheetDescription className="text-base text-center text-text-dark">
               {t("login_dialog_subtitle")}
@@ -148,7 +154,7 @@ export const LoginDialog = ({
               <span>{t("login_dialog_terms_prefix")}</span>
               <br />
               <a
-                href={`${websiteUrl}/terms/service`}
+                href={termsOfServiceUrl}
                 target="_blank"
                 rel="noopener noreferrer"
                 className="text-logo-cyan underline underline-offset-2 hover:text-logo-cyan/80"
@@ -157,7 +163,7 @@ export const LoginDialog = ({
               </a>
               <span className="mx-1">{t("login_dialog_terms_and")}</span>
               <a
-                href={`${websiteUrl}/terms/privacy-policy`}
+                href={privacyPolicyUrl}
                 target="_blank"
                 rel="noopener noreferrer"
                 className="text-logo-cyan underline underline-offset-2 hover:text-logo-cyan/80"
@@ -194,7 +200,7 @@ export const LoginDialog = ({
             <div>
               <DialogHeader className="w-full mb-10 pt-0">
                 <DialogTitle className="text-3xl text-left font-medium text-bg-dark mb-2">
-                  {t("login_dialog_title")}
+                  {title ?? t("login_dialog_title")}
                 </DialogTitle>
                 <DialogDescription className="text-base text-left text-text-dark">
                   {t("login_dialog_subtitle")}
@@ -220,7 +226,7 @@ export const LoginDialog = ({
               <span>{t("login_dialog_terms_prefix")}</span>
               <br />
               <a
-                href={`${websiteUrl}/terms/service`}
+                href={termsOfServiceUrl}
                 target="_blank"
                 rel="noopener noreferrer"
                 className="text-logo-cyan underline underline-offset-2 hover:text-logo-cyan/80"
@@ -229,7 +235,7 @@ export const LoginDialog = ({
               </a>
               <span className="mx-1">{t("login_dialog_terms_and")}</span>
               <a
-                href={`${websiteUrl}/terms/privacy-policy`}
+                href={privacyPolicyUrl}
                 target="_blank"
                 rel="noopener noreferrer"
                 className="text-logo-cyan underline underline-offset-2 hover:text-logo-cyan/80"

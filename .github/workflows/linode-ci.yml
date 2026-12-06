@@ -3,14 +3,15 @@ name: Linode CI
 # ===== 並發控制設定 =====
 # 目的：防止同一分支的多個 CI 檢查同時執行，避免資源浪費
 # group: 針對 PR 使用 head_ref，其他情況使用 ref
-# cancel-in-progress: 當新的 CI 檢查觸發時，自動取消舊的檢查
+# cancel-in-progress: true — 同一 PR 的新 push 取消舊的 CI，節省 runner
 # =======================
 concurrency:
   group: linode-ci-${{ github.workflow }}-${{ github.head_ref || github.ref }}
   cancel-in-progress: true
 
 # ===== 觸發條件設定 =====
-# 1. push：當推送到 main, dev, feat/** 分支時觸發
+# 1. push：當推送到 main（正式環境）、dev 分支時觸發；prod 已凍結，不再觸發
+#    feat/** 的 push 用來觸發 Linode CD 自動部署 feat 環境；f2e 是 public repo，重複跑不計費
 # 2. pull_request：當向 main 或 dev 分支提交 PR 時觸發
 # 3. workflow_dispatch：手動觸發選項
 # =======================
@@ -19,13 +20,11 @@ on:
     branches:
       - main
       - dev
-      - prod
       - 'feat/**'
   pull_request:
     branches:
       - main
       - dev
-      - prod
   workflow_dispatch:
 
 # ===== 全域環境變數 =====
@@ -51,17 +50,21 @@ jobs:
           node-version: '20.19.4'
       - uses: pnpm/action-setup@b906affcce14559ad1aafd4ab0e942779e9f58b1 # v4
         with:
-          version: '10.20.0'
           run_install: false
-      - run: pnpm install --frozen-lockfile --filter "@daodao/blog-content..."
-      - run: pnpm --filter @daodao/config generate:env
-      - run: 'python3 -m pip install --only-binary=:all: PyYAML==6.0.2'
-      - run: python3 -m unittest discover -s .github/scripts/__tests__ -p 'test_blog*.py' -v
+      - name: Install shared Blog validator dependencies
+        run: |
+          pnpm --filter @daodao/blog-content... install --frozen-lockfile
+          pnpm --filter @daodao/config generate:env
+      - name: Install workflow test dependency
+        run: python -m pip install PyYAML==6.0.2
+      - name: Test quality gate failure propagation
+        run: python -m unittest discover -s .github/scripts/__tests__ -p 'test_*.py' -v
 
   # ===== 主要測試與品質檢查階段 =====
   test:
     needs: workflow-tests
     runs-on: ubuntu-latest
+    timeout-minutes: 30
     steps:
       # ===== 代碼檢出 =====
       - name: Checkout code
@@ -101,11 +104,9 @@ jobs:
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
 
-      - name: Generate shared runtime configuration
-        run: pnpm --filter @daodao/config generate:env
-
       # ===== 並行品質檢查 =====
       - name: Run checks in parallel
+        shell: bash
         run: |
           echo "🔍 Running TypeScript type checking..."
           pnpm run typecheck &
@@ -129,6 +130,7 @@ jobs:
   # ===== CI 成功通知 =====
   notify-success:
     runs-on: ubuntu-latest
+    timeout-minutes: 5
     needs: test
     if: success()
     steps:
@@ -161,6 +163,7 @@ jobs:
   # ===== CI 失敗通知 =====
   notify-failure:
     runs-on: ubuntu-latest
+    timeout-minutes: 5
     needs: test
     if: failure()
     steps:

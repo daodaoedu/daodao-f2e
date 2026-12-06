@@ -5,12 +5,20 @@ import { useSheetManager } from "@daodao/ui/components/animate-ui/components/rad
 import { useCallback, useRef } from "react";
 import type { CheckInData } from "@/components/check-in";
 import { CheckInSheetContent } from "@/components/check-in";
+import {
+  createSheetCompleteHandler,
+  type ICheckInSheetHelpers,
+} from "@/components/check-in/form/check-in-submit-flow";
 
 interface IUseCheckInSheetOptions {
+  /** 實踐 ID（用於顯示過往打卡紀錄） */
+  practiceId: string;
   /** 任務標題 */
   taskTitle: string;
-  /** 打卡完成回調 */
-  onComplete: (data: CheckInData) => Promise<void> | void;
+  /**
+   * 打卡送出回調。成功時呼叫 `closeSheet` 關閉 sheet；失敗時丟出錯誤，sheet 與已填內容會保留。
+   */
+  onComplete: (data: CheckInData, helpers: ICheckInSheetHelpers) => Promise<void> | void;
   /** 關閉時的回調 */
   onClose?: () => void;
 }
@@ -22,7 +30,11 @@ interface IUseCheckInSheetOptions {
  * ```tsx
  * const { openCheckInSheet } = useCheckInSheet({
  *   taskTitle: "我的實踐",
- *   onComplete: handleComplete,
+ *   // 送出成功後呼叫 closeSheet；失敗時丟出錯誤，sheet 與內容保留
+ *   onComplete: async (data, { closeSheet }) => {
+ *     await createCheckIn(data);
+ *     closeSheet();
+ *   },
  *   onClose: handleClose,
  * });
  *
@@ -30,7 +42,12 @@ interface IUseCheckInSheetOptions {
  * openCheckInSheet();
  * ```
  */
-export function useCheckInSheet({ taskTitle, onComplete, onClose }: IUseCheckInSheetOptions) {
+export function useCheckInSheet({
+  practiceId,
+  taskTitle,
+  onComplete,
+  onClose,
+}: IUseCheckInSheetOptions) {
   const t = useTranslations("check_in");
   const { open } = useSheetManager();
   const closeRef = useRef<(() => void) | null>(null);
@@ -41,13 +58,11 @@ export function useCheckInSheet({ taskTitle, onComplete, onClose }: IUseCheckInS
       description: t("sheet_description"),
       content: (
         <CheckInSheetContent
+          practiceId={practiceId}
           taskTitle={taskTitle}
-          onComplete={async (data) => {
-            // 先關閉 sheet
-            closeRef.current?.();
-            // 然後執行 onComplete（會顯示 loading 和成功對話框）
-            await onComplete(data);
-          }}
+          moodSelectionPosition="after"
+          // 不先關 sheet：由 onComplete 在建立成功後呼叫 closeSheet，失敗時 sheet 與內容保留（daodao#377）
+          onComplete={createSheetCompleteHandler(onComplete, () => closeRef.current)}
         />
       ),
       dismissible: true,
@@ -56,7 +71,7 @@ export function useCheckInSheet({ taskTitle, onComplete, onClose }: IUseCheckInS
       onClose: onClose,
     });
     closeRef.current = close;
-  }, [taskTitle, onComplete, onClose, open, t]);
+  }, [practiceId, taskTitle, onComplete, onClose, open, t]);
 
   return { openCheckInSheet };
 }

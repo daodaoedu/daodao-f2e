@@ -13,12 +13,13 @@ import Matter from "matter-js";
 import * as decomp from "poly-decomp-es";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
-  MOOD_OPTIONS,
-  MoodType,
+  MOOD_DISPLAY_OPTIONS,
   type MoodType as MoodTypeType,
   mapApiMoodToMoodType,
 } from "@/constants/mood";
+import { useCohortViewQuery } from "@/lib/cohort-view-query";
 import type { IBodyPosition, ICheckInItem, ISvgGeometry } from "../types";
+import { CheckInDescriptionText } from "./check-in-description-text";
 import { computeBodyDisplayLeft } from "./check-in-stack-utils";
 
 const { Engine, World, Bodies, Vertices, Runner, Body } = Matter;
@@ -136,7 +137,7 @@ const CONTAINER_WIDTH = 448;
 const MIN_CONTAINER_HEIGHT = 300;
 const WALL_THICKNESS = 20;
 const WALL_OFFSET = 10;
-const LAYER_SPACING = 1.2;
+const LAYER_SPACING = 1.5;
 const PATH_SAMPLES = 50;
 const VERTEX_DISTANCE_THRESHOLD = 0.1;
 
@@ -257,8 +258,8 @@ const createPathBody = (x: number, y: number, pathElement: SVGPathElement): Matt
 };
 
 const MOOD_MAP = Object.fromEntries(
-  MOOD_OPTIONS.map((option) => [option.id, option.emoji])
-) as Record<MoodTypeType, React.FC<React.SVGProps<SVGSVGElement>>>;
+  MOOD_DISPLAY_OPTIONS.map((option) => [option.id, option.emoji])
+) as Partial<Record<MoodTypeType, React.FC<React.SVGProps<SVGSVGElement>>>>;
 
 /**
  * 將 API 的 checkinDate 格式轉換為顯示格式
@@ -279,6 +280,7 @@ interface ICheckInStackProps {
 
 export const CheckInStack = ({ practiceId, checkInsData }: ICheckInStackProps) => {
   const containerRef = useRef<HTMLDivElement>(null);
+  const cohortViewQuery = useCohortViewQuery();
   const resizeObserverRef = useRef<ResizeObserver | null>(null);
   const svgRefsRef = useRef<(SVGSVGElement | null)[]>([]);
   const bodiesRef = useRef<Matter.Body[]>([]);
@@ -288,7 +290,7 @@ export const CheckInStack = ({ practiceId, checkInsData }: ICheckInStackProps) =
   const animationFrameRef = useRef<number | undefined>(undefined);
   const [svgGeometries, setSvgGeometries] = useState<(ISvgGeometry | null)[]>([]);
 
-  // 將 API 資料轉換為 ICheckInItem[] 格式（NULL mood fallback 到 neutral，避免整筆被隱藏）
+  // 將 API 資料轉換為 ICheckInItem[] 格式（沒選心情的打卡照樣顯示，只是不放心情圖示）
   const items: ICheckInItem[] = useMemo(() => {
     if (!checkInsData?.data) {
       return [];
@@ -297,7 +299,7 @@ export const CheckInStack = ({ practiceId, checkInsData }: ICheckInStackProps) =
     return checkInsData.data.map((checkIn) => ({
       id: String(checkIn.id),
       date: formatCheckInDate(checkIn.checkinDate),
-      mood: mapApiMoodToMoodType(checkIn.mood) ?? MoodType.neutral,
+      mood: mapApiMoodToMoodType(checkIn.mood),
       content: checkIn.note || "",
     }));
   }, [checkInsData]);
@@ -566,15 +568,19 @@ export const CheckInStack = ({ practiceId, checkInsData }: ICheckInStackProps) =
   };
 
   return (
-    <div ref={handleWrapperRef} style={{ width: "100%", height: containerHeight * scale }}>
+    <div
+      ref={handleWrapperRef}
+      className="flex w-full justify-center"
+      style={{ height: containerHeight * scale }}
+    >
       <div
         ref={containerRef}
-        className="relative"
+        className="relative shrink-0"
         style={{
           width: CONTAINER_WIDTH,
           height: containerHeight,
           transform: `scale(${scale})`,
-          transformOrigin: "top left",
+          transformOrigin: "top center",
         }}
       >
         {/* 隱藏的 SVG 區域，用於提取幾何數據 */}
@@ -630,14 +636,12 @@ export const CheckInStack = ({ practiceId, checkInsData }: ICheckInStackProps) =
           if (!item) return null;
 
           const { mood, date, content } = item;
-          const Emoji = (MOOD_MAP[mood as MoodTypeType] ?? MOOD_OPTIONS[0]?.emoji) as React.FC<
-            React.SVGProps<SVGSVGElement>
-          >;
+          const Emoji = mood ? MOOD_MAP[mood] : undefined;
 
           return (
             <Link
               key={id}
-              href={`/practices/${practiceId}/check-ins/${item.id}`}
+              href={`/practices/${practiceId}/check-ins/${item.id}${cohortViewQuery}`}
               className="absolute cursor-pointer hover:shadow-2xl"
               style={{
                 width: w,
@@ -657,9 +661,11 @@ export const CheckInStack = ({ practiceId, checkInsData }: ICheckInStackProps) =
                   i % 5 === 3 && "pb-11"
                 )}
               >
-                <Emoji className="size-6" />
+                {Emoji && <Emoji className="size-6" />}
                 <div className="text-xs text-bg-dark">{date}</div>
-                <div className="max-w-40 text-bg-dark line-clamp-2">{content}</div>
+                <div className="max-w-40 text-bg-dark line-clamp-2">
+                  <CheckInDescriptionText content={content} />
+                </div>
               </div>
             </Link>
           );

@@ -7,13 +7,13 @@ import {
   useMyPracticeStats,
   useMyPractices,
 } from "@daodao/api";
+import { readPracticePrivacyStatus } from "@daodao/shared/lib/practice-privacy-lock";
 import { useCallback, useMemo, useRef, useState } from "react";
 import useSWR, { mutate as globalMutate } from "swr";
 import { type MoodType, mapMoodTypeToApiMood } from "@/constants/mood";
 import { PracticeStatus } from "@/constants/practice-status";
 import type { TaskStatus } from "@/constants/task-status";
 import { mapPracticeStatusToTaskStatus } from "@/constants/task-status";
-import { applyOnboardingUpdateFromResponse } from "@/hooks/useOnboardingProgress";
 import type { ICheckIn, IPractice } from "@/types/practice";
 import { createReactNativeFormDataFile } from "@/utils/form-data-file";
 
@@ -78,6 +78,11 @@ type ApiPracticeDetail = IApiPractice & {
   updatedAt?: string;
   // 後端有回傳擁有者，但先前型別未宣告（對齊 product 的 practice.user）
   user?: { id?: string | null } | null;
+  isChallenge?: boolean;
+  // 燈塔本期實踐：隱私由場次統一設定（server 詳情 API 才回傳）
+  isCohortPrivacyLocked?: boolean;
+  // 原本的隱私；編輯頁靠它顯示與送出，沒帶出會把公開實踐改回私人（daodao#358）
+  privacyStatus?: string;
 };
 
 type ApiCheckIn = {
@@ -127,6 +132,9 @@ const mapPracticeDetail = (practice: ApiPracticeDetail | undefined): IPractice |
     progressPercentage: practice.progressPercentage,
     durationDays: practice.durationDays,
     user: practice.user ?? null,
+    isChallenge: practice.isChallenge === true,
+    isCohortPrivacyLocked: practice.isCohortPrivacyLocked === true,
+    privacyStatus: readPracticePrivacyStatus(practice),
     resources: (practice.resources ?? []).map((resource, index) => ({
       id: String(resource.id ?? resource.url ?? index),
       name: resource.name,
@@ -193,8 +201,9 @@ export function usePractices() {
           label: "主題實踐",
           title: practice.title,
           description: practice.practiceAction || "",
-          viewCount: 0,
-          commentCount: 0,
+          // viewCount / commentCount 尚未同步進 generated types（server dev branch 合併後才有）
+          viewCount: (practice as { viewCount?: number }).viewCount ?? 0,
+          commentCount: (practice as { commentCount?: number }).commentCount ?? 0,
           tags: practice.tags || [],
         });
       }
@@ -325,9 +334,6 @@ export function useCheckIn() {
           description: note ?? "",
           media: mediaUris.map((uri, index) => createReactNativeFormDataFile(uri, index)),
         });
-
-        // 新手任務 D：完成第一次打卡
-        applyOnboardingUpdateFromResponse(response);
 
         // CheckInWithEncouragement：data 內含 encouragement + practiceProgressPercentage
         const payload =

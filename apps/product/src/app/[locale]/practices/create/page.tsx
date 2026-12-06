@@ -91,11 +91,15 @@ export default function CreatePracticePage() {
       return [];
     }
 
-    return data.data.map((template: PracticeTemplateType) => ({
-      id: template.id,
-      title: template.title,
-      description: template.practiceAction || template.suggestedTags.join("、") || template.title,
-    }));
+    return data.data.map((template: PracticeTemplateType) => {
+      const answerCount = "answerCount" in template ? template.answerCount : 0;
+      return {
+        id: template.id,
+        title: template.title,
+        description: template.practiceAction || template.suggestedTags.join("、") || template.title,
+        answerCount: typeof answerCount === "number" ? answerCount : 0,
+      };
+    });
   }, [data]);
 
   // 將 practices 每 2 個分組
@@ -114,10 +118,10 @@ export default function CreatePracticePage() {
   }, [currentPractices, selectedCategory]);
 
   return (
-    <div className="relative w-screen min-h-screen z-10 overflow-hidden overflow-y-auto bg-linear-to-br from-[#F5F9E8] via-white to-[#F0F4F8]">
+    <div className="relative w-full min-h-screen z-10 overflow-hidden overflow-y-auto bg-linear-to-br from-[#F5F9E8] via-white to-[#F0F4F8]">
       <BackgroundAnimation />
 
-      <PageHeader rightActionTo="/" />
+      <PageHeader rightActionTo="/" className="max-w-[600px] px-4" />
 
       <main className="relative px-4 max-w-[600px] mx-auto pb-8">
         {/* Header */}
@@ -227,6 +231,11 @@ export default function CreatePracticePage() {
                             <p className="text-sm text-text-dark line-clamp-2 flex-1">
                               {practice.description}
                             </p>
+                            {practice.answerCount > 0 && (
+                              <p className="text-xs text-text-dark/50 mt-1">
+                                {t("template_answer_count", { count: practice.answerCount })}
+                              </p>
+                            )}
                           </div>
                           <div className="shrink-0">
                             <ChevronRight className="size-4.5 text-text-dark group-hover:text-logo-cyan transition-colors" />

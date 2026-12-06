@@ -1,21 +1,29 @@
 "use client";
 
 import { AnalyticsScripts } from "@daodao/analytics";
-import { AuthProvider } from "@daodao/auth";
+import { AuthProvider, getOrganizationInvitationOnboardingUrl } from "@daodao/auth";
 import { type Locale, type Messages, NextIntlClientProvider } from "@daodao/i18n";
 import { type DeviceInfo, DeviceProvider, detectDeviceClient } from "@daodao/shared";
+import { SessionHintProvider } from "@/components/layout/session-hint";
 import "@daodao/ui/globals.css";
 import { SwrConfigProvider } from "@daodao/api";
 import { DialogManagerProvider } from "@daodao/ui/components/animate-ui/components/radix/dialog";
 import { SheetManagerProvider } from "@daodao/ui/components/animate-ui/components/radix/sheet";
 import { Toaster } from "@daodao/ui/components/sonner";
 import { NavigationBlockerProvider } from "@daodao/ui/hooks/navigation-blocker";
-import { useRouter } from "next/navigation";
+import { Anonymous_Pro } from "next/font/google";
+import { usePathname, useRouter } from "next/navigation";
 import { PwaInstallPrompt } from "@/components/pwa/install-prompt";
 import { RegisterServiceWorker } from "@/components/pwa/register-sw";
-import { OnboardingProgressProvider } from "@/components/task-guide/onboarding-progress-context";
-import { TaskGuideWidget } from "@/components/task-guide/task-guide-widget";
 import { TrackingRefCapture } from "@/components/tracking-ref-capture";
+import { ORGANIZATION_INVITATION_PATH } from "@/lib/organization-invitation-token";
+
+const anonymousPro = Anonymous_Pro({
+  weight: ["400", "700"],
+  subsets: ["latin"],
+  variable: "--font-anonymous-pro",
+  display: "swap",
+});
 
 interface GlobalProviderProps {
   head?: React.ReactNode;
@@ -23,6 +31,8 @@ interface GlobalProviderProps {
   children: React.ReactNode;
   messages: Messages;
   initialDevice?: DeviceInfo;
+  /** 伺服器端讀到的登入 cookie 是否存在，給版面做樂觀判斷 */
+  hasSessionCookie?: boolean | null;
 }
 
 function GlobalProvider({
@@ -31,8 +41,10 @@ function GlobalProvider({
   children,
   messages,
   initialDevice = detectDeviceClient(),
+  hasSessionCookie = null,
 }: GlobalProviderProps) {
   const router = useRouter();
+  const isInvitationPage = ORGANIZATION_INVITATION_PATH.test(usePathname());
 
   return (
     <html
@@ -42,59 +54,72 @@ function GlobalProvider({
       suppressHydrationWarning
     >
       {head}
-      <body>
+      <body className={anonymousPro.variable}>
         <TrackingRefCapture />
         <RegisterServiceWorker />
-        <AnalyticsScripts />
+        {!isInvitationPage && <AnalyticsScripts />}
         <NextIntlClientProvider messages={messages} locale={locale} timeZone="Asia/Taipei">
-          <DeviceProvider initialDevice={initialDevice}>
-            <NavigationBlockerProvider>
-              <SwrConfigProvider>
-                <DialogManagerProvider>
-                  <AuthProvider
-                    defaultProtected
-                    publicPattern={[
-                      // auth flows
-                      "^/auth/",
-                      // content pages (no login required)
-                      "^/$",
-                      "^/users/",
-                      "^/practices/[^/]+$",
-                      "^/practices/[^/]+/check-ins/",
-                      "^/roadmap(/.*)?$",
-                      "^/resource(/.*)?$",
-                      "^/persona(/.*)?$",
-                      "^/mine(/.*)?$",
-                      "^/survey/r/",
-                      // misc
-                      "^/dev/",
-                      "^/ux-mockup/",
-                    ]}
-                    onAuthRequired={(currentPath) => {
-                      router.push(`/auth/login?redirect=${encodeURIComponent(currentPath)}`);
-                    }}
-                    onboardingPath="/auth/onboarding"
-                    onTemporaryUser={() => {
-                      router.push("/auth/onboarding");
-                    }}
-                    emailVerificationPath="/auth/verify-email"
-                    onEmailUnverified={() => {
-                      router.push("/auth/verify-email/pending");
-                    }}
-                  >
-                    <SheetManagerProvider>
-                      <OnboardingProgressProvider>
-                        <TaskGuideWidget />
+          <SessionHintProvider hasSessionCookie={hasSessionCookie}>
+            <DeviceProvider initialDevice={initialDevice}>
+              <NavigationBlockerProvider>
+                <SwrConfigProvider>
+                  <DialogManagerProvider>
+                    <AuthProvider
+                      defaultProtected
+                      publicPattern={[
+                        // auth flows
+                        "^/auth/",
+                        // content pages (no login required)
+                        "^/$",
+                        "^/users/",
+                        "^/practices/[^/]+$",
+                        // 已公開的實踐總結（訪客可讀；未公開時頁面自行導登入並帶回回顧區）
+                        "^/practices/[^/]+/summary$",
+                        "^/practices/[^/]+/check-ins/",
+                        "^/challenges(/.*)?$",
+                        "^/activities(/.*)?$",
+                        "^/roadmap(/.*)?$",
+                        "^/organization-invitation$",
+                        "^/resource(/.*)?$",
+                        "^/persona(/.*)?$",
+                        "^/mine(/.*)?$",
+                        "^/survey/r/",
+                        // 空間公開連結（訪客視角，免登入）
+                        "^/spaces/public/",
+                        // misc
+                        "^/dev/",
+                        "^/ux-mockup/",
+                      ]}
+                      onAuthRequired={(currentPath) => {
+                        router.push(`/auth/login?redirect=${encodeURIComponent(currentPath)}`);
+                      }}
+                      onboardingPath="/auth/onboarding"
+                      onTemporaryUser={() => {
+                        // The OAuth callback validates state and retains invitation destinations itself.
+                        if (/^\/(?:(?:en|zh-TW)\/)?auth\/callback$/.test(window.location.pathname))
+                          return;
+                        router.push(
+                          getOrganizationInvitationOnboardingUrl(
+                            window.location.pathname + window.location.search
+                          )
+                        );
+                      }}
+                      emailVerificationPath="/auth/verify-email"
+                      onEmailUnverified={() => {
+                        router.push("/auth/verify-email/pending");
+                      }}
+                    >
+                      <SheetManagerProvider>
                         <Toaster />
                         {children}
                         <PwaInstallPrompt />
-                      </OnboardingProgressProvider>
-                    </SheetManagerProvider>
-                  </AuthProvider>
-                </DialogManagerProvider>
-              </SwrConfigProvider>
-            </NavigationBlockerProvider>
-          </DeviceProvider>
+                      </SheetManagerProvider>
+                    </AuthProvider>
+                  </DialogManagerProvider>
+                </SwrConfigProvider>
+              </NavigationBlockerProvider>
+            </DeviceProvider>
+          </SessionHintProvider>
         </NextIntlClientProvider>
       </body>
     </html>

@@ -5,8 +5,11 @@ import {
   DurationDays,
   ExecutionTiming,
   Frequency,
+  MAX_PERSONAL_PRACTICE_RESOURCES,
   MAX_PRACTICE_TAGS,
 } from "@/constants/practice-form";
+
+import { isResourceDayInRange } from "@/lib/resource-usage-date";
 
 type TFunction = ReturnType<typeof useTranslations<"practice">>;
 
@@ -60,15 +63,17 @@ export interface ManualPracticeSchemaOptions {
   // 編輯模式時可設為實踐的創建日期，允許保留原有的開始日期
   // 如果未提供，驗證時會動態使用當前日期
   minStartDate?: Date;
+  // 期間與頻率鎖住（共同挑戰、已打卡）時欄位無法填，原值是 null 也不能擋住其他欄位存檔（daodao#370）
+  scheduleLocked?: boolean;
+  // 頻率是否鎖住；未指定時跟 scheduleLocked 相同。共同挑戰還沒打卡時只鎖期間、頻率仍必填（daodao#385）
+  frequencyLocked?: boolean;
 }
 
 // 建立開始日期驗證 schema
 // minDate 為可選參數，若未提供則在驗證時使用當前日期（確保跨午夜時仍正確）
-const createStartDateSchema = (minDate?: Date, t?: TFunction) => {
-  const msg = (key: string, params?: Record<string, string>) => {
-    if (t) return t(key as Parameters<TFunction>[0], params as never);
-    return key;
-  };
+const createStartDateSchema = (minDate: Date | undefined, t: TFunction) => {
+  const msg = (key: string, params?: Record<string, string>) =>
+    t(key as Parameters<TFunction>[0], params as never);
 
   return z
     .string()
@@ -112,17 +117,18 @@ const createStartDateSchema = (minDate?: Date, t?: TFunction) => {
 };
 
 // Form Schema 工廠函數
+// t 必填：錯誤訊息直接由 FormMessage 顯示，沒翻譯就會出現 validation_name_required 這種 key（daodao#334）
 export const createManualPracticeFormSchema = (
-  options?: ManualPracticeSchemaOptions,
-  t?: TFunction
+  options: ManualPracticeSchemaOptions,
+  t: TFunction
 ) => {
   // 不提供預設值，讓 createStartDateSchema 在驗證時動態決定
-  const minStartDate = options?.minStartDate;
+  const minStartDate = options.minStartDate;
+  const scheduleMinLength = options.scheduleLocked ? 0 : 1;
+  const frequencyMinLength = (options.frequencyLocked ?? options.scheduleLocked) ? 0 : 1;
 
-  const msg = (key: string, params?: Record<string, string | number>) => {
-    if (t) return t(key as Parameters<TFunction>[0], params as never);
-    return key;
-  };
+  const msg = (key: string, params?: Record<string, string | number>) =>
+    t(key as Parameters<TFunction>[0], params as never);
 
   return z
     .object({
@@ -136,15 +142,16 @@ export const createManualPracticeFormSchema = (
 
       // Step 2
       startDate: createStartDateSchema(minStartDate, t),
-      durationDays: z.nativeEnum(DurationDays, {
-        required_error: msg("validation_duration_required"),
-      }),
-      frequency: z.nativeEnum(Frequency, {
-        required_error: msg("validation_frequency_required"),
-      }),
+      // 新建立流程可存任意天數、每週頻率區間（daodao#141），編輯頁要能原值帶入（daodao#370）
+      // 數字字串，例 "45"；輸入框已過濾非數字並夾限
+      durationDays: z.string().min(scheduleMinLength, msg("validation_duration_required")),
+      // 正規化頻率，例 "1-3"、"7"
+      frequency: z.string().min(frequencyMinLength, msg("validation_frequency_required")),
 
       // Step 3
-      durationMinutes: z.number(),
+      // 每次時間在建立流程是選填，null 代表沒設定
+      durationMinutes: z.number().nullable(),
+      // 執行時機在建立流程是選填（daodao#141），原本沒有時機的實踐也要能存檔（daodao#370）
       executionTiming: z.array(z.nativeEnum(ExecutionTiming)),
       customTiming: z.string(),
 
@@ -155,31 +162,60 @@ export const createManualPracticeFormSchema = (
         .optional(),
       resources: z
         .array(
-          z.object({
-            id: z.string(),
-            name: z
-              .string()
-              .min(1, msg("validation_resource_name_required"))
-              .max(100, msg("validation_resource_name_max")),
-            url: z
-              .string()
-              .url(msg("validation_resource_url_invalid"))
-              .refine((val) => !val || val.startsWith("https://"), {
-                message: msg("step4_url_https_required"),
-              })
-              .optional()
-              .or(z.literal("")),
-          })
+          z
+            .object({
+              id: z.string(),
+              persistedId: z.string().optional(),
+              name: z
+                .string()
+                .min(1, msg("validation_resource_name_required"))
+                .max(100, msg("validation_resource_name_max")),
+              url: z
+                .string()
+                .url(msg("validation_resource_url_invalid"))
+                .optional()
+                .or(z.literal("")),
+              // 教練加入的資源（燈塔本期草稿）：不可移除，server 也會擋
+              isLocked: z.boolean().optional(),
+              relevantDate: z.string().nullable().optional(),
+              // 第幾天使用；開始日變更時，資源日期隨相對天數一起移動。
+              dayNumber: z.number().int().nullable().optional(),
+            })
+            .superRefine((resource, ctx) => {
+              if (
+                resource.url &&
+                !resource.url.toLowerCase().startsWith("https://") &&
+                !(resource.isLocked && resource.url.toLowerCase().startsWith("http://"))
+              ) {
+                ctx.addIssue({
+                  code: z.ZodIssueCode.custom,
+                  path: ["url"],
+                  message: msg("step4_url_https_required"),
+                });
+              }
+            })
+        )
+        .refine(
+          (resources) =>
+            resources.filter((resource) => !resource.isLocked).length <=
+            MAX_PERSONAL_PRACTICE_RESOURCES,
+          { message: msg("wizard_resource_max", { max: MAX_PERSONAL_PRACTICE_RESOURCES }) }
         )
         .optional(),
     })
-    .refine((data) => data.executionTiming.length > 0 || data.customTiming.trim().length > 0, {
-      message: msg("validation_execution_timing_required"),
-      path: ["executionTiming"],
+    .superRefine((values, ctx) => {
+      const duration = Number(values.durationDays);
+      if (!Number.isFinite(duration) || duration < 1) return;
+      values.resources?.forEach((resource, index) => {
+        if (!isResourceDayInRange(resource.dayNumber, duration)) {
+          ctx.addIssue({
+            code: z.ZodIssueCode.custom,
+            path: ["resources", index, "dayNumber"],
+            message: msg("resource_usage_out_of_range"),
+          });
+        }
+      });
     });
 };
 
-// 預設 schema（用於創建模式）
-export const manualPracticeFormSchema = createManualPracticeFormSchema();
-
-export type ManualPracticeFormValues = z.infer<typeof manualPracticeFormSchema>;
+export type ManualPracticeFormValues = z.infer<ReturnType<typeof createManualPracticeFormSchema>>;

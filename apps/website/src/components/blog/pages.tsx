@@ -32,7 +32,8 @@ export async function BlogList({ locale, topic }: { locale: BlogLocaleType; topi
               title: m.title,
               description: m.description,
               body: article.body,
-              author: data.authors.find((author) => author.id === m.author_id)?.name[locale] || "",
+              author:
+                data.authors.find((author) => author.id === m.author_id)?.name[locale] || "",
               date: dateLabel(m.published_at, locale),
               publishedAt: m.published_at,
               minutes: readingMinutes(article.body),

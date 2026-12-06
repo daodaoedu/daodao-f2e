@@ -1,15 +1,35 @@
 "use client";
 
-import { type ActivityCardItem, type FeedItem, useFeed, useReactionsBatch } from "@daodao/api";
+import {
+  type ActivityCardItem,
+  type FeedItem,
+  useFeed,
+  useMyCohorts,
+  useMySpaces,
+  useReactionsBatch,
+} from "@daodao/api";
 import { useAuth } from "@daodao/auth";
 import { useTranslations } from "@daodao/i18n";
 import { useRouter, useSearchParams } from "@daodao/i18n/navigation";
-import { getStorage, StorageEnum } from "@daodao/shared";
-import { cn } from "@daodao/ui/lib/utils";
+import { getStorage, StorageEnum, useIsMobile } from "@daodao/shared";
+
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { AddTaskFAB } from "@/components/dashboard";
+import { CohortQueryScope } from "@/components/cohort/cohort-query-scope";
+import {
+  AddTaskFAB,
+  buildHomeFeedQuery,
+  buildSpaceFilterOptions,
+  ExploreRow,
+  FeedSpaceFilter,
+  getDefaultCohortFilters,
+  parseSpaceFilterParams,
+  SPACE_FILTER_PARAM,
+  type SpaceFilterValue,
+  sanitizeSpaceSelection,
+  YourToday,
+} from "@/components/dashboard";
+import { HomeTimelineSummary } from "@/components/future-letter";
 import { BackgroundAnimation, Banner } from "@/components/layout";
-import { ResonanceCarousel } from "@/components/persona";
 import {
   ActivityCard,
   BrewingCard,
@@ -20,6 +40,7 @@ import {
   ShowcaseSearchBar,
 } from "@/components/showcase";
 import { HOME_TAB_PATHS } from "@/constants/home-navigation";
+import { getHomeGuestLoginRedirect } from "@/utils/home-guest-login";
 
 // Reorder feed items into the cycle: [打卡] → [互動] → [實踐] → repeat (1:1:1)
 // 規則：
@@ -91,16 +112,67 @@ function reorderFeedItems(items: FeedItem[], currentUserId?: string | null): Fee
 }
 
 export default function HomePage() {
+  return (
+    <CohortQueryScope>
+      <HomeContent />
+    </CohortQueryScope>
+  );
+}
+
+function HomeContent() {
   const router = useRouter();
   const searchParams = useSearchParams();
   const t = useTranslations("dashboard");
-  const { user } = useAuth();
+  const { user, isLoading: isAuthLoading, openLoginDialog } = useAuth();
+  const isMobile = useIsMobile();
+  const hasPromptedGuestLogin = useRef(false);
+
+  useEffect(() => {
+    const redirectUrl = getHomeGuestLoginRedirect({
+      isLoading: isAuthLoading,
+      isAuthenticated: !!user,
+      isMobile,
+      hasPrompted: hasPromptedGuestLogin.current,
+      searchParams,
+    });
+    if (redirectUrl === null) return;
+
+    hasPromptedGuestLogin.current = true;
+    openLoginDialog({ source: "app", redirectUrl });
+  }, [isAuthLoading, user, isMobile, openLoginDialog, searchParams]);
 
   const [searchValue, setSearchValue] = useState(searchParams.get("keyword") ?? "");
   const [filters, _setFilters] = useState<ShowcaseFilterState>({
     tags: searchParams.getAll("tags[]"),
   });
   const [keyword, setKeyword] = useState(searchParams.get("keyword") ?? "");
+  const requestedSpaces = useMemo(
+    () =>
+      searchParams.has(SPACE_FILTER_PARAM)
+        ? parseSpaceFilterParams(searchParams.getAll(SPACE_FILTER_PARAM))
+        : undefined,
+    [searchParams]
+  );
+
+  const { data: mySpacesData, isLoading: isMySpacesLoading } = useMySpaces(!!user);
+  const { data: memberships, isLoading: isMembershipLoading } = useMyCohorts(!!user);
+  const spaceFilterOptions = useMemo(
+    () => buildSpaceFilterOptions(user ? mySpacesData?.data?.items : undefined),
+    [user, mySpacesData]
+  );
+  const isSpaceFilterOptionsReady =
+    !isAuthLoading && (!user || (!isMySpacesLoading && !!mySpacesData));
+  const isFilterLoading =
+    isAuthLoading ||
+    (!!user && (isMySpacesLoading || (requestedSpaces === undefined && isMembershipLoading)));
+  const spaceFilters = useMemo(() => {
+    if (requestedSpaces !== undefined) {
+      return isSpaceFilterOptionsReady
+        ? sanitizeSpaceSelection(requestedSpaces, spaceFilterOptions)
+        : requestedSpaces;
+    }
+    return getDefaultCohortFilters(spaceFilterOptions, memberships?.data ?? []);
+  }, [requestedSpaces, isSpaceFilterOptionsReady, spaceFilterOptions, memberships]);
 
   // Redirect legacy `/?tab=mine` URLs (old bookmarks/history) to the dedicated /mine route.
   useEffect(() => {
@@ -112,41 +184,52 @@ export default function HomePage() {
   }, [searchParams, router]);
 
   const updateUrlParams = useCallback(
-    (kw: string, f: ShowcaseFilterState) => {
-      const params = new URLSearchParams();
-      if (kw) params.set("keyword", kw);
-      for (const tag of f.tags) {
-        params.append("tags[]", tag);
-      }
-      const qs = params.toString();
-      router.replace(qs ? `?${qs}` : HOME_TAB_PATHS.inspire, { scroll: false });
+    (kw: string, f: ShowcaseFilterState, spaces?: SpaceFilterValue[]) => {
+      const qs = buildHomeFeedQuery({ keyword: kw, tags: f.tags, spaces });
+      window.history.replaceState(null, "", window.location.pathname + (qs ? `?${qs}` : ""));
     },
-    [router]
+    []
   );
 
   const handleSearch = useCallback(
     (value: string) => {
       setKeyword(value);
-      updateUrlParams(value, filters);
+      updateUrlParams(value, filters, requestedSpaces);
     },
-    [filters, updateUrlParams]
+    [filters, requestedSpaces, updateUrlParams]
   );
+
+  const handleSpaceFilterChange = useCallback(
+    (next: SpaceFilterValue[]) => {
+      updateUrlParams(keyword, filters, next);
+    },
+    [keyword, filters, updateUrlParams]
+  );
+
+  // 網址帶著已不再參與（或未登入看不到）的活動課程時，選項載入後移除
+  useEffect(() => {
+    if (requestedSpaces && requestedSpaces.length !== spaceFilters.length) {
+      handleSpaceFilterChange(spaceFilters);
+    }
+  }, [requestedSpaces, spaceFilters, handleSpaceFilterChange]);
 
   const feedParams = useMemo(
     () => ({
       keyword: keyword || undefined,
       tags: filters.tags.length > 0 ? filters.tags : undefined,
+      spaces: spaceFilters.length > 0 ? spaceFilters : undefined,
     }),
-    [keyword, filters]
+    [keyword, filters, spaceFilters]
   );
 
   const {
     feedItems,
+    error: feedError,
     isLoading: isShowcaseLoading,
     hasMore,
     loadMore,
     isValidating,
-  } = useFeed(feedParams);
+  } = useFeed(isFilterLoading ? null : feedParams);
 
   const orderedFeedItems = useMemo(
     () => reorderFeedItems(feedItems, user?.id),
@@ -236,58 +319,35 @@ export default function HomePage() {
   return (
     <div className="relative min-h-screen">
       <Banner />
+      {user && <HomeTimelineSummary />}
       <BackgroundAnimation />
 
       <main className="relative z-[25] pb-[72px] bg-very-light-gray">
         <div className="max-w-[640px] px-4 mx-auto pt-4">
-          {/* Tab Switcher */}
-          <div className="flex border-b border-[#E5E7EB] mb-4">
-            <button
-              type="button"
-              className={cn(
-                "flex-1 py-2 text-sm font-medium transition-all",
-                "text-text-dark border-b-2 border-logo-cyan -mb-px"
-              )}
-            >
-              {t("tab_inspire")}
-            </button>
-            <button
-              type="button"
-              onClick={() => router.replace(HOME_TAB_PATHS.mine)}
-              className={cn("flex-1 py-2 text-sm font-medium transition-all", "text-text-dark/40")}
-            >
-              {t("tab_mine")}
-            </button>
-            <button
-              type="button"
-              onClick={() => router.replace(HOME_TAB_PATHS.persona)}
-              className={cn("flex-1 py-2 text-sm font-medium transition-all", "text-text-dark/40")}
-            >
-              {t("tab_persona")}
-            </button>
-          </div>
+          {/* 你的今天 */}
+          <YourToday />
 
-          {/* 靈感 Tab */}
-          <header className="px-3 pb-2 pt-4">
-            <p className="text-xs font-medium text-logo-cyan">{t("inspire_eyebrow")}</p>
-            <h1 className="mt-2 text-xl font-bold leading-snug text-text-dark text-balance sm:text-2xl">
-              {t("inspire_title")}
-            </h1>
-            <p className="mt-3 max-w-lg text-sm leading-relaxed text-text-dark/50 text-pretty">
-              {t("inspire_subtitle")}
-            </p>
-          </header>
+          {/* 探索列 */}
+          <ExploreRow />
 
-          <div className="mb-5 mt-4">
+          {/* 搜尋 + 篩選 */}
+          <div className="mb-5 flex flex-wrap items-center gap-2">
             <ShowcaseSearchBar
               value={searchValue}
               onChange={setSearchValue}
               onSearch={handleSearch}
             />
+            <div className="flex min-w-0 items-center gap-2">
+              <span aria-hidden="true" className="h-4 w-px bg-[oklch(0.891_0_89.9)]" />
+              <FeedSpaceFilter
+                options={spaceFilterOptions}
+                selected={spaceFilters}
+                onChange={handleSpaceFilterChange}
+              />
+            </div>
           </div>
-          <ResonanceCarousel />
 
-          {isShowcaseLoading && feedItems.length === 0 ? (
+          {(isFilterLoading || isShowcaseLoading) && feedItems.length === 0 ? (
             <div className="flex flex-col gap-3">
               {[1, 2, 3].map((i) => (
                 <div
@@ -446,6 +506,15 @@ export default function HomePage() {
                 return null;
               })}
 
+              {spaceFilters.length > 0 &&
+                !isShowcaseLoading &&
+                !feedError &&
+                orderedFeedItems.length === 0 && (
+                  <p className="m-0 py-12 text-center text-sm text-text-dark/50">
+                    {t("feed_space_filter_empty")}
+                  </p>
+                )}
+
               <div ref={sentinelRef} className="h-4" />
 
               {isValidating && (
@@ -456,7 +525,7 @@ export default function HomePage() {
         </div>
       </main>
 
-      <AddTaskFAB onAddTask={() => router.push("/practices/create")} />
+      <AddTaskFAB />
     </div>
   );
 }

@@ -1,18 +1,23 @@
 "use client";
 
-import { BackgroundAnimation, PageHeader } from "@/components/layout";
+import { useTranslations } from "@daodao/i18n";
+import { PageShell } from "@/components/layout";
 import { NotificationList } from "@/components/notifications/notification-list";
 
 export default function NotificationsPage() {
+  const t = useTranslations("app_product");
   return (
-    <div className="relative w-screen min-h-screen z-10 overflow-hidden overflow-y-auto">
-      <PageHeader leftAction="back" leftLabel="" title="" />
-
-      <BackgroundAnimation />
-
-      <main className="max-w-[448px] mx-auto px-5 pb-[64px] pt-3 md:pt-12">
-        <NotificationList />
-      </main>
-    </div>
+    <PageShell
+      headerProps={{
+        leftAction: "back",
+        leftLabel: "",
+        title: t("nav_notifications"),
+        className: "w-full shrink-0",
+      }}
+      className="flex h-dvh min-h-0 flex-col overflow-y-hidden"
+      mainClassName="min-h-0 w-full flex-1 overflow-y-auto overscroll-contain pb-[calc(96px+env(safe-area-inset-bottom))] md:pb-6"
+    >
+      <NotificationList />
+    </PageShell>
   );
 }

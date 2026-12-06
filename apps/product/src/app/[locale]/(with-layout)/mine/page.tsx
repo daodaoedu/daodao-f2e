@@ -1,12 +1,12 @@
 "use client";
 
-import { useMyPracticeStats, useMyPractices } from "@daodao/api";
+import { useMyCohorts, useMyPracticeStats, useMyPractices } from "@daodao/api";
 import { MessagesSvg } from "@daodao/assets";
 import { useAuth } from "@daodao/auth";
 import { useTranslations } from "@daodao/i18n";
 import { useRouter } from "@daodao/i18n/navigation";
 import { cn } from "@daodao/ui/lib/utils";
-import { CheckCircle2 } from "lucide-react";
+import { CheckCircle2, Users } from "lucide-react";
 import { useMemo, useState } from "react";
 import {
   AddTaskFAB,
@@ -23,7 +23,8 @@ import {
   type FilterStatus as FilterStatusType,
   mapPracticeStatusToTaskStatus,
 } from "@/constants/task-status";
-import { applyMineFilter, buildMineFilterCounts } from "@/utils/mine-filter";
+import { useActivateCohortDraft } from "@/hooks/use-activate-cohort-draft";
+import { applyMineFilter, buildMineFilterCounts, minePracticeStatus } from "@/utils/mine-filter";
 
 const filterOptions = [
   { value: FilterStatus.all, labelKey: "filter_all" },
@@ -39,8 +40,15 @@ export default function MyPage() {
   const { isAuthenticated, isLoading: isAuthLoading, login } = useAuth();
   const [filterStatus, setFilterStatus] = useState<FilterStatusType>(FilterStatus.all);
 
-  const { data: allPracticesData, isLoading: isMyLoading } = useMyPractices({ limit: 16 });
+  const {
+    data: allPracticesData,
+    isLoading: isMyLoading,
+    mutate: mutateMyPractices,
+  } = useMyPractices({ limit: 16 });
+  const activateCohortDraft = useActivateCohortDraft(mutateMyPractices);
   const { data: statsData } = useMyPracticeStats();
+  const { data: myCohortsData } = useMyCohorts();
+  const myCohorts = myCohortsData?.data;
 
   const { inProgressTasks } = useMemo(() => {
     const practices = allPracticesData?.data || [];
@@ -48,6 +56,7 @@ export default function MyPage() {
 
     practices.forEach((practice) => {
       const lastCheckInDate = practice.lastCheckinAt ?? null;
+      const listStatus = minePracticeStatus(practice);
       inProgressTasksData.push({
         id: practice.id,
         title: practice.title,
@@ -57,15 +66,19 @@ export default function MyPage() {
         messagesCount: 0,
         isUnreadMessages: false,
         theme: practice.themeColor || "#FCDD84",
-        status: mapPracticeStatusToTaskStatus(practice.status),
+        status: mapPracticeStatusToTaskStatus(listStatus.status ?? practice.status),
         lastCheckInDate,
         startDate: practice.startDate || null,
         endDate: practice.endDate || null,
+        lockBeforeStartDate: listStatus.lockBeforeStartDate,
+        onBeforeCheckIn: listStatus.needsActivation
+          ? () => activateCohortDraft(practice.id)
+          : undefined,
       });
     });
 
     return { inProgressTasks: inProgressTasksData };
-  }, [allPracticesData, t]);
+  }, [allPracticesData, activateCohortDraft]);
 
   const filteredInProgressTasks = useMemo(
     () => applyMineFilter(inProgressTasks, filterStatus),
@@ -145,6 +158,35 @@ export default function MyPage() {
           ) : (
             <>
               <DashboardHeader stats={stats} />
+              {myCohorts && myCohorts.length > 0 && (
+                <div className="mb-4">
+                  <h2 className="mb-2 text-sm font-semibold text-text-dark">
+                    {t("my_cohorts_title")}
+                  </h2>
+                  <div className="flex gap-3 overflow-x-auto scrollbar-hide pb-1">
+                    {myCohorts.map((cohort) => (
+                      <button
+                        type="button"
+                        key={cohort.cohortId}
+                        onClick={() => router.push(`/cohorts/${cohort.cohortId}`)}
+                        className="flex min-w-[200px] shrink-0 items-center gap-3 rounded-2xl border border-[#CDEBE8] bg-white p-4 text-left transition-colors hover:bg-[#F0FAF8]"
+                      >
+                        <span className="grid size-10 shrink-0 place-items-center rounded-full bg-[#E7FAF7] text-[#0D7773]">
+                          <Users className="size-5" />
+                        </span>
+                        <div className="min-w-0">
+                          <p className="truncate text-sm font-semibold text-text-dark">
+                            {cohort.displayName}
+                          </p>
+                          <p className="truncate text-xs text-text-dark/50">
+                            {t("my_cohorts_org", { org: cohort.organizationName })}
+                          </p>
+                        </div>
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              )}
               {!hasPractices && <RandomPracticesSection compact />}
               {hasPractices && (
                 <>
@@ -185,7 +227,7 @@ export default function MyPage() {
         </div>
       </main>
 
-      <AddTaskFAB onAddTask={() => router.push("/practices/create")} />
+      <AddTaskFAB />
     </div>
   );
 }

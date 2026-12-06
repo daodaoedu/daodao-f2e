@@ -253,7 +253,7 @@ def check_current_source(call, frontend_sha):
             "ls-remote",
             "--exit-code",
             "https://github.com/daodaoedu/daodao-f2e.git",
-            "refs/heads/prod",
+            "refs/heads/main",
         ],
         environment={
             "PATH": "/usr/bin:/bin",
@@ -262,7 +262,8 @@ def check_current_source(call, frontend_sha):
             "GIT_TERMINAL_PROMPT": "0",
         },
     )
-    if output.split() != [frontend_sha, "refs/heads/prod"]:
+    # Production is released from main (the prod branch is frozen).
+    if output.split() != [frontend_sha, "refs/heads/main"]:
         raise ValueError("Production source advanced while awaiting deployment")
 
 

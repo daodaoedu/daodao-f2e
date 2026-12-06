@@ -3,12 +3,17 @@
 import { type UpdatePracticeRequestType, updatePractice, usePracticeById } from "@daodao/api";
 import { useTranslations } from "@daodao/i18n";
 import { useParams, useRouter } from "@daodao/i18n/navigation";
+import { withoutChallengeLockedFields } from "@daodao/shared/lib/practice-challenge-lock";
+import {
+  isPracticePrivacyLocked,
+  readPracticePrivacyStatus,
+  withEditablePrivacy,
+} from "@daodao/shared/lib/practice-privacy-lock";
 import { Button } from "@daodao/ui/components/button";
 import { Form } from "@daodao/ui/components/form";
 import { toast } from "@daodao/ui/components/sonner";
 import { useNavigationBlockerEffect } from "@daodao/ui/hooks/navigation-blocker";
 import { zodResolver } from "@hookform/resolvers/zod";
-import { startOfDay } from "date-fns";
 import { useEffect, useMemo, useState } from "react";
 import { type Path, useForm } from "react-hook-form";
 import { BackgroundAnimation, PageHeader } from "@/components/layout";
@@ -24,15 +29,18 @@ import {
   type PrivacyStatus,
   PrivacyStatusSelector,
 } from "@/components/practice/shared/privacy-status-selector";
+import { useServerErrorMessage } from "@/lib/server-error/use-server-error-message";
+import { toEditFormResources, toUpdateResourcesPayload } from "@/utils/practice-edit-resources";
 import {
-  DurationDays,
-  ExecutionTiming,
-  Frequency,
-  mapExecutionTimingToPracticeTimePeriods,
-  PracticeTimePeriodToExecutionTimingMap,
-  parseFrequency,
-} from "@/constants/practice-form";
-import { PracticeStatus } from "@/constants/practice-status";
+  buildScheduleUpdatePayload,
+  type PracticeScheduleSource,
+  toEditScheduleValues,
+} from "@/utils/practice-edit-schedule";
+import { minEditableStartDate } from "@/utils/practice-period";
+import {
+  getEditScheduleLocks,
+  withoutLighthouseLockedScheduleFields,
+} from "@/utils/practice-schedule-lock";
 
 // API 錯誤響應類型
 interface ApiErrorResponse {
@@ -44,20 +52,14 @@ interface ApiErrorResponse {
 }
 
 // 將表單資料轉換成 API 請求格式
+// 天數、頻率、每次時間、時機只送有改的欄位：自訂值（例 45 天、每週 1-3 天）沒動就不會被蓋掉（daodao#370）
 const convertFormValuesToApiRequest = (
-  values: ManualPracticeFormValues
+  values: ManualPracticeFormValues,
+  original: PracticeScheduleSource
 ): UpdatePracticeRequestType => {
-  const frequency = parseFrequency(values.frequency as Frequency);
-  const practiceTimePeriods = mapExecutionTimingToPracticeTimePeriods(
-    values.executionTiming as ExecutionTiming[]
-  );
-
   const request: Record<string, unknown> = {
     title: values.name,
-    durationDays: parseInt(values.durationDays, 10),
-    frequencyMinDays: frequency.minDays,
-    frequencyMaxDays: frequency.maxDays,
-    sessionDurationMinutes: values.durationMinutes,
+    ...buildScheduleUpdatePayload(values, original),
   };
 
   if (values.actionDescription) {
@@ -68,55 +70,55 @@ const convertFormValuesToApiRequest = (
     request.startDate = values.startDate;
   }
 
-  if (practiceTimePeriods.length > 0) {
-    request.practiceTimePeriods = practiceTimePeriods;
-  }
-
   request.tags = values.tags || [];
 
-  request.resources = (values.resources || []).map((resource) => ({
-    name: resource.name,
-    url: resource.url || undefined,
-  }));
-
-  if (values.customTiming) {
-    request.otherContext = values.customTiming;
-  }
+  request.resources = toUpdateResourcesPayload(values.resources || []);
 
   return request as UpdatePracticeRequestType;
 };
 
 export default function EditPracticePage() {
   const t = useTranslations("practice");
+  const { errorMessage: serverErrorMessage, fieldMessage: serverFieldMessage } =
+    useServerErrorMessage();
   const router = useRouter();
   const params = useParams();
   const practiceId = params.id as string;
 
   const [isSubmitting, setIsSubmitting] = useState(false);
-  const [privacyStatus, setPrivacyStatus] = useState<PrivacyStatus>("private");
+  // 讀不到原本隱私時維持 undefined：不預設 private，存檔也不送，避免把公開實踐改回私人（daodao#358）
+  const [privacyStatus, setPrivacyStatus] = useState<PrivacyStatus | undefined>(undefined);
 
   const { data: practiceData, isLoading, error } = usePracticeById(practiceId);
 
-  // 檢查實踐是否已經開始（狀態為 active）
-  const isPracticeStarted = useMemo(() => {
-    return practiceData?.data?.status === PracticeStatus.active;
-  }, [practiceData?.data?.status]);
+  // 共同挑戰實踐：名稱、期間、隱私由挑戰統一設定（FR-CC-05、FR-CC-10），server 端亦會拒絕這些欄位
+  const isChallenge = practiceData?.data?.isChallenge === true;
+  // 燈塔本期實踐：隱私由場次統一設定，server 收到 privacyStatus 會回 400（前端型別待 gen:types 同步）
+  const isCohortPrivacyLocked =
+    (practiceData?.data as { isCohortPrivacyLocked?: boolean } | undefined)
+      ?.isCohortPrivacyLocked === true;
+  const isLighthouseCohortPractice = practiceData?.data?.isCohortPractice === true && !isChallenge;
+  const isPrivacyLocked = isPracticePrivacyLocked({ isChallenge, isCohortPrivacyLocked });
+
+  // Lighthouse 場次從指派時就鎖期間；一般實踐仍依打卡記錄鎖定，挑戰沿用既有規則。
+  const { periodLocked, frequencyLocked } = useMemo(
+    () => getEditScheduleLocks({ ...practiceData?.data, isChallenge, isLighthouseCohortPractice }),
+    [practiceData?.data, isChallenge, isLighthouseCohortPractice]
+  );
 
   // 取得日期驗證的最小日期
   // 對於已排程的實踐，應該允許保留原本的開始日期（即使已經過去）
-  const minStartDate = useMemo(() => {
-    const today = startOfDay(new Date());
-    const practiceStartDate = practiceData?.data?.startDate
-      ? startOfDay(new Date(practiceData.data.startDate))
-      : today;
-
-    return practiceStartDate < today ? practiceStartDate : today;
-  }, [practiceData?.data?.startDate]);
+  const minStartDate = useMemo(
+    () => minEditableStartDate(practiceData?.data?.startDate, new Date()),
+    [practiceData?.data?.startDate]
+  );
 
   // 使用 minStartDate 來創建 schema
+  // 期間鎖住時（共同挑戰、已打卡）天數／頻率不必填：原值是 null 也要能改其他欄位（daodao#370）
+  const scheduleLocked = periodLocked;
   const formSchema = useMemo(() => {
-    return createManualPracticeFormSchema({ minStartDate });
-  }, [minStartDate]);
+    return createManualPracticeFormSchema({ minStartDate, scheduleLocked, frequencyLocked }, t);
+  }, [minStartDate, scheduleLocked, frequencyLocked, t]);
 
   // 將 API 資料轉換為表單值
   const formValues: ManualPracticeFormValues | null = useMemo(() => {
@@ -126,61 +128,18 @@ export default function EditPracticePage() {
 
     const data = practiceData.data;
 
-    // 轉換 durationDays: number -> DurationDays (字串字面量)
-    let durationDays: DurationDays = DurationDays.seven;
-    if (data.durationDays) {
-      const durationDaysNumber = data.durationDays;
-      if (durationDaysNumber === 7) {
-        durationDays = DurationDays.seven;
-      } else if (durationDaysNumber === 14) {
-        durationDays = DurationDays.fourteen;
-      } else if (durationDaysNumber === 21) {
-        durationDays = DurationDays.twentyOne;
-      } else if (durationDaysNumber === 30) {
-        durationDays = DurationDays.thirty;
-      }
-    }
-
-    // 轉換 frequency: frequencyMinDays + frequencyMaxDays -> Frequency
-    const frequencyMin = data.frequencyMinDays ?? 0;
-    const frequencyMax = data.frequencyMaxDays ?? 0;
-    let frequency: Frequency = Frequency.twoToFour;
-    if (frequencyMin > 0 && frequencyMax > 0) {
-      const frequencyStr = `${frequencyMin}-${frequencyMax}` as Frequency;
-      if (
-        frequencyStr === Frequency.twoToFour ||
-        frequencyStr === Frequency.threeToFive ||
-        frequencyStr === Frequency.fourToSeven
-      ) {
-        frequency = frequencyStr;
-      }
-    }
-
-    // 轉換 executionTiming: practiceTimePeriods -> ExecutionTiming[]
-    const executionTiming: ExecutionTiming[] = (data.practiceTimePeriods || [])
-      .map((period: string) => PracticeTimePeriodToExecutionTimingMap[period])
-      .filter((timing): timing is ExecutionTiming => timing !== undefined);
-
-    // 如果沒有有效的 executionTiming，使用預設值
-    const finalExecutionTiming =
-      executionTiming.length > 0 ? executionTiming : [ExecutionTiming.morning];
+    // 天數、頻率、每次時間、時機照原值帶入，不再只認預設值（daodao#370）
+    const schedule = toEditScheduleValues(data);
 
     // 轉換 resources: API 格式 -> 表單格式
-    const resources = (data.resources || []).map((resource) => ({
-      id: resource.id,
-      name: resource.name,
-      url: resource.url || "",
-    }));
+    // isLocked（教練加入的資源）server 已回傳，前端型別待 gen:types 同步；toEditFormResources 以選填欄位讀取
+    const resources = toEditFormResources(data.resources || []);
 
     return {
       name: data.title || "",
       actionDescription: data.practiceAction || "",
-      durationMinutes: data.sessionDurationMinutes ?? 30,
       startDate: data.startDate || "",
-      durationDays,
-      frequency,
-      executionTiming: finalExecutionTiming,
-      customTiming: data.otherContext || "",
+      ...schedule,
       tags: data.tags || [],
       resources,
     };
@@ -191,11 +150,11 @@ export default function EditPracticePage() {
     return {
       name: "",
       actionDescription: "",
-      durationMinutes: 30,
+      durationMinutes: null,
       startDate: "",
-      durationDays: DurationDays.seven,
-      frequency: Frequency.twoToFour,
-      executionTiming: [ExecutionTiming.morning],
+      durationDays: "",
+      frequency: "",
+      executionTiming: [],
       customTiming: "",
       tags: [],
       resources: [],
@@ -214,12 +173,18 @@ export default function EditPracticePage() {
       form.reset(formValues);
     }
     if (practiceData?.data) {
-      const ps = (practiceData.data as Record<string, unknown>).privacyStatus as
-        | PrivacyStatus
-        | undefined;
+      const ps = readPracticePrivacyStatus(practiceData.data as { privacyStatus?: unknown });
       if (ps) setPrivacyStatus(ps);
     }
   }, [formValues, form, practiceData]);
+
+  useEffect(() => {
+    if (!formValues || window.location.hash !== "#practice-resources") return;
+    const frame = requestAnimationFrame(() => {
+      document.getElementById("practice-resources")?.scrollIntoView({ block: "start" });
+    });
+    return () => cancelAnimationFrame(frame);
+  }, [formValues]);
 
   const handleSubmit = async (values: ManualPracticeFormValues) => {
     if (isSubmitting) {
@@ -229,10 +194,17 @@ export default function EditPracticePage() {
     setIsSubmitting(true);
 
     try {
-      const apiRequest = {
-        ...convertFormValuesToApiRequest(values),
+      const apiRequest = withEditablePrivacy(
+        withoutLighthouseLockedScheduleFields(
+          withoutChallengeLockedFields(
+            convertFormValuesToApiRequest(values, practiceData?.data ?? {}),
+            isChallenge
+          ),
+          isLighthouseCohortPractice
+        ),
         privacyStatus,
-      } as UpdatePracticeRequestType;
+        isPrivacyLocked
+      ) as UpdatePracticeRequestType;
 
       const response = await updatePractice(practiceId, apiRequest);
 
@@ -240,7 +212,10 @@ export default function EditPracticePage() {
       if (response.error) {
         const errorResponse = response.error as ApiErrorResponse;
         const error = errorResponse.error || errorResponse;
-        let errorMessage = t("edit_save_failed");
+        // server 訊息只有中文，經共用轉換後才顯示（daodao#353）
+        let errorMessage = serverErrorMessage(response.error, t("edit_save_failed"), {
+          status: response.response.status,
+        });
 
         // 處理錯誤訊息
         if (typeof error === "object" && error !== null) {
@@ -254,7 +229,7 @@ export default function EditPracticePage() {
                 // 將錯誤設置到對應的表單欄位（使用 Path 支援嵌套路徑如 resources.0.name）
                 form.setError(detail.path as Path<ManualPracticeFormValues>, {
                   type: "server",
-                  message: detail.message,
+                  message: serverFieldMessage(detail.message),
                 });
               }
             });
@@ -262,11 +237,11 @@ export default function EditPracticePage() {
             // 使用第一個具體錯誤訊息作為 toast 訊息
             const firstDetail = details[0];
             if (firstDetail?.message) {
-              errorMessage = firstDetail.message;
+              errorMessage = serverErrorMessage(response.error, t("edit_save_failed"), {
+                status: response.response.status,
+                detailMessage: firstDetail.message,
+              });
             }
-          } else if ("message" in error && error.message) {
-            // 如果沒有 details，使用頂層 message
-            errorMessage = String(error.message);
           }
         }
 
@@ -291,7 +266,7 @@ export default function EditPracticePage() {
   // Loading 狀態
   if (isLoading) {
     return (
-      <div className="relative w-screen min-h-screen z-10 overflow-hidden overflow-y-auto bg-white">
+      <div className="relative w-full min-h-screen z-10 overflow-hidden overflow-y-auto bg-white">
         <PageHeader leftAction="back" leftLabel="" title={t("edit_title")} rightActionTo="/" />
         <BackgroundAnimation />
         <main className="max-w-[448px] mx-auto px-5 pb-6 pt-4">
@@ -304,7 +279,7 @@ export default function EditPracticePage() {
   // Error 狀態
   if (error || !practiceData?.data) {
     return (
-      <div className="relative w-screen min-h-screen z-10 overflow-hidden overflow-y-auto bg-white">
+      <div className="relative w-full min-h-screen z-10 overflow-hidden overflow-y-auto bg-white">
         <PageHeader leftAction="back" leftLabel="" title={t("edit_title")} rightActionTo="/" />
         <BackgroundAnimation />
         <main className="max-w-[448px] mx-auto px-5 pb-6 pt-4">
@@ -317,7 +292,7 @@ export default function EditPracticePage() {
   }
 
   return (
-    <div className="relative w-screen min-h-screen z-10 overflow-hidden overflow-y-auto bg-white">
+    <div className="relative w-full min-h-screen z-10 overflow-hidden overflow-y-auto bg-white">
       <BackgroundAnimation />
 
       <PageHeader title={t("edit_title")} rightActionTo={`/practices/${practiceId}`} />
@@ -326,15 +301,37 @@ export default function EditPracticePage() {
         {/* Form */}
         <Form {...form}>
           <form onSubmit={form.handleSubmit(handleSubmit)} className="space-y-6">
-            <Step1 form={form} />
-            <Step2 form={form} disabled={isPracticeStarted} minStartDate={minStartDate} />
+            {isChallenge && (
+              <p className="rounded-lg bg-logo-cyan/10 px-4 py-3 text-sm text-text-dark">
+                {t("edit_challenge_locked")}
+              </p>
+            )}
+            {isLighthouseCohortPractice && (
+              <p className="rounded-lg bg-logo-cyan/10 px-4 py-3 text-sm text-text-dark">
+                {t("edit_cohort_schedule_locked")}
+              </p>
+            )}
+            <Step1 form={form} nameDisabled={isChallenge} />
+            <Step2
+              form={form}
+              disabled={periodLocked}
+              frequencyDisabled={frequencyLocked}
+              minStartDate={minStartDate}
+            />
             <Step3 form={form} />
             <Step4 form={form} />
 
             {/* Privacy Status */}
-            <div className="bg-white rounded-lg p-4 shadow-sm">
-              <PrivacyStatusSelector value={privacyStatus} onChange={setPrivacyStatus} />
-            </div>
+            {!isPrivacyLocked && (
+              <div className="bg-white rounded-lg p-4 shadow-sm">
+                <PrivacyStatusSelector value={privacyStatus} onChange={setPrivacyStatus} />
+              </div>
+            )}
+            {isCohortPrivacyLocked && (
+              <p className="rounded-lg bg-logo-cyan/10 px-4 py-3 text-sm text-text-dark">
+                {t("edit_cohort_privacy_locked")}
+              </p>
+            )}
 
             {/* Save Button */}
             <footer className="fixed bottom-0 left-0 right-0 flex justify-center gap-6 p-6 border-t border-light-gray bg-very-light-gray">

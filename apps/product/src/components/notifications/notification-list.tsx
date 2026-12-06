@@ -4,11 +4,9 @@ import { useLocale } from "@daodao/i18n";
 import { useRouter } from "@daodao/i18n/navigation";
 import { Button } from "@daodao/ui/components/button";
 import { toast } from "@daodao/ui/components/sonner";
-import { useMemo, useState } from "react";
+import { type ReactNode, useMemo, useState } from "react";
 import { mutate as globalMutate } from "swr";
 import { NotificationType } from "@/constants/notification-type";
-import type { ReactionTypeType } from "@/constants/reaction-type";
-import { REACTION_CONFIG } from "@/constants/reaction-type";
 import type { NotificationApiItem } from "@/hooks/use-notifications";
 import {
   acceptConnectionRequest,
@@ -17,7 +15,9 @@ import {
   markNotificationRead,
   useNotifications,
 } from "@/hooks/use-notifications";
-import { formatRelativeTime } from "@/utils/format-time";
+import { useServerErrorMessage } from "@/lib/server-error/use-server-error-message";
+import { apiItemToDisplay } from "@/utils/notification-display";
+import { buildNotificationDeepLink } from "@/utils/notification-link";
 import type { INotificationData } from "./notification-item";
 import { NotificationItem } from "./notification-item";
 
@@ -25,94 +25,14 @@ import { NotificationItem } from "./notification-item";
 // Helpers
 // ============================================================================
 
-const BACKEND_TYPE_MAP: Record<string, INotificationData["type"]> = {
-  Reaction: NotificationType.reaction,
-  Comment: NotificationType.comment,
-  CommentReply: NotificationType.commentReply,
-  Mention: NotificationType.mention,
-  UserFollowed: NotificationType.followUser,
-  PracticeFollowed: NotificationType.followPractice,
-  Connect: NotificationType.connect,
-  ConnectAccepted: NotificationType.agreeConnect,
-  ConnectAgreed: NotificationType.connectAgree,
-  ConnectRejected: NotificationType.connectRejected,
-  BuddyRequest: NotificationType.buddyRequest,
-  BuddyRequestFollower: NotificationType.buddyRequestFollower,
-  BuddyAccepted: NotificationType.buddyAccepted,
-  PracticeCreated: NotificationType.practiceCreated,
-  PracticeFinished: NotificationType.updatePracticeFinish,
-  PracticeCheckinActivity: NotificationType.updatePracticeCheckin,
-  PartnerCheckinActivity: NotificationType.updatePracticeCheckin,
-  PracticeUpdateActivity: NotificationType.updatePractice,
-  PartnerUpdateActivity: NotificationType.updatePractice,
-};
-
-function normalizeNotificationType(backendType: string): INotificationData["type"] {
-  return (BACKEND_TYPE_MAP[backendType] ?? backendType) as INotificationData["type"];
-}
-
-function getReactionEmoji(reactionType: string | undefined): string | undefined {
-  if (!reactionType) return undefined;
-  return REACTION_CONFIG[reactionType as ReactionTypeType]?.emoji;
-}
-
-function apiItemToDisplay(item: NotificationApiItem, locale: string): INotificationData {
-  return {
-    id: String(item.id),
-    type: normalizeNotificationType(item.type),
-    actor: {
-      id: item.actor.id ? String(item.actor.id) : undefined,
-      name: item.actor.name,
-      photoURL: item.actor.photoURL,
-      customId: item.actor.customId,
-    },
-    practice: item.practiceTitle
-      ? { id: item.entityId ?? "", name: item.practiceTitle }
-      : undefined,
-    content: item.content,
-    connectMessage: item.connectMessage,
-    reaction: getReactionEmoji(item.reactionType),
-    aggregationCount: item.aggregationCount,
-    connectionRequestId:
-      item.connectionRequestId != null ? String(item.connectionRequestId) : undefined,
-    buddyRequestId: item.buddyRequestId,
-    time: formatRelativeTime(item.createdAt, locale),
-    isRead: item.isRead,
-  };
-}
-
-function buildDeepLink(item: NotificationApiItem): string | null {
-  const extId = item.entityId;
-
-  switch (item.entityType) {
-    case "comment":
-      if (extId && item.checkinId) return `/practices/${extId}/check-ins/${item.checkinId}`;
-      return extId ? `/practices/${extId}` : null;
-    case "practice":
-      if (extId && item.checkinId) return `/practices/${extId}/check-ins/${item.checkinId}`;
-      return extId ? `/practices/${extId}` : null;
-    case "checkin":
-      if (extId && item.checkinId) return `/practices/${extId}/check-ins/${item.checkinId}`;
-      return extId ? `/practices/${extId}` : null;
-    case "user":
-      return item.actor.id ? `/users/${item.actor.id}` : null;
-    case "connection":
-      return item.actor.id ? `/users/${item.actor.id}` : null;
-    case "buddy_request":
-      return extId ? `/practices/${extId}` : null;
-    case "persona_answer":
-      return item.url ?? null;
-    default:
-      return null;
-  }
-}
-
 // ============================================================================
 // Section Component
 // ============================================================================
 
 interface NotificationSectionProps {
   title: string;
+  /** 顯示在區塊標題同一行右側的操作 */
+  action?: ReactNode;
   notifications: INotificationData[];
   onConnectAgree: (id: string) => void;
   onConnectReject: (id: string) => void;
@@ -121,6 +41,7 @@ interface NotificationSectionProps {
 
 function NotificationSection({
   title,
+  action,
   notifications,
   onConnectAgree,
   onConnectReject,
@@ -130,7 +51,10 @@ function NotificationSection({
 
   return (
     <section className="flex flex-col gap-2">
-      <p className="text-sm text-text-dark py-2">{title}</p>
+      <div className="flex items-center justify-between gap-2">
+        <p className="text-sm text-text-dark py-2">{title}</p>
+        {action}
+      </div>
       <div className="flex flex-col gap-1">
         {notifications.map((notification) => (
           <NotificationItem
@@ -160,6 +84,7 @@ const revalidateAllNotifications = () =>
 
 export function NotificationList() {
   const t = useTranslations("app_product");
+  const { errorMessage } = useServerErrorMessage();
   const locale = useLocale();
   const router = useRouter();
   const { data, isLoading } = useNotifications();
@@ -203,7 +128,7 @@ export function NotificationList() {
         delete next[id];
         return next;
       });
-      toast.error(err instanceof Error ? err.message : t("operation_failed_retry"));
+      toast.error(errorMessage(err, t("operation_failed_retry")));
     }
   };
 
@@ -229,26 +154,27 @@ export function NotificationList() {
         delete next[id];
         return next;
       });
-      toast.error(err instanceof Error ? err.message : t("operation_failed_retry"));
+      toast.error(errorMessage(err, t("operation_failed_retry")));
     }
   };
 
-  const handleClick = async (notification: INotificationData) => {
-    // mark as read
+  const handleClick = (notification: INotificationData) => {
+    // Open the destination before background read/cache requests can delay navigation.
+    const apiItem = apiItems.find((n) => String(n.id) === notification.id);
+    if (apiItem) {
+      const link = buildNotificationDeepLink(apiItem);
+      if (link) router.push(link);
+    }
+
     if (!notification.isRead) {
       setLocalOverrides((prev) => ({
         ...prev,
         [notification.id]: { isRead: true },
       }));
-      await markNotificationRead(Number(notification.id)).catch(() => {});
-      await revalidateAllNotifications();
-    }
-
-    // navigate
-    const apiItem = apiItems.find((n) => String(n.id) === notification.id);
-    if (apiItem) {
-      const link = buildDeepLink(apiItem);
-      if (link) router.push(link);
+      void markNotificationRead(Number(notification.id))
+        .catch(() => {})
+        .then(() => revalidateAllNotifications())
+        .catch(() => {});
     }
   };
 
@@ -283,21 +209,20 @@ export function NotificationList() {
 
   return (
     <div className="flex flex-col gap-4">
-      {hasUnread && (
-        <div className="flex justify-end">
-          <Button
-            variant="ghost"
-            size="sm"
-            className="text-xs text-text-dark/60 hover:text-text-dark"
-            onClick={handleMarkAllRead}
-          >
-            {t("notifications_mark_all_read")}
-          </Button>
-        </div>
-      )}
-
       <NotificationSection
         title={t("notifications_latest")}
+        action={
+          hasUnread && (
+            <Button
+              variant="ghost"
+              size="sm"
+              className="text-xs text-text-dark/60 hover:text-text-dark"
+              onClick={handleMarkAllRead}
+            >
+              {t("notifications_mark_all_read")}
+            </Button>
+          )
+        }
         notifications={latest}
         onConnectAgree={handleConnectAgree}
         onConnectReject={handleConnectReject}

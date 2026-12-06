@@ -84,6 +84,6 @@ README.md
 .specstory
 
 
-# Pinned content checkouts are staged outside the build context
+# Pinned content checkouts are staged outside the build context before website build.
 .blog-dev-preview-source/
 .blog-prod-published-source/

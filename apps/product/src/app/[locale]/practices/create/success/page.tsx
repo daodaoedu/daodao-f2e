@@ -56,7 +56,7 @@ export default function PracticeSuccessPage() {
   }, [practiceId, router, handleBackToIsland]);
 
   return (
-    <div className="relative w-screen min-h-screen z-10 overflow-hidden overflow-y-auto bg-white">
+    <div className="relative w-full min-h-screen z-10 overflow-hidden overflow-y-auto bg-white">
       {/* 背景漸層動畫 */}
       <BackgroundAnimation />
 
@@ -85,7 +85,7 @@ export default function PracticeSuccessPage() {
         </div>
 
         {/* 角色區域 */}
-        <div className="flex items-center justify-center w-[375px] h-[275px]">
+        <div className="flex items-center justify-center w-full max-w-[375px] h-[275px]">
           <Lottie
             animationData={featureHappyJson}
             className="*:w-full *:h-full"

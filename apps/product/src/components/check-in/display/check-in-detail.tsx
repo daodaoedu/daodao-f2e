@@ -42,25 +42,31 @@ import {
   BrowseActivityContent,
   type IBrowseActivityFollower,
 } from "@/components/practice/shared/browse-activity-content";
-import { applyOnboardingUpdateFromResponse } from "@/components/task-guide/onboarding-progress-context";
 import type { ReactionTypeType } from "@/constants/reaction-type";
 import { useEditCheckInSheet } from "@/hooks/use-edit-check-in-sheet";
 import { useShareCheckInSheet } from "@/hooks/use-share-check-in-sheet";
 import { countTotalComments } from "@/utils/count-comments";
 import { formatRelativeTime } from "@/utils/format-time";
 import type { ICheckInDisplayData, ICheckInFormData } from "../types";
+import { type ApiCommentNode, isApiCommentNode } from "./api-comment-node";
 import { CheckInCard } from "./check-in-card";
 
 export type { ICheckInDisplayData as CheckInData };
+export type { ApiCommentNode } from "./api-comment-node";
+export { isApiCommentNode } from "./api-comment-node";
 
 interface ICheckInDetailProps {
   checkInData: ICheckInDisplayData;
+  cohortName?: string;
+  organizationName?: string;
   /** 編輯完成回調 */
   onEditComplete?: (data: ICheckInFormData) => Promise<void> | void;
   /** 標題下方額外內容（如同日打卡切換導航） */
   afterTitle?: React.ReactNode;
   /** 所屬實踐頁路徑 */
   parentPracticeHref?: string;
+  /** Visitor-facing, read-only view with an explicit author label. */
+  visitorView?: boolean;
   /**
    * 是否為本人的打卡（控制選單內容）
    * true（預設）→ 顯示「編輯打卡」+「瀏覽活動」
@@ -94,24 +100,6 @@ export function formatCommentTime(createdAt?: string, options: CommentFormatOpti
   return formatDistanceToNow(parsed, { addSuffix: true, locale });
 }
 
-export type ApiCommentNode = {
-  id: number | string;
-  userId?: number | null;
-  content?: string | null;
-  createdAt?: string;
-  replies?: unknown[];
-  user?: {
-    id?: string | null;
-    name?: string | null;
-    photoURL?: string | null;
-    customId?: string | null;
-  } | null;
-};
-
-export function isApiCommentNode(v: unknown): v is ApiCommentNode {
-  return typeof v === "object" && v !== null && "id" in v;
-}
-
 export function mapReply(reply: ApiCommentNode, options: CommentFormatOptions = {}): ICommentReply {
   const anonymousLabel = options.anonymousLabel ?? "Anonymous user";
   return {
@@ -125,6 +113,7 @@ export function mapReply(reply: ApiCommentNode, options: CommentFormatOptions = 
     },
     content: reply.content || "",
     time: formatCommentTime(reply.createdAt, options),
+    isCoach: reply.authorRole === "coach",
   };
 }
 
@@ -143,6 +132,7 @@ export function mapComment(comment: ApiCommentNode, options: CommentFormatOption
     },
     content: comment.content || "",
     time: formatCommentTime(comment.createdAt, options),
+    isCoach: comment.authorRole === "coach",
     replies: mappedReplies,
   };
 }
@@ -297,14 +287,17 @@ export function CheckInCommentSheetContent({
 
 export const CheckInDetail = ({
   checkInData,
+  cohortName,
+  organizationName,
   onEditComplete,
   afterTitle,
   parentPracticeHref,
+  visitorView = false,
   isOwner = true,
 }: ICheckInDetailProps) => {
   const t = useTranslations("check_in");
   const locale = useLocale();
-  const { date, mood, content, tags, images, practiceTitle } = checkInData;
+  const { date, mood, content, tags, images, practiceTitle, authorName, viewCount } = checkInData;
   const checkInId = checkInData.id;
 
   const [lightboxOpen, setLightboxOpen] = React.useState(false);
@@ -391,7 +384,7 @@ export const CheckInDetail = ({
       title: t("browse_activity"),
       content: (
         <BrowseActivityContent
-          viewCount={0}
+          viewCount={viewCount ?? 0}
           commentCount={commentCount}
           followers={followers}
           onClose={() => {}}
@@ -401,7 +394,7 @@ export const CheckInDetail = ({
       closeOnEscape: true,
       showCloseButton: true,
     });
-  }, [reactionsListData, commentCount, openSheet, locale, t]);
+  }, [reactionsListData, commentCount, openSheet, locale, t, viewCount]);
 
   // ── Edit / Share ───────────────────────────────────────────────────────────
   const { openEditCheckInSheet } = useEditCheckInSheet({
@@ -420,8 +413,17 @@ export const CheckInDetail = ({
       description: content,
       media: [],
       date,
+      authorName,
+      cohortName,
+      organizationName,
       images,
-    } as ICheckInFormData & { date: string; images?: string[] },
+    } as ICheckInFormData & {
+      date: string;
+      images?: string[];
+      authorName?: string;
+      cohortName?: string;
+      organizationName?: string;
+    },
   });
 
   const handleImageClick = useCallback((index: number) => {
@@ -465,6 +467,7 @@ export const CheckInDetail = ({
               showCloseButton: true,
             })
           }
+          aria-label={t("open_comments")}
           className="flex items-center gap-1.5 p-1.5 text-text-dark cursor-pointer"
         >
           <DialogOutlineSvg className="size-[22px]" />
@@ -483,6 +486,7 @@ export const CheckInDetail = ({
             <Button
               variant="ghost"
               size="icon"
+              aria-label={t("more_options")}
               className="size-9 rounded-full bg-primary-darker/60 text-white hover:bg-primary-darker/80 hover:text-white"
             >
               <Ellipsis className="size-5" />
@@ -529,6 +533,36 @@ export const CheckInDetail = ({
 
       <CheckInCard
         taskTitle={practiceTitle}
+        authorName={visitorView ? undefined : authorName}
+        cohortName={visitorView ? undefined : cohortName}
+        organizationName={visitorView ? undefined : organizationName}
+        titleMeta={
+          visitorView && authorName ? (
+            <div className="mt-1">
+              <p className="text-sm font-medium text-white">{authorName}</p>
+              {(organizationName || cohortName) && (
+                <p className="mx-auto mt-0.5 max-w-[280px] truncate text-xs text-white/80">
+                  {[organizationName, cohortName].filter(Boolean).join(" · ")}
+                </p>
+              )}
+            </div>
+          ) : undefined
+        }
+        paperFooterContent={
+          !visitorView && (authorName || cohortName || organizationName) ? (
+            <div className="min-w-0 pl-[22px] text-left text-logo-gray">
+              {(cohortName || organizationName) && (
+                <p className="max-w-[230px] truncate text-[10px] font-medium">
+                  {[organizationName, cohortName].filter(Boolean).join(" · ")}
+                </p>
+              )}
+              {authorName && !visitorView && (
+                <p className="mt-0.5 max-w-[230px] truncate text-xs">{authorName}</p>
+              )}
+            </div>
+          ) : undefined
+        }
+        titleClassName="text-white"
         date={date}
         mood={mood}
         content={content}

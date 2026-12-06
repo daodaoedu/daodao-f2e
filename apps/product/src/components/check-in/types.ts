@@ -25,6 +25,9 @@ export interface ICheckInDisplayData {
   tags: string[];
   images?: string[];
   practiceTitle: string;
+  authorName?: string;
+  /** 累計瀏覽數（同一使用者 24h 內只計一次） */
+  viewCount?: number;
 }
 
 /**
@@ -109,6 +112,6 @@ export interface IBodyPosition {
 export interface ICheckInItem {
   id: string;
   date: string;
-  mood: MoodType;
+  mood: MoodType | null;
   content: string;
 }

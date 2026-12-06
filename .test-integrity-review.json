@@ -1,0 +1,7 @@
+{
+  "base": "b2b9ce19be41f2842b1c0ae329a30d4d71131bff",
+  "test_diff_sha256": "87d7d79a956773f5fe95c03612f799d35abd4d28525cb67e313c20d76f4761e0",
+  "reviewer": "xiaoxu (user approval in conversation)",
+  "reason": "Confirmed replacing immediate completion after save failure with retained selection and same-ID retry; explicit cancel preserves persisted mood.",
+  "evidence": "/Users/xiaoxu/Projects/daodao/worktrees/575-checkin-mood-gating/notes/save-retry-20261202/human-approval.md"
+}

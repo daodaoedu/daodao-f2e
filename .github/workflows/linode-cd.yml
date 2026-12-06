@@ -2,7 +2,9 @@ name: Linode CD
 
 # ===== 並發控制設定 =====
 concurrency:
-  group: linode-cd-${{ github.ref }}-${{ github.event.workflow_run.event }}
+  # workflow_run 的 github.ref 一律是預設分支：以觸發 CI 的分支分組，feature 分支部署才不會取消 dev／main。
+  # 不同分支的部署在主機上由 /var/lock/daodao-production-deploy.lock 依序執行。
+  group: linode-cd-${{ github.event.workflow_run.head_branch || github.ref_name }}-${{ github.event.workflow_run.event }}
   cancel-in-progress: true
 
 # ===== 觸發條件設定 =====
@@ -14,10 +16,11 @@ on:
     workflows: ["Linode CI"]
     types:
       - completed
+    # 正式環境分支是 main（2026-12 起取代 prod；prod 凍結保留作回溯參考，不再部署）。
+    # 映像 tag、容器名稱、.env.prod 仍沿用 prod 這個「環境」名稱。
     branches:
       - main
       - dev
-      - prod
       - 'feat/**'
   workflow_dispatch:
     inputs:
@@ -49,24 +52,38 @@ jobs:
   # ===== 檢測檔案變更 =====
   detect-changes:
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     if: ${{ github.repository == 'daodaoedu/daodao-f2e' && ((github.event_name == 'workflow_run' && github.event.workflow_run.head_repository.full_name == github.repository && github.event.workflow_run.head_repository.fork == false && github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.event != 'pull_request') || (github.event_name == 'workflow_dispatch' && inputs.force_deploy == true)) }}
     outputs:
       build-website: ${{ steps.changes.outputs.website }}
       legacy-website: ${{ steps.ownership.outputs.website }}
+      managed-website: ${{ steps.ownership.outputs.managed }}
       build-product: ${{ steps.changes.outputs.product }}
     steps:
       - name: Checkout code
         uses: actions/checkout@v4
         with:
-          fetch-depth: 2
+          fetch-depth: 1
           ref: ${{ env.BRANCH_NAME }}
+
+      - name: Fetch deploy ref
+        env:
+          BRANCH_NAME: ${{ env.BRANCH_NAME }}
+        run: |
+          git fetch --depth 1 origin "refs/deploy/${BRANCH_NAME}:refs/deploy/${BRANCH_NAME}" 2>/dev/null || echo "Deploy ref not found yet (first deploy)"
+          if [ "$BRANCH_NAME" = "main" ]; then
+            git fetch --depth 1 origin refs/deploy/main-product:refs/deploy/main-product 2>/dev/null || echo "No Product-specific deployment ref yet"
+          fi
 
       - name: Detect file changes
         id: changes
+        env:
+          BRANCH_NAME: ${{ env.BRANCH_NAME }}
+          EVENT_NAME: ${{ github.event_name }}
+          APP_INPUT: ${{ inputs.app }}
         run: |
           # 手動觸發時根據 input 決定
-          if [ "${{ github.event_name }}" = "workflow_dispatch" ]; then
-            APP_INPUT="${{ inputs.app }}"
+          if [ "$EVENT_NAME" = "workflow_dispatch" ]; then
             if [ "$APP_INPUT" = "all" ]; then
               echo "website=true" >> $GITHUB_OUTPUT
               echo "product=true" >> $GITHUB_OUTPUT
@@ -83,26 +100,39 @@ jobs:
             exit 0
           fi
 
-          # 自動觸發時檢測變更
-          if git rev-parse HEAD~1 >/dev/null 2>&1; then
+          # 自動觸發時檢測變更：比對「上次成功部署的 SHA」到當前 HEAD
+          # 使用 git ref refs/deploy/<branch> 記錄上次部署成功的 commit
+          DEPLOY_REF="refs/deploy/${BRANCH_NAME}"
+
+          if git show-ref --verify --quiet "$DEPLOY_REF"; then
+            # 找到上次部署的 SHA，比對它到 HEAD
+            BASE_SHA=$(git rev-parse "$DEPLOY_REF")
+            HEAD_SHA="HEAD"
+            echo "Comparing changes since last deploy ($BASE_SHA) to HEAD"
+          elif git rev-parse HEAD~1 >/dev/null 2>&1; then
+            # fallback：第一次跑或 ref 不存在，用 HEAD~1
             BASE_SHA="HEAD~1"
             HEAD_SHA="HEAD"
+            echo "No deploy ref found, comparing HEAD~1 to HEAD"
           else
-            # 第一個 commit，build 所有應用
+            # 真正的第一個 commit
             echo "website=true" >> $GITHUB_OUTPUT
             echo "product=true" >> $GITHUB_OUTPUT
             echo "✅ First commit: building all apps"
             exit 0
           fi
 
-          echo "Comparing changes between $BASE_SHA and $HEAD_SHA"
           CHANGED_FILES=$(git diff --name-only $BASE_SHA $HEAD_SHA)
+          PRODUCT_CHANGED_FILES="$CHANGED_FILES"
+          if [ "$BRANCH_NAME" = "main" ] && git show-ref --verify --quiet refs/deploy/main-product; then
+            PRODUCT_CHANGED_FILES=$(git diff --name-only refs/deploy/main-product HEAD)
+          fi
 
-          echo "Changed files:"
+          echo "Changed files since $BASE_SHA:"
           echo "$CHANGED_FILES"
 
           # 檢查是否需要 build website
-          if echo "$CHANGED_FILES" | grep -qE '^(apps/website/|packages/|turbo.json|package.json|pnpm-lock.yaml|pnpm-workspace.yaml|docker/)'; then
+          if echo "$CHANGED_FILES" | grep -qE '^(apps/website/|packages/|turbo.json|package.json|pnpm-lock.yaml|pnpm-workspace.yaml|docker/|\.dockerignore$|\.github/workflows/linode-cd\.yml$|\.github/scripts/blog-dev-preview\.py$)'; then
             echo "website=true" >> $GITHUB_OUTPUT
             echo "✅ Website needs rebuild"
           else
@@ -111,7 +141,7 @@ jobs:
           fi
 
           # 檢查是否需要 build product
-          if echo "$CHANGED_FILES" | grep -qE '^(apps/product/|packages/|turbo.json|package.json|pnpm-lock.yaml|pnpm-workspace.yaml|docker/)'; then
+          if echo "$PRODUCT_CHANGED_FILES" | grep -qE '^(apps/product/|packages/|turbo.json|package.json|pnpm-lock.yaml|pnpm-workspace.yaml|docker/)'; then
             echo "product=true" >> $GITHUB_OUTPUT
             echo "✅ Product needs rebuild"
           else
@@ -123,12 +153,13 @@ jobs:
         id: ownership
         env:
           BRANCH_NAME: ${{ env.BRANCH_NAME }}
+          BLOG_DEV_RELEASE_MANAGED: ${{ vars.BLOG_DEV_RELEASE_MANAGED }}
           BLOG_PROD_RELEASE_MANAGED: ${{ vars.BLOG_PROD_RELEASE_MANAGED }}
           REQUESTED: ${{ steps.changes.outputs.website }}
           TRUSTED_WORKFLOW_SHA: ${{ github.workflow_sha }}
         run: |
-          # Job vars are snapshots, not a live lease. Set production ownership and drain old CD before cutover.
-          if [ "$BRANCH_NAME" = "prod" ]; then
+          # Job vars are snapshots, not a live lease. Set managed ownership and drain old CD before each channel cutover.
+          if [ "$BRANCH_NAME" = "dev" ] || [ "$BRANCH_NAME" = "main" ]; then
             if ! [[ "$TRUSTED_WORKFLOW_SHA" =~ ^[a-f0-9]{40}$ ]]; then
               echo 'Invalid trusted workflow source SHA' >&2
               exit 1
@@ -142,12 +173,26 @@ jobs:
             python3 "$trusted_helper" --branch "$BRANCH_NAME" --requested "$REQUESTED"
           else
             # Other channels retain their legacy ownership decision.
-            printf 'website=%s\ndev=false\nmanaged=false\ncontrolled=false\n' "$REQUESTED" >> "$GITHUB_OUTPUT"
+            printf 'website=%s\ndev=false\nmanaged=false\n' "$REQUESTED" >> "$GITHUB_OUTPUT"
           fi
+
+      - name: Explain managed website handoff
+        if: steps.changes.outputs.website == 'true' && steps.ownership.outputs.managed == 'true'
+        env:
+          BRANCH_NAME: ${{ env.BRANCH_NAME }}
+        run: |
+          # Legacy CD intentionally does not deploy this website (daodaoedu/daodao#563).
+          {
+            echo "### Website 交由 managed 發布"
+            echo ""
+            echo "這次有 website 變更，但 \`$BRANCH_NAME\` 的網站由 Blog managed release 管理，本 workflow 不會部署 website。"
+            echo "CD 結束後由 [Website managed sync](https://github.com/daodaoedu/daodao-f2e/actions/workflows/website-managed-sync.yml) 觸發 managed 發布；網站版本看 \`/blog-release.json\` 的 \`frontend_sha\`。"
+          } >> "$GITHUB_STEP_SUMMARY"
 
   # ===== Docker 映像構建階段 - Website =====
   build-website:
     runs-on: ubuntu-latest
+    timeout-minutes: 45
     needs: detect-changes
     # 只在 CI 成功或手動強制部署時執行，且 website 有變更
     if: ${{ github.repository == 'daodaoedu/daodao-f2e' && ((github.event_name == 'workflow_run' && github.event.workflow_run.head_repository.full_name == github.repository && github.event.workflow_run.head_repository.fork == false && github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.event != 'pull_request') || (github.event_name == 'workflow_dispatch' && inputs.force_deploy == true)) && needs.detect-changes.outputs.build-website == 'true' && needs.detect-changes.outputs.legacy-website == 'true' }}
@@ -160,6 +205,19 @@ jobs:
         with:
           fetch-depth: 1
           ref: ${{ env.BRANCH_NAME }}
+
+      - name: Record actual website source revision
+        id: website-source
+        run: |
+          actual_sha=$(git rev-parse HEAD)
+          echo "Actual website frontend SHA: $actual_sha"
+          echo "Website trigger/image tag SHA: $COMMIT_SHA"
+          echo "frontend-sha=$actual_sha" >> "$GITHUB_OUTPUT"
+          {
+            echo '### Website build source'
+            echo "Actual frontend checkout SHA: $actual_sha"
+            echo "Trigger/image tag SHA: $COMMIT_SHA"
+          } >> "$GITHUB_STEP_SUMMARY"
 
       - name: Set up Node.js
         uses: actions/setup-node@v4
@@ -200,7 +258,7 @@ jobs:
           BRANCH="${{ env.BRANCH_NAME }}"
           echo "Creating environment files for branch: $BRANCH"
 
-          if [ "$BRANCH" = "main" ] || [ "$BRANCH" = "prod" ]; then
+          if [ "$BRANCH" = "main" ]; then
             echo "Using PROD environment"
             echo "${{ secrets.ENV_PROD }}" > .env
           else
@@ -213,7 +271,7 @@ jobs:
 
       - name: Select dev Blog draft preview
         id: blog-preview
-        if: (env.BRANCH_NAME == 'dev' && vars.BLOG_DEV_PREVIEW_CONTENT_SHA != '') || (env.BRANCH_NAME == 'prod' && vars.BLOG_PROD_CONTENT_SHA != '')
+        if: (env.BRANCH_NAME == 'dev' && vars.BLOG_DEV_PREVIEW_CONTENT_SHA != '') || (env.BRANCH_NAME == 'main' && vars.BLOG_PROD_CONTENT_SHA != '')
         env:
           BLOG_DEV_PREVIEW_CONTENT_SHA: ${{ vars.BLOG_DEV_PREVIEW_CONTENT_SHA }}
           BLOG_PROD_CONTENT_SHA: ${{ vars.BLOG_PROD_CONTENT_SHA }}
@@ -239,7 +297,7 @@ jobs:
         if: steps.blog-preview.outputs.enabled == 'true'
         env:
           BLOG_DEV_PREVIEW_CONTENT_SHA: ${{ env.BRANCH_NAME == 'dev' && steps.blog-preview.outputs.content-sha || '' }}
-          BLOG_PROD_CONTENT_SHA: ${{ env.BRANCH_NAME == 'prod' && steps.blog-preview.outputs.content-sha || '' }}
+          BLOG_PROD_CONTENT_SHA: ${{ env.BRANCH_NAME == 'main' && steps.blog-preview.outputs.content-sha || '' }}
           BLOG_PROD_APPROVALS: ${{ vars.BLOG_PROD_APPROVALS }}
         run: python3 .github/scripts/blog-dev-preview.py prepare
 
@@ -255,7 +313,7 @@ jobs:
           BRANCH="${{ env.BRANCH_NAME }}"
           echo "Building for branch: $BRANCH"
 
-          if [ "$BRANCH" = "main" ] || [ "$BRANCH" = "prod" ]; then
+          if [ "$BRANCH" = "main" ]; then
             echo "IMAGE_TAG=prod" >> $GITHUB_ENV
             echo "NODE_ENV=production" >> $GITHUB_ENV
             echo "image-tag=prod" >> $GITHUB_OUTPUT
@@ -334,6 +392,7 @@ jobs:
   # ===== Docker 映像構建階段 - Product =====
   build-product:
     runs-on: ubuntu-latest
+    timeout-minutes: 45
     needs: detect-changes
     # 只在 CI 成功或手動強制部署時執行，且 product 有變更
     if: ${{ github.repository == 'daodaoedu/daodao-f2e' && ((github.event_name == 'workflow_run' && github.event.workflow_run.head_repository.full_name == github.repository && github.event.workflow_run.head_repository.fork == false && github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.event != 'pull_request') || (github.event_name == 'workflow_dispatch' && inputs.force_deploy == true)) && needs.detect-changes.outputs.build-product == 'true' }}
@@ -386,7 +445,7 @@ jobs:
           BRANCH="${{ env.BRANCH_NAME }}"
           echo "Creating environment files for branch: $BRANCH"
 
-          if [ "$BRANCH" = "main" ] || [ "$BRANCH" = "prod" ]; then
+          if [ "$BRANCH" = "main" ]; then
             echo "Using PROD environment"
             echo "${{ secrets.ENV_PROD }}" > .env
           else
@@ -409,7 +468,7 @@ jobs:
           BRANCH="${{ env.BRANCH_NAME }}"
           echo "Building for branch: $BRANCH"
 
-          if [ "$BRANCH" = "main" ] || [ "$BRANCH" = "prod" ]; then
+          if [ "$BRANCH" = "main" ]; then
             echo "IMAGE_TAG=prod" >> $GITHUB_ENV
             echo "NODE_ENV=production" >> $GITHUB_ENV
             echo "image-tag=prod" >> $GITHUB_OUTPUT
@@ -497,11 +556,15 @@ jobs:
     timeout-minutes: 20
     outputs:
       website: ${{ steps.ownership.outputs.website }}
+      dev-branch: ${{ steps.ownership.outputs.dev }}
       controlled-branch: ${{ steps.ownership.outputs.controlled }}
+      product: ${{ needs.build-product.result == 'success' }}
+    permissions:
+      contents: write
     steps:
       - name: Checkout trusted workflow ownership helper
         id: ownership-source
-        if: env.BRANCH_NAME == 'prod'
+        if: env.BRANCH_NAME == 'dev' || env.BRANCH_NAME == 'main'
         uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
           ref: ${{ github.workflow_sha }}
@@ -511,15 +574,16 @@ jobs:
         id: ownership
         env:
           BRANCH_NAME: ${{ env.BRANCH_NAME }}
+          BLOG_DEV_RELEASE_MANAGED: ${{ vars.BLOG_DEV_RELEASE_MANAGED }}
           BLOG_PROD_RELEASE_MANAGED: ${{ vars.BLOG_PROD_RELEASE_MANAGED }}
           REQUESTED: ${{ needs.build-website.result == 'success' }}
         run: |
-          # Job vars are snapshots, not a live lease. Set production ownership and drain old CD before cutover.
-          if [ "$BRANCH_NAME" = "prod" ]; then
+          # Job vars are snapshots, not a live lease. Set managed ownership and drain old CD before each channel cutover.
+          if [ "$BRANCH_NAME" = "dev" ] || [ "$BRANCH_NAME" = "main" ]; then
             python3 .github/scripts/blog-cd-ownership.py --branch "$BRANCH_NAME" --requested "$REQUESTED"
           else
             # Other channels retain their legacy ownership decision.
-            printf 'website=%s\ndev=false\nmanaged=false\ncontrolled=false\n' "$REQUESTED" >> "$GITHUB_OUTPUT"
+            printf 'website=%s\ndev=false\nmanaged=false\n' "$REQUESTED" >> "$GITHUB_OUTPUT"
           fi
 
       - name: Debug - Check secrets
@@ -541,11 +605,15 @@ jobs:
 
       - name: Set up SSH
         if: ${{ steps.ownership.outputs.website == 'true' || needs.build-product.result == 'success' }}
+        uses: webfactory/ssh-agent@dc588b651fe13675774614f8e6a936a468676387 # v0.9.0
+        with:
+          ssh-private-key: ${{ secrets.LINODE_SSH_PRIVATE_KEY }}
+
+      - name: Add Linode to known_hosts
+        if: ${{ steps.ownership.outputs.website == 'true' || needs.build-product.result == 'success' }}
         run: |
           mkdir -p ~/.ssh
-          echo "${{ secrets.LINODE_SSH_PRIVATE_KEY }}" > ~/.ssh/id_rsa
-          chmod 600 ~/.ssh/id_rsa
-          ssh-keyscan -H ${{ secrets.LINODE_INSTANCE_IP }} >> ~/.ssh/known_hosts
+          ssh-keyscan -H "${{ secrets.LINODE_INSTANCE_IP }}" >> ~/.ssh/known_hosts
 
       - name: Create environment files on Linode
         if: ${{ steps.ownership.outputs.website == 'true' || needs.build-product.result == 'success' }}
@@ -577,6 +645,7 @@ jobs:
           DEPLOY_WEBSITE: ${{ steps.ownership.outputs.website }}
           DEPLOY_PRODUCT: ${{ needs.build-product.result == 'success' }}
           DOCKER_HUB_USERNAME: ${{ secrets.DOCKER_HUB_USERNAME }}
+          DOCKER_HUB_ACCESS_TOKEN: ${{ secrets.DOCKER_HUB_ACCESS_TOKEN }}
           GIT_HUB_USERNAME: ${{ secrets.GIT_HUB_USERNAME }}
           GIT_HUB_ACCESS_TOKEN: ${{ secrets.GIT_HUB_ACCESS_TOKEN }}
           GITHUB_REPOSITORY: ${{ github.repository }}
@@ -590,8 +659,18 @@ jobs:
             export COMPOSE_FILE=docker-compose.yaml
             export APP_ENV=${APP_ENV}
             export DOCKER_HUB_USERNAME=${DOCKER_HUB_USERNAME}
+            export DOCKER_HUB_ACCESS_TOKEN=${DOCKER_HUB_ACCESS_TOKEN}
             export IMAGE_TAG=${IMAGE_TAG}
             export COMMIT_SHA=${COMMIT_SHA}
+
+            if [ -z "\$COMMIT_SHA" ]; then
+              echo "❌ COMMIT_SHA is empty, aborting deployment"
+              exit 1
+            fi
+            if [ -z "\$IMAGE_TAG" ]; then
+              echo "❌ IMAGE_TAG is empty, aborting deployment"
+              exit 1
+            fi
 
             echo "=== Starting deployment for \$APP_ENV environment ==="
 
@@ -646,6 +725,9 @@ jobs:
             fi
 
             echo "✅ Using environment file: \${ENV_FILE}"
+
+            # ===== 登入 Docker Hub =====
+            echo "\${DOCKER_HUB_ACCESS_TOKEN}" | docker login -u "\${DOCKER_HUB_USERNAME}" --password-stdin
 
             # ===== 部署 Website =====
             if [ "${DEPLOY_WEBSITE}" = "true" ]; then
@@ -736,11 +818,14 @@ jobs:
     timeout-minutes: 10
     steps:
       - name: Set up SSH
+        uses: webfactory/ssh-agent@dc588b651fe13675774614f8e6a936a468676387 # v0.9.0
+        with:
+          ssh-private-key: ${{ secrets.LINODE_SSH_PRIVATE_KEY }}
+
+      - name: Add Linode to known_hosts
         run: |
           mkdir -p ~/.ssh
-          echo "${{ secrets.LINODE_SSH_PRIVATE_KEY }}" > ~/.ssh/id_rsa
-          chmod 600 ~/.ssh/id_rsa
-          ssh-keyscan -H ${{ secrets.LINODE_INSTANCE_IP }} >> ~/.ssh/known_hosts
+          ssh-keyscan -H "${{ secrets.LINODE_INSTANCE_IP }}" >> ~/.ssh/known_hosts
 
       - name: Set Environment Variables
         run: |
@@ -827,11 +912,91 @@ jobs:
             echo '=== Deployment Verification Complete ==='
           ENDSSH
 
+  update-product-deploy-ref:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    needs: [deploy, verify]
+    if: ${{ always() && ((github.event_name == 'workflow_run' && github.event.workflow_run.head_branch == 'main') || (github.event_name == 'workflow_dispatch' && github.ref_name == 'main')) && needs.deploy.result == 'success' && needs.deploy.outputs.product == 'true' && needs.verify.result == 'success' }}
+    permissions:
+      contents: write
+    steps:
+      - name: Record the verified Product revision independently
+        env:
+          GH_TOKEN: ${{ github.token }}
+          COMMIT_SHA: ${{ env.COMMIT_SHA }}
+        run: |
+          set -euo pipefail
+          [[ "$COMMIT_SHA" =~ ^[a-f0-9]{40}$ ]] || exit 1
+          response=$(mktemp)
+          trap 'rm -f "$response"' EXIT
+          endpoint=https://api.github.com/repos/daodaoedu/daodao-f2e/git/refs/deploy/main-product
+          status=$(curl --silent --show-error --output "$response" --write-out '%{http_code}' \
+            -H "Authorization: Bearer $GH_TOKEN" -H 'Accept: application/vnd.github+json' "$endpoint")
+          case "$status" in
+            200)
+              gh api --method PATCH repos/daodaoedu/daodao-f2e/git/refs/deploy/main-product \
+                -f sha="$COMMIT_SHA" -F force=false
+              ;;
+            404)
+              gh api --method POST repos/daodaoedu/daodao-f2e/git/refs \
+                -f ref=refs/deploy/main-product -f sha="$COMMIT_SHA"
+              ;;
+            *) echo 'Unable to read Product deployment reference' >&2; exit 1 ;;
+          esac
+
+  # ===== 更新部署參照點（獨立 job，避免 race condition）=====
+  update-deploy-ref:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    needs: [detect-changes, deploy, verify]
+    # 僅在 deploy 成功且 verify 成功（或被跳過但非失敗）時更新；避免部分部署失敗卻前移 ref 導致下次增量檢測遺漏
+    if: ${{ always() && needs.deploy.result == 'success' && needs.verify.result != 'failure' && needs.verify.result != 'cancelled' && (needs.deploy.outputs.controlled-branch != 'true' || needs.detect-changes.outputs.build-website != 'true' || needs.deploy.outputs.website == 'true') }}
+    permissions:
+      contents: write
+    steps:
+      - name: Update deploy ref
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          BRANCH_NAME: ${{ env.BRANCH_NAME }}
+          COMMIT_SHA: ${{ env.COMMIT_SHA }}
+          REPO: ${{ github.repository }}
+        run: |
+          if [ -z "${COMMIT_SHA}" ]; then
+            echo "❌ COMMIT_SHA is empty, refusing to update deploy ref"
+            exit 1
+          fi
+          if [ -z "${BRANCH_NAME}" ]; then
+            echo "❌ BRANCH_NAME is empty, refusing to update deploy ref"
+            exit 1
+          fi
+          ref="refs/deploy/${BRANCH_NAME}"
+          sha="${COMMIT_SHA}"
+
+          # 用 GitHub API 更新 ref（不用 git push，避免觸發 workflow 無限迴圈）
+          # 先嘗試 PATCH（ref 已存在），失敗就 POST 建立
+          http_code=$(curl -s -o /dev/null -w "%{http_code}" -X PATCH \
+            -H "Authorization: token ${GITHUB_TOKEN}" \
+            -H "Accept: application/vnd.github+json" \
+            "https://api.github.com/repos/${REPO}/git/refs/${ref}" \
+            -d "{\"sha\":\"${sha}\"}")
+
+          if [ "$http_code" = "404" ]; then
+            curl -s -X POST \
+              -H "Authorization: token ${GITHUB_TOKEN}" \
+              -H "Accept: application/vnd.github+json" \
+              "https://api.github.com/repos/${REPO}/git/refs" \
+              -d "{\"ref\":\"${ref}\",\"sha\":\"${sha}\"}" || echo "⚠️  Failed to create ref (may need write permission)"
+          fi
+
+          echo "✅ Updated deploy ref ${ref} → ${sha}"
+
   # ===== Discord 通知 =====
   notify:
     runs-on: ubuntu-latest
-    needs: [detect-changes, build-website, build-product, deploy, verify]
-    if: always()
+    timeout-minutes: 5
+    needs: [detect-changes, build-website, build-product, deploy, verify, update-deploy-ref]
+    # PR 的 CI 完成也會觸發本 workflow，但 detect-changes 會被跳過；這時不需要通知，也不必多起一台 runner
+    if: ${{ always() && needs.detect-changes.result != 'skipped' }}
     steps:
       - name: Send Discord Notification
         run: |
@@ -845,8 +1010,11 @@ jobs:
           CURRENT_TIME=$(date -u +"%Y-%m-%dT%H:%M:%SZ")
 
           BUILD_WEBSITE_STATUS="${{ needs.build-website.result }}"
-          DEPLOY_WEBSITE_SELECTED="${{ needs.deploy.outputs.website }}"
           BUILD_PRODUCT_STATUS="${{ needs.build-product.result }}"
+          DEV_CHANNEL="${{ needs.deploy.outputs.dev-branch }}"
+          DEPLOY_WEBSITE_SELECTED="${{ needs.deploy.outputs.website }}"
+          WEBSITE_REQUESTED="${{ needs.detect-changes.outputs.build-website }}"
+          WEBSITE_MANAGED="${{ needs.detect-changes.outputs.managed-website }}"
           DEPLOY_STATUS="${{ needs.deploy.result }}"
           VERIFY_STATUS="${{ needs.verify.result || 'skipped' }}"
 
@@ -879,7 +1047,7 @@ jobs:
 
           # 構建部署應用列表
           DEPLOYED_APPS=""
-          if [ "$BUILD_WEBSITE_STATUS" == "success" ] && [ "$DEPLOY_WEBSITE_SELECTED" == "true" ]; then
+          if [ "$BUILD_WEBSITE_STATUS" == "success" ] && { [ "$DEV_CHANNEL" != "true" ] || [ "$DEPLOY_WEBSITE_SELECTED" == "true" ]; }; then
             DEPLOYED_APPS="Website"
           fi
           if [ "$BUILD_PRODUCT_STATUS" == "success" ]; then
@@ -887,6 +1055,15 @@ jobs:
               DEPLOYED_APPS="$DEPLOYED_APPS, Product"
             else
               DEPLOYED_APPS="Product"
+            fi
+          fi
+          if [ "$WEBSITE_REQUESTED" == "true" ] && [ "$WEBSITE_MANAGED" == "true" ]; then
+            # Not deployed here: Website managed sync dispatches it after this run.
+            HANDOFF="Website → managed 發布（Website managed sync）"
+            if [ -n "$DEPLOYED_APPS" ]; then
+              DEPLOYED_APPS="$DEPLOYED_APPS; $HANDOFF"
+            else
+              DEPLOYED_APPS="$HANDOFF"
             fi
           fi
 

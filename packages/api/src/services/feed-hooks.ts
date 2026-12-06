@@ -21,8 +21,9 @@ export type ApiMoodType = "give_up" | "frustrated" | "bored" | "neutral" | "good
 export interface IShowcaseCheckIn {
   id: string;
   checkin_date: string;
-  mood: ApiMoodType;
-  note: string;
+  /** 沒選心情的打卡為 null，不可當成「普通」顯示 */
+  mood: ApiMoodType | null;
+  note: string | null;
   tags: string[];
   image_urls: string[];
   created_at: string;
@@ -75,6 +76,8 @@ export interface IFeedParams {
   keyword?: string;
   tags?: string[];
   type?: "all" | "practice" | "checkin";
+  /** 空間篩選（多選取聯集）：personal | challenge | cohort:<cohortId> */
+  spaces?: string[];
 }
 
 // ============================================================================
@@ -96,14 +99,18 @@ interface AIFeedResponse {
 // Hook
 // ============================================================================
 
-export function useFeed(params: IFeedParams) {
+export function useFeed(params: IFeedParams | null) {
   const getKey = (pageIndex: number, previousPageData: AIFeedResponse | null) => {
+    if (!params) return null;
     if (previousPageData && !previousPageData.pagination?.hasNext) return null;
 
     const searchParams = new URLSearchParams();
     if (params.keyword) searchParams.set("keyword", params.keyword);
     if (params.tags?.length) {
       for (const tag of params.tags) searchParams.append("tags", tag);
+    }
+    if (params.spaces?.length) {
+      for (const space of params.spaces) searchParams.append("spaces", space);
     }
     if (params.type && params.type !== "all") {
       searchParams.set("type", params.type);

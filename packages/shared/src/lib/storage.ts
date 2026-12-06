@@ -19,6 +19,8 @@ export enum StorageEnum {
   OAuthNonce = "OAuthNonce",
   /** 用於存儲手動建立實踐表單草稿的 sessionStorage */
   ManualPracticeDraft = "ManualPracticeDraft",
+  /** 四步驟實踐建立精靈（#141）草稿的 sessionStorage；欄位結構與舊版不相容故另開 key */
+  PracticeWizardDraft = "PracticeWizardDraft",
   /** 用於存儲 Action Maker 流程進度的 sessionStorage */
   ActionMaker = "ActionMaker",
   /** 用於跨 tab 通知 OAuth 完成（Android Chrome Custom Tab 場景） */
@@ -27,10 +29,13 @@ export enum StorageEnum {
   HomeFeedAnchor = "HomeFeedAnchor",
   /** 用於記錄註冊來源流程 */
   RegistrationFlow = "RegistrationFlow",
-  /** 用於記錄新手任務面板是否收合的 sessionStorage */
-  TaskGuideCollapsed = "TaskGuideCollapsed",
   /** 用於記錄 PWA 安裝橫幅被關閉的時間點的 localStorage */
   PwaInstallDismissedAt = "PwaInstallDismissedAt",
+  /** 用於記錄燈塔側邊欄是否收合的 localStorage */
+  LighthouseSidebarCollapsed = "LighthouseSidebarCollapsed",
+  /** 用於記錄聊天室置頂 banner 被收起的狀態 { [roomId]: lastSeenPinnedMessageId } */
+  ChatPinBannerDismissed = "ChatPinBannerDismissed",
+  PracticeExpectationHintSeen = "PracticeExpectationHintSeen",
 }
 
 const mapStorageKeyToStorageType: Record<StorageEnum, StorageType> = {
@@ -39,12 +44,15 @@ const mapStorageKeyToStorageType: Record<StorageEnum, StorageType> = {
   Whitelist: "localStorage",
   OAuthNonce: "localStorage",
   ManualPracticeDraft: "sessionStorage",
+  PracticeWizardDraft: "sessionStorage",
   ActionMaker: "sessionStorage",
   AuthSignal: "localStorage",
   HomeFeedAnchor: "sessionStorage",
   RegistrationFlow: "localStorage",
-  TaskGuideCollapsed: "sessionStorage",
   PwaInstallDismissedAt: "localStorage",
+  LighthouseSidebarCollapsed: "localStorage",
+  ChatPinBannerDismissed: "localStorage",
+  PracticeExpectationHintSeen: "localStorage",
 };
 
 export interface StorageInstance<T> {
@@ -57,14 +65,35 @@ export function getStorageKey(key: StorageEnum): string {
   return `_${key.toLowerCase()}`;
 }
 
+/** List nonempty scopes for this key in its configured browser storage. */
+export function getStorageScopes(key: StorageEnum): string[] {
+  if (typeof window === "undefined") return [];
+  try {
+    const storage =
+      mapStorageKeyToStorageType[key] === "localStorage" ? localStorage : sessionStorage;
+    const prefix = `${getStorageKey(key)}:`;
+    const scopes: string[] = [];
+    for (let index = 0; index < storage.length; index += 1) {
+      const storedKey = storage.key(index);
+      if (storedKey?.startsWith(prefix) && storedKey.length > prefix.length) {
+        scopes.push(storedKey.slice(prefix.length));
+      }
+    }
+    return scopes;
+  } catch {
+    return [];
+  }
+}
+
 /**
  * 獲取指定 key 的 storage 實例
  * @param key StorageEnum 中的 key
+ * @param scope Optional independent entry under the same storage key
  * @returns Storage 實例，包含 set、get、remove 方法
  */
-export function getStorage<T>(key: StorageEnum): StorageInstance<T> {
+export function getStorage<T>(key: StorageEnum, scope?: string): StorageInstance<T> {
   const storageType = mapStorageKeyToStorageType[key];
-  const storageKey = getStorageKey(key);
+  const storageKey = scope ? `${getStorageKey(key)}:${scope}` : getStorageKey(key);
 
   if (typeof window === "undefined") {
     return {

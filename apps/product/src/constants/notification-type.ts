@@ -1,4 +1,8 @@
 export const NotificationType = {
+  wishLinked: "wish-linked",
+  roadmapShipped: "roadmap-shipped",
+  cohortInvitation: "cohort-invitation",
+  cohortMemberRemoved: "cohort-member-removed",
   reaction: "reaction",
   comment: "comment",
   commentReply: "comment-reply",
@@ -16,6 +20,8 @@ export const NotificationType = {
   buddyRequest: "buddy-request",
   buddyRequestFollower: "buddy-request-follower",
   buddyAccepted: "buddy-accepted",
+  feedbackReplied: "feedback-replied",
+  chatMessage: "chat-message",
 } as const;
 
 export type NotificationTypeType = (typeof NotificationType)[keyof typeof NotificationType];

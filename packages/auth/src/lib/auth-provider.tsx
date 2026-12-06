@@ -3,17 +3,19 @@
 import {
   logout as apiLogout,
   refreshToken as apiRefreshToken,
+  FeatureFlagSessionContext,
   getAuthMe,
   unauthorizedHandler,
 } from "@daodao/api";
 import { usePathname } from "@daodao/i18n/navigation";
 import { routing } from "@daodao/i18n/routing";
-import { getStorage, getStorageKey, StorageEnum } from "@daodao/shared";
-import { createContext, useCallback, useContext, useEffect, useMemo, useState } from "react";
+import { clearBlogSourceContext, getStorage, getStorageKey, StorageEnum } from "@daodao/shared";
+import { createContext, useCallback, useContext, useEffect, useId, useMemo, useState } from "react";
 import { LoginDialog } from "../components/login-dialog";
 import type { AuthContextValue, StoredUser } from "../types";
 import { initiateOAuthLogin } from "./auth-client";
 import { DEFAULT_REDIRECT_URL } from "./auth-constants";
+import { classifySessionResponse } from "./session-response";
 
 const AuthContext = createContext<AuthContextValue | undefined>(undefined);
 
@@ -199,9 +201,12 @@ export const AuthProvider = ({
   emailVerificationPath,
   onEmailUnverified,
 }: AuthProviderProps) => {
+  const featureFlagProviderId = useId();
+  const [featureFlagSessionRevision, setFeatureFlagSessionRevision] = useState(0);
   const [user, setUser] = useState<StoredUser | null>(null);
   const [isAuthenticated, setIsAuthenticated] = useState(false);
   const [isLoading, setIsLoading] = useState(true);
+  const [authCheckUnavailable, setAuthCheckUnavailable] = useState(false);
   const [isTemporary, setIsTemporary] = useState(false);
   const [isEmailVerified, setIsEmailVerified] = useState(true); // 預設為 true，避免閃爍
   const [roles, setRoles] = useState<string[]>([]);
@@ -210,6 +215,7 @@ export const AuthProvider = ({
   const [loginDialogRedirectUrl, setLoginDialogRedirectUrl] = useState<string | undefined>();
   const [loginDialogSource, setLoginDialogSource] = useState<"website" | "app" | undefined>();
   const [loginDialogDismissible, setLoginDialogDismissible] = useState(true);
+  const [loginDialogTitle, setLoginDialogTitle] = useState<string | undefined>();
   const userInfoStorage = useMemo(() => getStorage<StoredUser>(StorageEnum.UserInfo), []);
   const pathname = usePathname();
 
@@ -218,6 +224,8 @@ export const AuthProvider = ({
    * 統一處理使用者狀態清除邏輯
    */
   const clearAuthState = useCallback(() => {
+    setFeatureFlagSessionRevision((revision) => revision + 1);
+    setAuthCheckUnavailable(false);
     setUser(null);
     setIsAuthenticated(false);
     userInfoStorage.remove();
@@ -238,6 +246,8 @@ export const AuthProvider = ({
    */
   const setAuthState = useCallback(
     (storedUser: StoredUser) => {
+      setFeatureFlagSessionRevision((revision) => revision + 1);
+      setAuthCheckUnavailable(false);
       setUser(storedUser);
       setIsAuthenticated(true);
       userInfoStorage.set(storedUser);
@@ -254,9 +264,11 @@ export const AuthProvider = ({
       setIsLoading(true);
       const response = await getAuthMe();
 
-      if (response.data?.data?.user) {
+      const sessionStatus = classifySessionResponse(response.response.status, response.data);
+      if (sessionStatus === "authenticated" && response.data?.data?.user) {
         const userData = response.data.data.user;
         const temporary = response.data.data.isTemporary ?? false;
+        if (!temporary) clearBlogSourceContext({ authenticated: true });
         const emailVerified = userData.email_verified ?? false;
 
         setIsTemporary(temporary);
@@ -278,21 +290,19 @@ export const AuthProvider = ({
           permissions: userPermissions,
         };
         setAuthState(storedUser);
-      } else {
-        // 未登入或 Token 無效
+      } else if (sessionStatus === "unauthorized") {
+        // Only an explicit 401 invalidates the session; an outage must not clear cookies.
         clearAuthState();
         setIsTemporary(false);
         setIsEmailVerified(true); // 重置為 true
         setRoles([]);
         setPermissions([]);
+      } else {
+        setAuthCheckUnavailable(true);
       }
     } catch (error) {
       console.error("Failed to check auth status:", error);
-      clearAuthState();
-      setIsTemporary(false);
-      setIsEmailVerified(true); // 重置為 true
-      setRoles([]);
-      setPermissions([]);
+      setAuthCheckUnavailable(true);
     } finally {
       setIsLoading(false);
     }
@@ -362,6 +372,7 @@ export const AuthProvider = ({
       if (e.key === getStorageKey(StorageEnum.UserInfo)) {
         const newUserInfo = userInfoStorage.get();
         if (newUserInfo) {
+          setFeatureFlagSessionRevision((revision) => revision + 1);
           setUser(newUserInfo);
           setIsAuthenticated(true);
           setRoles(newUserInfo.roles ?? []);
@@ -406,7 +417,7 @@ export const AuthProvider = ({
     }
 
     // 如果還在載入中，不進行檢查
-    if (isLoading) {
+    if (isLoading || authCheckUnavailable) {
       return;
     }
 
@@ -432,6 +443,7 @@ export const AuthProvider = ({
     pathname,
     isAuthenticated,
     isLoading,
+    authCheckUnavailable,
     publicPattern,
     protectedPattern,
     defaultProtected,
@@ -533,7 +545,12 @@ export const AuthProvider = ({
    * 開啟登入 Dialog
    */
   const openLoginDialog = useCallback(
-    (options?: { redirectUrl?: string; source?: "website" | "app"; dismissible?: boolean }) => {
+    (options?: {
+      redirectUrl?: string;
+      source?: "website" | "app";
+      dismissible?: boolean;
+      title?: string;
+    }) => {
       if (options?.redirectUrl) {
         setLoginDialogRedirectUrl(options.redirectUrl);
       } else {
@@ -549,6 +566,7 @@ export const AuthProvider = ({
       } else {
         setLoginDialogDismissible(true);
       }
+      setLoginDialogTitle(options?.title);
       setIsLoginDialogOpen(true);
     },
     []
@@ -597,6 +615,7 @@ export const AuthProvider = ({
    * 使用統一的 API 服務登出
    */
   const logout = useCallback(async () => {
+    clearBlogSourceContext({ authenticated: false });
     try {
       await apiLogout();
     } catch (error) {
@@ -632,6 +651,7 @@ export const AuthProvider = ({
       user,
       isAuthenticated,
       isLoading,
+      authCheckUnavailable,
       isTemporary,
       isEmailVerified,
       login,
@@ -650,6 +670,7 @@ export const AuthProvider = ({
       user,
       isAuthenticated,
       isLoading,
+      authCheckUnavailable,
       isTemporary,
       isEmailVerified,
       login,
@@ -668,7 +689,15 @@ export const AuthProvider = ({
 
   return (
     <AuthContext.Provider value={value}>
-      {children}
+      <FeatureFlagSessionContext.Provider
+        value={
+          isLoading || authCheckUnavailable
+            ? null
+            : `${featureFlagProviderId}:${featureFlagSessionRevision}:${user?.id ?? "guest"}`
+        }
+      >
+        {children}
+      </FeatureFlagSessionContext.Provider>
       <LoginDialog
         open={isLoginDialogOpen}
         onOpenChange={setIsLoginDialogOpen}
@@ -676,6 +705,7 @@ export const AuthProvider = ({
         source={loginDialogSource}
         onLogin={handleGoogleLogin}
         dismissible={loginDialogDismissible}
+        title={loginDialogTitle}
       />
     </AuthContext.Provider>
   );

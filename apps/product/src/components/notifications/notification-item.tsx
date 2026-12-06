@@ -1,6 +1,7 @@
 "use client";
 
 import { ArrowRightOutlineSvg, MoreSvg } from "@daodao/assets";
+import favicon256Png from "@daodao/assets/images/brand/favicon256.png";
 import { useTranslations } from "@daodao/i18n";
 import { Avatar, AvatarFallback, AvatarImage } from "@daodao/ui/components/avatar";
 import { Button } from "@daodao/ui/components/button";
@@ -16,6 +17,7 @@ import { Check, X } from "lucide-react";
 import type React from "react";
 import type { NotificationTypeType } from "@/constants/notification-type";
 import { NotificationType } from "@/constants/notification-type";
+import { getUserProfilePath } from "@/utils/notification-link";
 
 // ============================================================================
 // Types
@@ -40,6 +42,10 @@ export interface INotificationData {
   practice?: INotificationPractice;
   /** 留言內容或打卡內容 */
   content?: string;
+  entityTitle?: string;
+  cohortName?: string;
+  message?: string;
+  hasDestination?: boolean;
   /** 反應 emoji */
   reaction?: string;
   /** 連結初衷（connect 類型專用） */
@@ -52,6 +58,8 @@ export interface INotificationData {
   connectionRequestId?: string;
   /** 快速操作用的 buddyRequestId */
   buddyRequestId?: string;
+  chatNotificationKind?: "mention" | "general";
+  chatRoomName?: string;
 }
 
 export interface NotificationItemProps {
@@ -98,6 +106,22 @@ function NotificationText({ notification }: { notification: INotificationData })
     ) : null;
   const practiceName = practice ? <span className="font-semibold">「{practice.name}」</span> : null;
 
+  if (type === NotificationType.cohortInvitation || type === NotificationType.cohortMemberRemoved) {
+    const isInvitation = type === NotificationType.cohortInvitation;
+    let text: string;
+    const cohortName = notification.cohortName?.trim();
+    const message = notification.message?.trim();
+    if (cohortName) {
+      text = t(isInvitation ? "cohort_invitation" : "cohort_removed", {
+        name: actor.name,
+        title: cohortName,
+      });
+    } else {
+      text = message || t(isInvitation ? "cohort_invitation_fallback" : "cohort_removed_fallback");
+    }
+    return <p className="text-sm leading-5 line-clamp-2">{text}</p>;
+  }
+
   if (type === NotificationType.reaction) {
     return (
       <p className="text-sm leading-5 line-clamp-2">
@@ -140,6 +164,18 @@ function NotificationText({ notification }: { notification: INotificationData })
             ：<span className="font-semibold">{content}</span>
           </>
         )}
+      </p>
+    );
+  }
+
+  if (type === NotificationType.chatMessage) {
+    const actionKey =
+      notification.chatNotificationKind === "mention"
+        ? "chat_message_mention"
+        : "chat_message_general";
+    return (
+      <p className="text-sm leading-5 line-clamp-2">
+        {name} {t(actionKey, { roomName: notification.chatRoomName || t("group_chat") })}
       </p>
     );
   }
@@ -263,6 +299,28 @@ function NotificationText({ notification }: { notification: INotificationData })
     );
   }
 
+  if (type === NotificationType.wishLinked || type === NotificationType.roadmapShipped) {
+    return (
+      <p className="text-sm leading-5 line-clamp-2">
+        {t(type === NotificationType.wishLinked ? "wish_linked" : "roadmap_shipped", {
+          title: notification.entityTitle?.trim() || t("related_roadmap_item"),
+        })}
+      </p>
+    );
+  }
+  if (type === NotificationType.feedbackReplied) {
+    return (
+      <p className="text-sm leading-5 line-clamp-2">
+        {t("feedback_replied", {
+          title: notification.entityTitle?.trim() || t("related_bug_report"),
+        })}
+      </p>
+    );
+  }
+  if (notification.message?.trim()) {
+    return <p className="text-sm leading-5 line-clamp-2">{notification.message.trim()}</p>;
+  }
+
   // 未知類型的通用 fallback，避免通知卡片顯示空白
   return (
     <p className="text-sm leading-5 truncate">
@@ -328,6 +386,7 @@ function NotificationRightAction({
     );
   }
 
+  if (notification.hasDestination === false) return null;
   return <ArrowRightOutlineSvg className="shrink-0 size-6 text-text-dark" />;
 }
 
@@ -342,7 +401,9 @@ export function NotificationItem({
   onClick,
 }: NotificationItemProps) {
   const { actor, time, isRead } = notification;
-  const actorProfileLink = actor.customId || actor.id;
+  // 團隊回覆錯誤回報：以島島團隊身分顯示，不連到任何個人頁（daodao#451）
+  const isTeamNotification = notification.type === NotificationType.feedbackReplied;
+  const actorProfileLink = isTeamNotification ? null : getUserProfilePath(actor);
 
   const isClickable =
     notification.type !== NotificationType.connect &&
@@ -378,9 +439,16 @@ export function NotificationItem({
       {!isRead && <div className="absolute left-3 top-3.5 size-1.5 rounded-full bg-[#FF6E0B]" />}
 
       {/* 頭像 */}
-      {actorProfileLink ? (
+      {isTeamNotification ? (
+        <Avatar className="size-[60px] shrink-0">
+          <AvatarImage src={favicon256Png.src} alt={actor.name} />
+          <AvatarFallback className="text-base font-medium text-text-dark">
+            {actor.name.slice(0, 1)}
+          </AvatarFallback>
+        </Avatar>
+      ) : actorProfileLink ? (
         <CustomLink
-          href={`/users/${actorProfileLink}`}
+          href={actorProfileLink}
           className="shrink-0"
           onClick={(e) => e.stopPropagation()}
         >

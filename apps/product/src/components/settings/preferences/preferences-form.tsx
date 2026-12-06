@@ -12,15 +12,14 @@ import { zodResolver } from "@hookform/resolvers/zod";
 import { useEffect, useMemo, useState } from "react";
 import { useForm } from "react-hook-form";
 import { mutate } from "swr";
-import {
-  applyOnboardingUpdateFromResponse,
-  refreshOnboardingStatus,
-} from "@/components/task-guide/onboarding-progress-context";
+import { useServerErrorMessage } from "@/lib/server-error/use-server-error-message";
 import { PreferenceSection } from "./preference-section";
 import { createPreferencesFormSchema, type PreferencesFormValues } from "./schema";
 
 export const PreferencesForm = () => {
   const t = useTranslations("preferences_settings");
+  const { errorMessage: serverErrorMessage, fieldMessage: serverFieldMessage } =
+    useServerErrorMessage();
   const router = useRouter();
   const {
     data: preferencesData,
@@ -96,7 +95,6 @@ export const PreferencesForm = () => {
   }, [formDefaultValues, preferenceTypes.length, form.reset]);
 
   const handleSubmit = async (values: PreferencesFormValues) => {
-    console.log("Form submit triggered with values:", values);
     setIsSubmitting(true);
 
     try {
@@ -126,8 +124,6 @@ export const PreferencesForm = () => {
         preferences: preferenceItems,
       };
       const response = await updateCurrentUserPreferences(requestData);
-
-      console.log("API response:", response);
 
       // 檢查錯誤
       if (response.error) {
@@ -169,7 +165,7 @@ export const PreferencesForm = () => {
                       const typeId = String(item.preferenceTypeId);
                       form.setError(`preferences.${typeId}` as keyof PreferencesFormValues, {
                         type: "server",
-                        message: detail.message,
+                        message: serverFieldMessage(detail.message),
                       });
                     }
                   }
@@ -191,7 +187,13 @@ export const PreferencesForm = () => {
         }
 
         console.error("Failed to update preferences:", response.error);
-        toast.error(errorMessage);
+        // zh-TW 維持上面挑出的 server 訊息；其他語系依 code／status 轉換（daodao#353）
+        toast.error(
+          serverErrorMessage(response.error, t("save_error"), {
+            status: response.response.status,
+            detailMessage: errorMessage,
+          })
+        );
         setIsSubmitting(false);
         return;
       }
@@ -200,9 +202,6 @@ export const PreferencesForm = () => {
       toast.success(t("save_success"));
       form.reset(form.getValues()); // 重置 dirty 狀態
       mutate("/api/v1/users/settings-summary");
-      if (!applyOnboardingUpdateFromResponse(response.data)) {
-        refreshOnboardingStatus();
-      }
 
       // 延遲後返回設定首頁，讓使用者看到成功訊息
       setTimeout(() => {

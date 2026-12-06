@@ -1,3 +1,15 @@
+import { withoutChallengeLockedFields } from "@daodao/shared/lib/practice-challenge-lock";
+import {
+  buildEditFrequencyPayload,
+  deriveEditFrequency,
+  type EditFrequencyOption,
+  resolveCustomFrequencyRange,
+} from "@daodao/shared/lib/practice-edit-frequency";
+import {
+  isPracticePrivacyLocked,
+  readPracticePrivacyStatus,
+  withEditablePrivacy,
+} from "@daodao/shared/lib/practice-privacy-lock";
 import { Check, ChevronLeft, Eye, EyeOff, Lock } from "@tamagui/lucide-icons";
 import { useLocalSearchParams, useRouter } from "expo-router";
 import { useEffect, useMemo, useState } from "react";
@@ -10,11 +22,10 @@ import { usePractice } from "@/hooks/usePractices";
 import { useMobileTranslation } from "@/i18n";
 import { api } from "@/services/api-client";
 
-type FrequencyOption = "daily" | "weekly" | "custom";
 type PrivacyStatus = "private" | "public" | "delayed";
 
 const frequencyOptions: Array<{
-  value: FrequencyOption;
+  value: EditFrequencyOption;
   labelKey: string;
   descriptionKey: string;
 }> = [
@@ -37,6 +48,7 @@ const frequencyOptions: Array<{
 
 const durationOptions = [7, 14, 21, 30, 60, 90, 100, 365];
 const sessionDurationOptions = [15, 30, 45, 60];
+const MAX_EDIT_TAGS = 5;
 
 function readNumber(record: Record<string, unknown>, key: string, fallback: number) {
   const value = record[key];
@@ -46,21 +58,6 @@ function readNumber(record: Record<string, unknown>, key: string, fallback: numb
 function readString(record: Record<string, unknown>, key: string, fallback = "") {
   const value = record[key];
   return typeof value === "string" ? value : fallback;
-}
-
-function deriveFrequency(record: Record<string, unknown>): FrequencyOption {
-  const minDays = readNumber(record, "frequencyMinDays", 0);
-  const maxDays = readNumber(record, "frequencyMaxDays", 0);
-
-  if (minDays === 7 && maxDays === 7) return "daily";
-  if (minDays === 1 && maxDays === 1) return "weekly";
-  return "custom";
-}
-
-function buildFrequencyPayload(frequency: FrequencyOption) {
-  if (frequency === "daily") return { frequencyMinDays: 7, frequencyMaxDays: 7 };
-  if (frequency === "weekly") return { frequencyMinDays: 1, frequencyMaxDays: 1 };
-  return { frequencyMinDays: 3, frequencyMaxDays: 5 };
 }
 
 export default function PracticeEditScreen() {
@@ -74,10 +71,26 @@ export default function PracticeEditScreen() {
   const [description, setDescription] = useState("");
   const [targetDays, setTargetDays] = useState(21);
   const [sessionDurationMinutes, setSessionDurationMinutes] = useState(30);
-  const [frequency, setFrequency] = useState<FrequencyOption>("custom");
-  const [privacyStatus, setPrivacyStatus] = useState<PrivacyStatus>("private");
+  const [frequency, setFrequency] = useState<EditFrequencyOption>("custom");
+  // 讀不到原本隱私時維持 undefined：不預設 private，存檔也不送，避免把公開實踐改回私人（daodao#358）
+  const [privacyStatus, setPrivacyStatus] = useState<PrivacyStatus | undefined>(undefined);
   const [tagsText, setTagsText] = useState("");
   const [isSubmitting, setIsSubmitting] = useState(false);
+
+  // 隱私由教練（燈塔本期實踐）或挑戰（共同挑戰實踐）統一設定：server 收到 privacyStatus 會回 400。
+  const isPrivacyLocked = isPracticePrivacyLocked(practice);
+  // 共同挑戰另鎖名稱與期間：畫面唯讀、存檔不送（server 收到就回 400，daodao#357）
+  const isChallenge = practice?.isChallenge === true;
+
+  // 原本的頻率：沒動頻率就不送，避免網頁建立的 2–4、4–7 天被蓋成 3–5 天（daodao#359）
+  const originalFrequency = useMemo(
+    () => ({
+      frequencyMinDays: practice?.frequencyMinDays,
+      frequencyMaxDays: practice?.frequencyMaxDays,
+    }),
+    [practice?.frequencyMinDays, practice?.frequencyMaxDays]
+  );
+  const customFrequencyRange = resolveCustomFrequencyRange(originalFrequency);
 
   useEffect(() => {
     if (!practice) return;
@@ -94,8 +107,8 @@ export default function PracticeEditScreen() {
     setDescription(initialDescription);
     setTargetDays(readNumber(record, "durationDays", readNumber(record, "targetDays", 21)));
     setSessionDurationMinutes(readNumber(record, "sessionDurationMinutes", 30));
-    setFrequency(deriveFrequency(record));
-    setPrivacyStatus(readString(record, "privacyStatus", "private") as PrivacyStatus);
+    setFrequency(deriveEditFrequency(practice));
+    setPrivacyStatus(readPracticePrivacyStatus(practice));
     setTagsText(tags.join(", "));
   }, [practice]);
 
@@ -143,17 +156,26 @@ export default function PracticeEditScreen() {
         .split(",")
         .map((tag) => tag.trim())
         .filter(Boolean)
-        .slice(0, 5);
+        .slice(0, MAX_EDIT_TAGS);
 
-      await api.put(`/practices/${id}`, {
-        title: trimmedTitle,
-        practiceAction: description.trim(),
-        durationDays: targetDays,
-        sessionDurationMinutes,
-        tags,
-        privacyStatus,
-        ...buildFrequencyPayload(frequency),
-      });
+      await api.put(
+        `/practices/${id}`,
+        withEditablePrivacy(
+          withoutChallengeLockedFields(
+            {
+              title: trimmedTitle,
+              practiceAction: description.trim(),
+              durationDays: targetDays,
+              sessionDurationMinutes,
+              tags,
+              ...buildEditFrequencyPayload(frequency, originalFrequency),
+            },
+            isChallenge
+          ),
+          privacyStatus,
+          isPrivacyLocked
+        )
+      );
 
       await mutate();
       Alert.alert(t("edit_save_success"), "", [
@@ -217,6 +239,20 @@ export default function PracticeEditScreen() {
 
         <ScrollView flex={1} contentContainerStyle={{ padding: 16, paddingBottom: 120 }}>
           <YStack gap="$4">
+            {isChallenge && (
+              <Card
+                backgroundColor={colors.primary.palest}
+                borderWidth={1}
+                borderColor="$borderColor"
+                padding="$4"
+              >
+                <Text fontSize={14} color="$color">
+                  {/* App 沒有資源欄位、可改標籤與時長，不沿用網頁的 edit_challenge_locked 文案 */}
+                  {t("mobile_edit_challenge_locked")}
+                </Text>
+              </Card>
+            )}
+
             <Card
               backgroundColor="$background"
               borderWidth={1}
@@ -232,6 +268,9 @@ export default function PracticeEditScreen() {
                   value={title}
                   onChangeText={setTitle}
                   placeholder={t("mobile_title_placeholder")}
+                  editable={!isChallenge}
+                  disabled={isChallenge}
+                  opacity={isChallenge ? 0.6 : 1}
                 />
               </YStack>
 
@@ -280,7 +319,10 @@ export default function PracticeEditScreen() {
                             {t(option.labelKey)}
                           </Text>
                           <Text fontSize={12} color="$color" opacity={0.6}>
-                            {t(option.descriptionKey)}
+                            {/* 「自訂」顯示實際會保留／送出的天數，不是固定 3–5 天（daodao#359） */}
+                            {option.value === "custom"
+                              ? t("mobile_frequency_range", customFrequencyRange)
+                              : t(option.descriptionKey)}
                           </Text>
                         </YStack>
                         {isSelected && <Check size={20} color={colors.primary.base} />}
@@ -309,6 +351,8 @@ export default function PracticeEditScreen() {
                     backgroundColor={targetDays === days ? colors.primary.base : "$background"}
                     borderWidth={1}
                     borderColor={targetDays === days ? colors.primary.base : "$borderColor"}
+                    disabled={isChallenge}
+                    opacity={isChallenge && targetDays !== days ? 0.5 : 1}
                     onPress={() => setTargetDays(days)}
                   >
                     <Text color={targetDays === days ? colors.basic.white : "$color"}>
@@ -353,7 +397,7 @@ export default function PracticeEditScreen() {
               gap="$3"
             >
               <Text fontSize={14} fontWeight="500" color="$color">
-                {t("mobile_tags_limit_label")}
+                {t("mobile_tags_limit_label", { max: MAX_EDIT_TAGS })}
               </Text>
               <Input
                 value={tagsText}
@@ -362,46 +406,61 @@ export default function PracticeEditScreen() {
               />
             </Card>
 
-            <Card
-              backgroundColor="$background"
-              borderWidth={1}
-              borderColor="$borderColor"
-              padding="$4"
-              gap="$3"
-            >
-              <Text fontSize={14} fontWeight="500" color="$color">
-                {t("mobile_privacy_label")}
-              </Text>
-              {privacyOptions.map((option) => {
-                const isSelected = privacyStatus === option.value;
-                return (
-                  <Button
-                    key={option.value}
-                    size="$4"
-                    backgroundColor={isSelected ? colors.primary.palest : "$background"}
-                    borderWidth={1}
-                    borderColor={isSelected ? colors.primary.base : "$borderColor"}
-                    onPress={() => setPrivacyStatus(option.value)}
-                  >
-                    <XStack flex={1} alignItems="center" gap="$3">
-                      <option.Icon
-                        size={20}
-                        color={isSelected ? colors.primary.base : colors.basic[400]}
-                      />
-                      <YStack flex={1}>
-                        <Text fontSize={15} fontWeight="500" color="$color">
-                          {t(option.labelKey)}
-                        </Text>
-                        <Text fontSize={12} color="$color" opacity={0.6}>
-                          {t(option.descriptionKey)}
-                        </Text>
-                      </YStack>
-                      {isSelected && <Check size={18} color={colors.primary.base} />}
-                    </XStack>
-                  </Button>
-                );
-              })}
-            </Card>
+            {practice.isCohortPrivacyLocked && (
+              <Card
+                backgroundColor={colors.primary.palest}
+                borderWidth={1}
+                borderColor="$borderColor"
+                padding="$4"
+              >
+                <Text fontSize={14} color="$color">
+                  {t("edit_cohort_privacy_locked")}
+                </Text>
+              </Card>
+            )}
+
+            {!isPrivacyLocked && (
+              <Card
+                backgroundColor="$background"
+                borderWidth={1}
+                borderColor="$borderColor"
+                padding="$4"
+                gap="$3"
+              >
+                <Text fontSize={14} fontWeight="500" color="$color">
+                  {t("mobile_privacy_label")}
+                </Text>
+                {privacyOptions.map((option) => {
+                  const isSelected = privacyStatus === option.value;
+                  return (
+                    <Button
+                      key={option.value}
+                      size="$4"
+                      backgroundColor={isSelected ? colors.primary.palest : "$background"}
+                      borderWidth={1}
+                      borderColor={isSelected ? colors.primary.base : "$borderColor"}
+                      onPress={() => setPrivacyStatus(option.value)}
+                    >
+                      <XStack flex={1} alignItems="center" gap="$3">
+                        <option.Icon
+                          size={20}
+                          color={isSelected ? colors.primary.base : colors.basic[400]}
+                        />
+                        <YStack flex={1}>
+                          <Text fontSize={15} fontWeight="500" color="$color">
+                            {t(option.labelKey)}
+                          </Text>
+                          <Text fontSize={12} color="$color" opacity={0.6}>
+                            {t(option.descriptionKey)}
+                          </Text>
+                        </YStack>
+                        {isSelected && <Check size={18} color={colors.primary.base} />}
+                      </XStack>
+                    </Button>
+                  );
+                })}
+              </Card>
+            )}
           </YStack>
         </ScrollView>
 

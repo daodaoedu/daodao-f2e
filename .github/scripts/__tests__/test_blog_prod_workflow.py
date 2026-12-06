@@ -4,7 +4,7 @@ import unittest
 from pathlib import Path
 
 import yaml
-from workflow_condition import workflow_condition
+from test_blog_dev_preview import workflow_condition
 
 ROOT = Path(__file__).resolve().parents[3]
 WORKFLOW = ROOT / ".github/workflows/blog-prod-publish.yml"
@@ -23,7 +23,7 @@ class ProductionWorkflowTests(unittest.TestCase):
         context = {
             "github.repository": "daodaoedu/daodao-f2e",
             "github.event_name": "workflow_dispatch",
-            "github.ref": "refs/heads/prod",
+            "github.ref": "refs/heads/main",
         }
         context.update(changes)
         return context
@@ -33,6 +33,8 @@ class ProductionWorkflowTests(unittest.TestCase):
         for changes in [
             {"github.repository": "someone/fork"},
             {"github.ref": "refs/heads/dev"},
+            # The frozen pre-2026-12 production branch must not publish.
+            {"github.ref": "refs/heads/prod"},
             {"github.ref": "refs/heads/fix/publisher"},
             {"github.ref": "refs/tags/prod"},
             {"github.event_name": "pull_request"},
@@ -161,7 +163,7 @@ class ProductionWorkflowTests(unittest.TestCase):
 
     def test_contract_job_sets_up_real_native_runtime_before_unfiltered_discovery(self):
         contract = yaml.safe_load(
-            (ROOT / ".github/workflows/blog-prod-install-check.yml").read_text()
+            (ROOT / ".github/workflows/blog-dev-bootstrap-check.yml").read_text()
         )
         events = contract.get("on", contract.get(True))
         for event in ("push", "pull_request"):
@@ -299,3 +301,4 @@ class ProductionWorkflowTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+

@@ -1,0 +1,89 @@
+"use client";
+
+import type { SpaceListItemType } from "@daodao/api";
+import { useTranslations } from "@daodao/i18n";
+import { Link } from "@daodao/i18n/navigation";
+import { cn } from "@daodao/ui/lib/utils";
+import { ChevronRight } from "lucide-react";
+import { spaceHref } from "@/lib/spaces/space-href";
+import { SPACE_KIND_STYLES, SpaceKindIcon } from "./space-kind-icon";
+
+interface SpaceCardProps {
+  space: SpaceListItemType;
+}
+
+/** One row on the space list (FR-2.x): icon, name/host, state or member stack.
+ * 外框（圓角、邊框、hover）與探索頁卡片一致（daodao#572） */
+export const SpaceCard = ({ space }: SpaceCardProps) => {
+  const t = useTranslations("space");
+  const styles = SPACE_KIND_STYLES[space.kind];
+  const href = spaceHref(space);
+
+  return (
+    <li>
+      <Link
+        href={href}
+        className="flex items-center gap-3.5 rounded-[20px] border border-[#E4EAE9] bg-white px-4 py-3.5 transition-all duration-160 hover:-translate-y-[3px] hover:border-logo-cyan/50 hover:shadow-[0_12px_26px_rgba(15,48,54,0.09)]"
+      >
+        <SpaceKindIcon kind={space.kind} />
+        <span className="flex min-w-0 flex-1 flex-col gap-[3px]">
+          <span className="truncate text-[17px] font-semibold text-basic-600">{space.name}</span>
+          <span className="text-[13px] text-text-dark">{space.host}</span>
+        </span>
+        <span className="flex shrink-0 items-center gap-2.5">
+          {/* 個人實踐/共同挑戰卡才顯示呼吸點；否則留白，不用警示視覺（FR-2.4） */}
+          {space.kind !== "event_course" && space.hasActivePractice && (
+            <span
+              role="img"
+              title={t("has_active_practice")}
+              aria-label={t("has_active_practice")}
+              className="inline-flex size-[26px] items-center justify-center rounded-full bg-primary-base/12"
+            >
+              <span className="block size-[9px] animate-breathe rounded-full bg-primary-base shadow-[0_0_0_4px_oklch(0.711_0.12_190.6_/_0.18)]" />
+            </span>
+          )}
+          {space.kind === "event_course" && (
+            <span
+              role="img"
+              aria-label={t("members_label", { count: space.memberCount })}
+              title={t("members_label", { count: space.memberCount })}
+              className="inline-flex items-center gap-2"
+            >
+              <span
+                className={cn(
+                  "inline-flex h-6 min-w-6 items-center justify-center rounded-full px-[7px] text-xs font-bold text-basic-600",
+                  styles.tint
+                )}
+              >
+                {space.memberCount}
+              </span>
+              <span className="inline-flex items-center">
+                {space.memberAvatars.map((member, index) => (
+                  <span
+                    key={`${member.nickname}-${index}`}
+                    className={cn(
+                      "inline-flex size-[26px] items-center justify-center overflow-hidden rounded-full border-2 border-white text-[11px] font-bold text-basic-600",
+                      styles.tint,
+                      index > 0 && "-ml-2"
+                    )}
+                  >
+                    {member.avatar ? (
+                      <img
+                        src={member.avatar}
+                        alt={member.nickname ?? ""}
+                        className="size-full object-cover"
+                      />
+                    ) : (
+                      (member.nickname ?? "?").slice(0, 1)
+                    )}
+                  </span>
+                ))}
+              </span>
+            </span>
+          )}
+          <ChevronRight className="size-[18px] text-text-dark/30" />
+        </span>
+      </Link>
+    </li>
+  );
+};

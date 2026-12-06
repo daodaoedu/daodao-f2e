@@ -7,6 +7,11 @@ import type * as React from "react";
 import { useControlledState } from "../../../../hooks/use-controlled-state";
 import { getStrictContext } from "../../../../lib/get-strict-context";
 
+// Motion 12 WAAPI completion cancels the native animation before its final inline
+// style is rendered, exposing the initial opacity for one frame. An update observer
+// keeps these two modal surfaces on Motion's JS driver, including their exit animation.
+const keepDialogAnimationOnMainThread = () => undefined;
+
 type DialogContextType = {
   isOpen: boolean;
   setIsOpen: DialogProps["onOpenChange"];
@@ -62,9 +67,10 @@ function DialogOverlay({
     <DialogPrimitive.Overlay data-slot="dialog-overlay" asChild forceMount>
       <motion.div
         key="dialog-overlay"
-        initial={{ opacity: 0, filter: "blur(4px)" }}
-        animate={{ opacity: 1, filter: "blur(0px)" }}
-        exit={{ opacity: 0, filter: "blur(4px)" }}
+        onUpdate={keepDialogAnimationOnMainThread}
+        initial={{ opacity: 0 }}
+        animate={{ opacity: 1 }}
+        exit={{ opacity: 0 }}
         transition={transition}
         {...props}
       />
@@ -92,10 +98,6 @@ function DialogContent({
   transition = { type: "spring", stiffness: 150, damping: 25 },
   ...props
 }: DialogContentProps) {
-  const initialRotation = from === "bottom" || from === "left" ? "20deg" : "-20deg";
-  const isVertical = from === "top" || from === "bottom";
-  const rotateAxis = isVertical ? "rotateX" : "rotateY";
-
   return (
     <DialogPrimitive.Content
       asChild
@@ -108,21 +110,19 @@ function DialogContent({
     >
       <motion.div
         key="dialog-content"
+        onUpdate={keepDialogAnimationOnMainThread}
         data-slot="dialog-content"
         initial={{
           opacity: 0,
-          filter: "blur(4px)",
-          transform: `perspective(500px) ${rotateAxis}(${initialRotation}) scale(0.8)`,
+          transform: "scale(0.96)",
         }}
         animate={{
           opacity: 1,
-          filter: "blur(0px)",
-          transform: `perspective(500px) ${rotateAxis}(0deg) scale(1)`,
+          transform: "scale(1)",
         }}
         exit={{
           opacity: 0,
-          filter: "blur(4px)",
-          transform: `perspective(500px) ${rotateAxis}(${initialRotation}) scale(0.8)`,
+          transform: "scale(0.96)",
         }}
         transition={transition}
         {...props}

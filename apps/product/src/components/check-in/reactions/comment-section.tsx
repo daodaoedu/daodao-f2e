@@ -26,7 +26,7 @@ import { tokenizeMentionContent } from "./comment-mentions";
 import { extractCommentSegments } from "./comment-url-segments";
 import { ReactionPickerButton } from "./reaction-picker-button";
 
-const PREVIEW_COUNT = 2;
+const PREVIEW_COUNT = 5;
 
 // ============================================================================
 // Types
@@ -46,6 +46,8 @@ export interface ICommentReply {
   content: string;
   reactions?: ReactionTypeType[];
   time: string;
+  /** 組織帶領人留言（authorRole=coach）：淡綠背景＋側邊標示（FR-008） */
+  isCoach?: boolean;
 }
 
 export interface IComment {
@@ -54,6 +56,8 @@ export interface IComment {
   content: string;
   reactions?: ReactionTypeType[];
   time: string;
+  /** 組織帶領人留言（authorRole=coach）：淡綠背景＋側邊標示（FR-008） */
+  isCoach?: boolean;
   replies?: ICommentReply[];
 }
 
@@ -277,7 +281,15 @@ function CommentBubble({
   );
 
   return (
-    <div className={cn("flex gap-[11px] items-start", isReply && "py-1")}>
+    <div
+      className={cn(
+        "flex gap-[11px] items-start",
+        isReply && "py-1",
+        // FR-008：帶領人留言跨入口一致採淡綠背景＋側邊標示；學員與身分未知維持原樣
+        comment.isCoach && "rounded-lg border-l-4 border-[#16B9B3] bg-[#EAF7F5] px-2 py-2"
+      )}
+      data-author-role={comment.isCoach ? "coach" : undefined}
+    >
       {/* Avatar */}
       <div className="shrink-0">
         {authorIslandHref ? (
@@ -309,6 +321,7 @@ function CommentBubble({
               {comment.author.name}
             </span>
           )}
+          {comment.isCoach && <span className="sr-only">{t("comment_coach_sr")}</span>}
           <span className={cn("text-[#295E5C]/50", timeTextClass)}>{comment.time}</span>
           {isOwn && !editing && (
             <div ref={menuRef} className="relative ml-auto">
@@ -475,6 +488,8 @@ interface CommentSectionProps {
   ) => void;
   /** 是否顯示「更多留言」摺疊按鈕 */
   hasMoreComments?: boolean;
+  /** Number of comments to show before expanding */
+  previewCount?: number;
   /** 當前登入用戶的名稱（顯示用） */
   currentUserName?: string;
   /** 當前登入用戶的 ID，用於判斷是否為自己的留言 */
@@ -496,6 +511,7 @@ export function CommentSection({
   inputRef: externalRef,
   onSubmit,
   hasMoreComments = false,
+  previewCount = PREVIEW_COUNT,
   currentUserName,
   currentUserId,
   currentUserPhotoURL,
@@ -524,8 +540,8 @@ export function CommentSection({
     {}
   );
   const [expanded, setExpanded] = useState(false);
-  const previewComments = hasMoreComments ? comments.slice(0, PREVIEW_COUNT) : comments;
-  const hiddenComments = hasMoreComments ? comments.slice(PREVIEW_COUNT) : [];
+  const previewComments = hasMoreComments ? comments.slice(0, previewCount) : comments;
+  const hiddenComments = hasMoreComments ? comments.slice(previewCount) : [];
   const hiddenCount = hiddenComments.length;
   const internalRef = useRef<HTMLTextAreaElement>(null);
   const ref = externalRef ?? internalRef;

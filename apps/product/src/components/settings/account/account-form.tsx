@@ -8,15 +8,13 @@ import { Form } from "@daodao/ui/components/form";
 import { toast } from "@daodao/ui/components/sonner";
 import { useNavigationBlockerEffect } from "@daodao/ui/hooks/navigation-blocker";
 import { zodResolver } from "@hookform/resolvers/zod";
-import { format, parse } from "date-fns";
+import { format } from "date-fns";
 import { useEffect, useState } from "react";
 import { useForm } from "react-hook-form";
 import { mutate } from "swr";
-import {
-  applyOnboardingUpdateFromResponse,
-  refreshOnboardingStatus,
-} from "@/components/task-guide/onboarding-progress-context";
+import { useServerErrorMessage } from "@/lib/server-error/use-server-error-message";
 import { FieldSelectionSection } from "./field-selection-section";
+import { toAccountFormValues } from "./form-state";
 import { PersonalInfoSection } from "./personal-info-section";
 import {
   type AccountFormValues,
@@ -29,6 +27,8 @@ import {
 
 export const AccountForm = () => {
   const t = useTranslations("account_settings");
+  const { errorMessage: serverErrorMessage, fieldMessage: serverFieldMessage } =
+    useServerErrorMessage();
   const productT = useTranslations("app_product");
   const router = useRouter();
   const { data: userData, isLoading, error: userError } = useCurrentUser();
@@ -50,16 +50,7 @@ export const AccountForm = () => {
   // 當用戶資料載入完成時，更新表單預設值
   useEffect(() => {
     if (userData?.data) {
-      const user = userData.data;
-
-      form.reset({
-        email: user.email || "",
-        birthday: user.birthDay ? parse(user.birthDay, "yyyy-MM-dd", new Date()) : undefined,
-        position: user.positionList || [],
-        educationStage: user.educationStage || "",
-        professionalFields: user.professionalField || [],
-        explorationFields: user.interestList || [],
-      });
+      form.reset(toAccountFormValues(userData.data));
     }
   }, [userData, form.reset]);
 
@@ -122,7 +113,7 @@ export const AccountForm = () => {
                 if (formField) {
                   form.setError(formField, {
                     type: "server",
-                    message: detail.message,
+                    message: serverFieldMessage(detail.message),
                   });
                 }
               }
@@ -140,7 +131,13 @@ export const AccountForm = () => {
         }
 
         console.error("Failed to update user:", response.error);
-        toast.error(errorMessage);
+        // zh-TW 維持上面挑出的 server 訊息；其他語系依 code／status 轉換（daodao#353）
+        toast.error(
+          serverErrorMessage(response.error, t("save_error"), {
+            status: response.response.status,
+            detailMessage: errorMessage,
+          })
+        );
         setIsSubmitting(false);
         return;
       }
@@ -149,9 +146,6 @@ export const AccountForm = () => {
       toast.success(t("save_success"));
       form.reset(form.getValues()); // 重置 dirty 狀態
       mutate("/api/v1/users/settings-summary");
-      if (!applyOnboardingUpdateFromResponse(response.data)) {
-        refreshOnboardingStatus();
-      }
 
       // 延遲後返回設定首頁，讓使用者看到成功訊息
       setTimeout(() => {
