@@ -199,7 +199,7 @@ html.dark-nav body::after{opacity:1}
 .ticks li::before{content:"";flex:none;width:16px;height:16px;border-radius:50%;background:var(--primary-base) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M4.5 8.2l2.3 2.3 4.7-4.8' stroke='white' stroke-width='1.8' fill='none' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") center/contain no-repeat;margin-top:3px}
 .ticks li strong{display:block;font-size:var(--s-1);margin-bottom:1px}
 .ticks li small{display:block;font-size:.8rem;color:var(--text-muted);font-weight:400}
-.uc-visual{background:var(--white);border:1px solid var(--bg-gray);border-radius:20px;padding:18px;min-width:0;box-shadow:0 12px 32px -12px rgba(13,48,54,.18);align-self:start}
+.uc-visual{background:var(--white);border:1px solid var(--bg-gray);border-radius:20px;padding:18px;min-width:0;width:100%;max-width:400px;box-shadow:0 12px 32px -12px rgba(13,48,54,.18);align-self:start}
 .uc-mock-bar{display:flex;align-items:center;gap:8px;padding-bottom:12px;border-bottom:1px solid var(--bg-gray);margin-bottom:14px}
 .uc-mock-bar .dot{width:8px;height:8px;border-radius:50%;background:var(--bg-gray)}
 .uc-mock-title{font-size:.82rem;font-weight:700;color:var(--bg-dark);flex:1}
