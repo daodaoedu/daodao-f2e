@@ -24,13 +24,17 @@ def main():
     parser.add_argument("--head", required=True)
     parser.add_argument("--output", type=Path, required=True)
     args = parser.parse_args()
-    if not all(re.fullmatch(r"[0-9a-f]{40}", sha) for sha in [args.base, args.head]):
-        raise ValueError("Expected immutable base and head commit SHAs")
+    base_sha = args.base
+    head_sha = args.head
+    if not re.fullmatch(r"[0-9a-f]{40}", base_sha):
+        raise ValueError("Expected an immutable base commit SHA")
+    if not re.fullmatch(r"[0-9a-f]{40}", head_sha):
+        raise ValueError("Expected an immutable head commit SHA")
     # Use the event's immutable revisions, never the PR's mutable current files.
     # Disabling rename detection preserves both the deleted and added path.
     paths = subprocess.check_output([
         "git", "diff", "--no-renames", "--name-only", "-z",
-        f"{args.base}...{args.head}", "--",
+        f"{base_sha}...{head_sha}", "--",
     ]).decode().split("\0")
     result = classify(paths[:-1] if paths[-1] == "" else paths)
     with args.output.open("a") as output:
