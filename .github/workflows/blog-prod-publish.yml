@@ -4,7 +4,7 @@ on:
   workflow_dispatch:
     inputs:
       ci_run_id:
-        description: Successful Linode CI run for the current prod commit
+        description: Successful Linode CI run for the current main (production) commit
         required: true
         type: string
       legacy_bootstrap:
@@ -28,7 +28,7 @@ concurrency:
 
 jobs:
   publish:
-    if: github.repository == 'daodaoedu/daodao-f2e' && github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/prod'
+    if: github.repository == 'daodaoedu/daodao-f2e' && github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     environment: production
     timeout-minutes: 60

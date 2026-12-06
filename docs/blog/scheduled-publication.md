@@ -7,7 +7,7 @@ This uses the existing production publisher and supports one prepared content re
 ## Prepare and schedule
 
 1. Follow [production publication](production-publication.md) to prepare the official content revision, preserve all previously published articles, obtain exact bilingual approval and configure `BLOG_PROD_CONTENT_SHA`, `BLOG_PROD_PUBLISHED_CONTENT_SHA` and `BLOG_PROD_APPROVALS`. Prepare a normal release with `legacy_bootstrap=false`. Keep these settings fixed while the schedule is pending or a publication is running.
-2. Verify the default `dev` branch contains `blog-scheduled-publish.yml` and the updated sync helper, and `prod` contains the `expected_content_sha` input and production gate. The production environment still controls the dispatched release. If it requires a reviewer at execution time, an operator must approve that run; do not disable environment protection to make a schedule unattended. Missing CI, credentials or release configuration remains a visible failure.
+2. Verify the default `dev` branch contains `blog-scheduled-publish.yml` and the updated sync helper, and the production branch `main` contains the `expected_content_sha` input and production gate. The production environment still controls the dispatched release. If it requires a reviewer at execution time, an operator must approve that run; do not disable environment protection to make a schedule unattended. Missing CI, credentials or release configuration remains a visible failure.
 3. With authorization to publish this exact content at the chosen time, set the **repository** variable `BLOG_PROD_PUBLICATION_SCHEDULE` in `daodaoedu/daodao-f2e`. It is metadata, not a secret. Use the exact prepared content and published baseline SHAs; use an ISO 8601 time with an explicit UTC offset. Never put approval records or credentials in it.
 
 ```json
@@ -40,7 +40,7 @@ Deleting the variable prevents future dispatches. It does not cancel an already 
 
 ## Publication and verification
 
-The daily check compares the live marker with the bound content/baseline, checks the current prod CI and legacy deployment queue, then dispatches `blog-prod-publish.yml` on `prod` with `ci_run_id` and `expected_content_sha`. The production gate rejects a target changed after dispatch. It continues to validate approval digests, freeze inputs, build Website only, deploy under the existing lock and verify actual public bilingual content with rollback.
+The daily check compares the live marker with the bound content/baseline, checks the current production (`main`) CI and legacy deployment queue, then dispatches `blog-prod-publish.yml` on `main` with `ci_run_id` and `expected_content_sha`. The production gate rejects a target changed after dispatch. It continues to validate approval digests, freeze inputs, build Website only, deploy under the existing lock and verify actual public bilingual content with rollback.
 
 Already-live content is never dispatched again. Active production publications hold the queue; historical frontend-only releases before the scheduled time do not consume this release's retry budget. A failed publication may retry once on a subsequent daily check. Repeated failures, a mismatched live baseline or an overdue blocked release fail the check and use the existing Discord alert when configured. A successful Actions dispatch is not a successful publication: inspect the production run and `/blog-release.json`.
 

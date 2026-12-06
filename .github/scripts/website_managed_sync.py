@@ -50,15 +50,16 @@ CHANNELS = {
         # dev drain waits for every unfinished legacy CD run on any branch.
         "cd_branch": None,
     },
+    # Channel name stays "prod" (env/image tag); its git branch is main.
     "prod": {
-        "branch": "prod",
+        "branch": "main",
         "marker": "https://daodao.so/blog-release.json",
         "workflow": "blog-prod-publish.yml",
         # Every production run is a publication attempt.
         "publication_titles": None,
         "managed_var": "BLOG_PROD_RELEASE_MANAGED",
-        # prod gate rejects any unfinished legacy CD run on prod.
-        "cd_branch": "prod",
+        # prod gate rejects any unfinished legacy CD run on main.
+        "cd_branch": "main",
     },
 }
 
@@ -173,7 +174,7 @@ def scheduled_publication(state):
         return wait("legacy production CD is still running")
     return result(
         "dispatch", "approved content publication is due",
-        workflow=CHANNELS["prod"]["workflow"], ref="prod",
+        workflow=CHANNELS["prod"]["workflow"], ref=CHANNELS["prod"]["branch"],
         inputs={"ci_run_id": str(ci["id"]), "expected_content_sha": content},
         retry=bool(failed), scheduled=True,
     )

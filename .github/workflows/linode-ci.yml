@@ -10,7 +10,7 @@ concurrency:
   cancel-in-progress: true
 
 # ===== 觸發條件設定 =====
-# 1. push：當推送到 main, dev, prod 分支時觸發
+# 1. push：當推送到 main（正式環境）、dev 分支時觸發；prod 已凍結，不再觸發
 #    feat/** 的 push 用來觸發 Linode CD 自動部署 feat 環境；f2e 是 public repo，重複跑不計費
 # 2. pull_request：當向 main 或 dev 分支提交 PR 時觸發
 # 3. workflow_dispatch：手動觸發選項
@@ -20,13 +20,11 @@ on:
     branches:
       - main
       - dev
-      - prod
       - 'feat/**'
   pull_request:
     branches:
       - main
       - dev
-      - prod
   workflow_dispatch:
 
 # ===== 全域環境變數 =====

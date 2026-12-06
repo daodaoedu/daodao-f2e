@@ -23,7 +23,7 @@ class ProductionWorkflowTests(unittest.TestCase):
         context = {
             "github.repository": "daodaoedu/daodao-f2e",
             "github.event_name": "workflow_dispatch",
-            "github.ref": "refs/heads/prod",
+            "github.ref": "refs/heads/main",
         }
         context.update(changes)
         return context
@@ -33,6 +33,8 @@ class ProductionWorkflowTests(unittest.TestCase):
         for changes in [
             {"github.repository": "someone/fork"},
             {"github.ref": "refs/heads/dev"},
+            # The frozen pre-2026-12 production branch must not publish.
+            {"github.ref": "refs/heads/prod"},
             {"github.ref": "refs/heads/fix/publisher"},
             {"github.ref": "refs/tags/prod"},
             {"github.event_name": "pull_request"},
