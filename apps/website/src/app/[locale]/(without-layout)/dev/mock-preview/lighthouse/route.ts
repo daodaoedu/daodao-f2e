@@ -116,10 +116,10 @@ html.dark-nav .btn-cta{background:var(--primary-lighter);color:var(--bg-dark)}
 @media (min-width:980px){
   .hv-teacher img{width:130px;height:130px}
   .hv-s1 img,.hv-s2 img,.hv-s3 img{width:80px;height:80px}
-  .hv-teacher{right:-24px;bottom:-48px}
-  .hv-s1{left:-30px;bottom:220px}
-  .hv-s2{left:0px;bottom:155px}
-  .hv-s3{left:-30px;bottom:90px}
+  .hv-teacher{right:-24px;bottom:-110px}
+  .hv-s1{left:-10px;top:-100px}
+  .hv-s2{left:60px;top:-70px}
+  .hv-s3{left:130px;top:-100px}
 }
 section{padding-block:clamp(64px,8vw,112px)}
 .sec-head{display:grid;gap:12px;max-width:46em;margin-bottom:48px}
@@ -183,8 +183,11 @@ html.dark-nav body::after{opacity:1}
 .uc-tab-btn[aria-selected="true"]{background:var(--bg-dark);color:var(--white)}
 .uc-tab-btn:focus-visible{outline:2px solid var(--primary-base);outline-offset:2px}
 .case-panel{display:grid;gap:32px;background:var(--white);border-radius:24px;padding:clamp(20px,4vw,44px);box-shadow:0 24px 50px -34px rgba(13,48,54,.3)}.case-panel[hidden]{display:none}
+.case-panel.uc-out{opacity:0;transition:opacity .2s ease}
+.case-panel.uc-in{animation:ucFadeIn .25s ease}
+@keyframes ucFadeIn{from{opacity:0}to{opacity:1}}
 @media (min-width:940px){.case-panel{gap:56px}}
-.case-story{display:grid;gap:14px;align-content:start;min-width:0}
+.case-story{display:grid;gap:14px;align-content:start;min-width:0;text-align:center;justify-items:center}
 .case-for{font-size:var(--s-1);color:var(--primary-darker);font-weight:600}
 .case-story h3{font-size:var(--s2);color:var(--primary-darker)}
 .case-story>p:not(.case-for):not(.case-value){color:var(--text-muted)}
@@ -199,7 +202,7 @@ html.dark-nav body::after{opacity:1}
 .ticks li::before{content:"";flex:none;width:16px;height:16px;border-radius:50%;background:var(--primary-base) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M4.5 8.2l2.3 2.3 4.7-4.8' stroke='white' stroke-width='1.8' fill='none' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") center/contain no-repeat;margin-top:3px}
 .ticks li strong{display:block;font-size:var(--s-1);margin-bottom:1px}
 .ticks li small{display:block;font-size:.8rem;color:var(--text-muted);font-weight:400}
-.uc-visual{background:var(--white);border:1px solid var(--bg-gray);border-radius:20px;padding:18px;min-width:0;box-shadow:0 12px 32px -12px rgba(13,48,54,.18);align-self:start}
+.uc-visual{background:var(--white);border:1px solid var(--bg-gray);border-radius:20px;padding:18px;min-width:0;width:100%;max-width:400px;margin-inline:auto;justify-self:center;box-shadow:0 12px 32px -12px rgba(13,48,54,.18);align-self:start}
 .uc-mock-bar{display:flex;align-items:center;gap:8px;padding-bottom:12px;border-bottom:1px solid var(--bg-gray);margin-bottom:14px}
 .uc-mock-bar .dot{width:8px;height:8px;border-radius:50%;background:var(--bg-gray)}
 .uc-mock-title{font-size:.82rem;font-weight:700;color:var(--bg-dark);flex:1}
@@ -307,10 +310,8 @@ summary{cursor:pointer;list-style:none;padding:18px 0;font-weight:600;color:var(
 summary::-webkit-details-marker{display:none}
 summary::after{content:"";flex:none;width:24px;height:24px;border-radius:50%;background:var(--primary-palest) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M8 10l4 4 4-4' stroke='%230D7A77' stroke-width='2' fill='none' stroke-linecap='round'/%3E%3C/svg%3E") center/18px no-repeat;transition:transform .3s}
 details[open] summary::after{transform:rotate(180deg)}
-.faq-body{display:grid;grid-template-rows:0fr;transition:grid-template-rows .3s ease}
-details[open] .faq-body{grid-template-rows:1fr}
-.faq-body>p{overflow:hidden;min-height:0;padding-bottom:0;margin:0;color:var(--text-muted);transition:padding-bottom .3s ease}
-details[open] .faq-body>p{padding-bottom:20px}
+.faq-body{overflow:hidden;height:0}
+.faq-body>p{padding-bottom:20px;margin:0;color:var(--text-muted)}
 .closing{position:relative;overflow:hidden;background:linear-gradient(180deg,var(--page),#DDF3F6)}
 .closing .wrap{display:grid;gap:22px;justify-items:center;text-align:center}
 .closing h2{font-size:var(--s3);color:var(--primary-darker);max-width:18em}
@@ -507,7 +508,7 @@ footer .wrap{max-width:1200px;margin-inline:auto;padding-inline:clamp(16px,5vw,4
       <div>
         <div class="sec-head" style="margin-bottom:0"><p class="eyebrow">免費試用方案</p><h2 id="pi-title" class="h2">免費試用一整梯，島島陪你一起帶</h2><p class="lede">適合正在籌備下一梯團體陪跑的導師與教練。本季名額有限，試用期間不收費；正式收費前會提前通知。</p></div>
         <ul class="plist"><li><span class="k">開始前</span><div>島島團隊協助你完成設定。</div></li><li><span class="k">陪跑中</span><div>整梯免費試用，遇到卡關直接找島島。</div></li><li><span class="k">結業後</span><div>一起回顧這一梯，聽你說哪裡要改。</div></li></ul>
-        <img src="/assets/landing-page/staircase.svg" alt="" aria-hidden="true" style="width:100%;margin-top:24px;display:block">
+        <img src="/assets/landing-page/staircase.svg" alt="" aria-hidden="true" style="width:75%;margin:24px auto 0;display:block">
       </div>
       <form id="pilot-form" novalidate>
         <label for="f-name">你的名字或品牌<input id="f-name" name="name" autocomplete="name" required></label>
@@ -775,7 +776,17 @@ footer .wrap{max-width:1200px;margin-inline:auto;padding-inline:clamp(16px,5vw,4
   const tabs=[document.getElementById('t-enc'),document.getElementById('t-cel')];
   tabs.forEach(t=>t?.addEventListener('click',()=>{tabs.forEach(o=>{if(!o)return;const on=o===t;o.setAttribute('aria-selected',String(on));const p=document.getElementById(o.getAttribute('aria-controls'));if(p)p.hidden=!on})}));
   const ucTabs=document.querySelectorAll('.uc-tab-btn');
-  ucTabs.forEach(btn=>btn.addEventListener('click',()=>{ucTabs.forEach(b=>{const on=b===btn;b.setAttribute('aria-selected',String(on));const panel=document.getElementById(b.getAttribute('aria-controls'));if(panel)panel.hidden=!on})}));
+  let ucBusy=false;
+  ucTabs.forEach(btn=>btn.addEventListener('click',()=>{
+    if(ucBusy||btn.getAttribute('aria-selected')==='true')return;
+    const cur=[...ucTabs].find(b=>b.getAttribute('aria-selected')==='true');
+    const from=cur&&document.getElementById(cur.getAttribute('aria-controls'));
+    const to=document.getElementById(btn.getAttribute('aria-controls'));
+    ucTabs.forEach(b=>b.setAttribute('aria-selected',String(b===btn)));
+    const show=()=>{if(from){from.hidden=true;from.classList.remove('uc-out')}if(to){to.classList.remove('uc-in');to.hidden=false;void to.offsetWidth;to.classList.add('uc-in')}ucBusy=false};
+    if(!from)return show();
+    ucBusy=true;from.classList.add('uc-out');setTimeout(show,200);
+  }));
   document.querySelectorAll('.uc-tabs-nav').forEach(nav=>{nav.addEventListener('keydown',e=>{const btns=[...nav.querySelectorAll('.uc-tab-btn')];const idx=btns.indexOf(document.activeElement);if(e.key==='ArrowRight'&&idx<btns.length-1)btns[idx+1].focus();else if(e.key==='ArrowLeft'&&idx>0)btns[idx-1].focus()})});
   // scroll reveal
   function initReveal(){
@@ -802,6 +813,34 @@ footer .wrap{max-width:1200px;margin-inline:auto;padding-inline:clamp(16px,5vw,4
     const io=new IntersectionObserver(entries=>{entries.forEach(e=>{if(e.isIntersecting){e.target.classList.add('visible');io.unobserve(e.target)}})},{threshold:0.1,rootMargin:'0px 0px -40px 0px'});
     els.forEach((el,i)=>{el.style.animationDelay=(i*0.04)+'s';io.observe(el)});
   }
+  // FAQ smooth open/close animation
+  document.querySelectorAll('.faq details').forEach(det=>{
+    det.addEventListener('click',e=>{
+      if(!e.target.closest('summary')) return;
+      e.preventDefault();
+      const body=det.querySelector('.faq-body');
+      if(!body) return;
+      const tr='height .3s ease';
+      if(det.open){
+        // closing: read scrollHeight (may be auto), set px, reflow, animate to 0
+        body.style.transition='none';
+        body.style.height=body.scrollHeight+'px';
+        void body.offsetHeight;
+        body.style.transition=tr;
+        body.style.height='0px';
+        setTimeout(()=>{det.removeAttribute('open');body.style.height='';body.style.transition='';},320);
+      } else {
+        // opening: open, set height 0, force reflow, animate to full height, then auto
+        det.setAttribute('open','');
+        body.style.transition='none';
+        body.style.height='0px';
+        void body.offsetHeight;
+        body.style.transition=tr;
+        body.style.height=body.scrollHeight+'px';
+        setTimeout(()=>{body.style.height='auto';body.style.transition='';},320);
+      }
+    });
+  });
   initReveal();
   // dark navbar when pain section is visible
   const painEl=document.getElementById('pain-section');
