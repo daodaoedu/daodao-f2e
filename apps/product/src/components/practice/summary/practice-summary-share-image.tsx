@@ -215,8 +215,10 @@ export function PracticeSummaryShareImage({
                 value={selectedNote ? String(selectedNote.checkInId) : NO_CHECK_IN}
                 onValueChange={setSelectedCheckInId}
               >
-                <SelectTrigger id={pickerId} className="w-full bg-white">
-                  <SelectValue />
+                <SelectTrigger id={pickerId} className="min-w-0 w-full bg-white text-text-dark">
+                  <span className="min-w-0 flex-1 truncate text-left">
+                    <SelectValue />
+                  </span>
                 </SelectTrigger>
                 <SelectContent>
                   <SelectItem value={NO_CHECK_IN}>
