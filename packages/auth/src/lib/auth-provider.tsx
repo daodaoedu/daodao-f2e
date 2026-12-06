@@ -215,6 +215,7 @@ export const AuthProvider = ({
   const [loginDialogRedirectUrl, setLoginDialogRedirectUrl] = useState<string | undefined>();
   const [loginDialogSource, setLoginDialogSource] = useState<"website" | "app" | undefined>();
   const [loginDialogDismissible, setLoginDialogDismissible] = useState(true);
+  const [loginDialogTitle, setLoginDialogTitle] = useState<string | undefined>();
   const userInfoStorage = useMemo(() => getStorage<StoredUser>(StorageEnum.UserInfo), []);
   const pathname = usePathname();
 
@@ -544,7 +545,12 @@ export const AuthProvider = ({
    * 開啟登入 Dialog
    */
   const openLoginDialog = useCallback(
-    (options?: { redirectUrl?: string; source?: "website" | "app"; dismissible?: boolean }) => {
+    (options?: {
+      redirectUrl?: string;
+      source?: "website" | "app";
+      dismissible?: boolean;
+      title?: string;
+    }) => {
       if (options?.redirectUrl) {
         setLoginDialogRedirectUrl(options.redirectUrl);
       } else {
@@ -560,6 +566,7 @@ export const AuthProvider = ({
       } else {
         setLoginDialogDismissible(true);
       }
+      setLoginDialogTitle(options?.title);
       setIsLoginDialogOpen(true);
     },
     []
@@ -698,6 +705,7 @@ export const AuthProvider = ({
         source={loginDialogSource}
         onLogin={handleGoogleLogin}
         dismissible={loginDialogDismissible}
+        title={loginDialogTitle}
       />
     </AuthContext.Provider>
   );
