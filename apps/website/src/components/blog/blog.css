@@ -593,7 +593,8 @@ html[lang="en"] .blog-brand img {
 .blog-list-controls .blog-search {
   flex: 0 0 auto;
 }
-.blog-tag-chip {
+.blog-tag-chip,
+.blog-article-tag {
   border: 1px solid var(--blog-line);
   border-radius: 999px;
   padding: 5px 11px;
@@ -602,8 +603,10 @@ html[lang="en"] .blog-brand img {
   font: inherit;
   font-size: 0.75rem;
   line-height: 1.5;
-  cursor: pointer;
   transition: color 0.15s ease, background 0.15s ease, border-color 0.15s ease;
+}
+.blog-tag-chip {
+  cursor: pointer;
 }
 .blog-tag-chip:hover,
 .blog-tag-chip[aria-pressed="true"] {
@@ -613,6 +616,10 @@ html[lang="en"] .blog-brand img {
 }
 .blog-post-tags {
   margin: 0 0 14px;
+}
+.blog-article-tags {
+  list-style: none;
+  padding: 0;
 }
 @media (max-width: 650px) {
   .blog-list-controls {
