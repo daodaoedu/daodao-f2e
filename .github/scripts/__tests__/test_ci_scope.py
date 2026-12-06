@@ -5,6 +5,8 @@ import unittest
 import os
 import subprocess
 import tempfile
+import sys
+from unittest.mock import patch
 import yaml
 
 ROOT = Path(__file__).resolve().parents[3]
@@ -129,6 +131,36 @@ class ScopeTests(unittest.TestCase):
             subprocess.run(["python3", str(ROOT / ".github/scripts/ci_scope.py"),
                 "--base", base, "--head", renamed_head, "--output", str(output)], cwd=directory, check=True)
             self.assertEqual(output.read_text(), "product=true\nblog_native=true\n")
+
+    def test_invalid_revisions_never_reach_git_or_create_output(self):
+        payloads = ["--help", "--output=/tmp/injected", "a" * 40 + ";echo injected",
+                    "a" * 40 + "\n", "$(echo injected)", "a" * 39, "a" * 41,
+                    "../HEAD", "HEAD~1", "", "A" * 40]
+        with tempfile.TemporaryDirectory() as tmp:
+            output = Path(tmp) / "output"
+            for option in ["--base", "--head"]:
+                for payload in payloads:
+                    argv = ["ci_scope", "--base=" + "a" * 40, "--head=" + "b" * 40,
+                            "--output", str(output)]
+                    argv[1 if option == "--base" else 2] = option + "=" + payload
+                    with self.subTest(option=option, payload=payload), patch.object(sys, "argv", argv), \
+                         patch.object(module.subprocess, "check_output") as command:
+                        with self.assertRaises(ValueError):
+                            module.main()
+                        command.assert_not_called()
+                        self.assertFalse(output.exists())
+
+    def test_validated_revisions_are_passed_as_one_literal_revision_argument(self):
+        base, head = "a" * 40, "b" * 40
+        with tempfile.TemporaryDirectory() as tmp:
+            output = Path(tmp) / "output"
+            argv = ["ci_scope", "--base", base, "--head", head, "--output", str(output)]
+            with patch.object(sys, "argv", argv), patch.object(module.subprocess, "check_output",
+                    return_value=b".github/workflows/linode-cd.yml\0") as command:
+                module.main()
+                command.assert_called_once_with([
+                    "git", "diff", "--no-renames", "--name-only", "-z", base + "..." + head, "--"])
+            self.assertEqual(output.read_text(), "product=false\nblog_native=false\n")
 
 if __name__ == "__main__":
     unittest.main()
