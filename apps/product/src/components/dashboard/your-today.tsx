@@ -5,7 +5,6 @@ import { useAuth } from "@daodao/auth";
 import { useTranslations } from "@daodao/i18n";
 import { CustomLink } from "@daodao/ui/components/custom-link";
 import { cn } from "@daodao/ui/lib/utils";
-import { differenceInMilliseconds, format, startOfTomorrow } from "date-fns";
 import { ChevronDown, ChevronRight, ChevronUp, Users } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
 import { CheckInButton } from "@/components/check-in";
@@ -41,19 +40,17 @@ export function YourToday() {
   const tCheckIn = useTranslations("check_in");
   const { user } = useAuth();
   const [isExpanded, setIsExpanded] = useState(true);
-  const [today, setToday] = useState(() => format(new Date(), "yyyy-MM-dd"));
+  const [now, setNow] = useState(() => new Date());
   useEffect(() => {
-    const refreshDay = () => setToday(format(new Date(), "yyyy-MM-dd"));
-    const timer = window.setTimeout(
-      refreshDay,
-      differenceInMilliseconds(startOfTomorrow(), new Date())
-    );
-    window.addEventListener("focus", refreshDay);
+    const refreshTime = () => setNow(new Date());
+    // 場次與使用者可能在不同時區，定期更新以跨越各自的午夜。
+    const timer = window.setInterval(refreshTime, 60_000);
+    window.addEventListener("focus", refreshTime);
     return () => {
-      window.clearTimeout(timer);
-      window.removeEventListener("focus", refreshDay);
+      window.clearInterval(timer);
+      window.removeEventListener("focus", refreshTime);
     };
-  }, [today]);
+  }, []);
   // 只撈進行中的實踐，避免舊的草稿／完成實踐佔掉分頁名額（daodao#569）
   const { data: practicesData } = useMyPractices({ limit: 20, status: "active" });
   const {
@@ -61,27 +58,26 @@ export function YourToday() {
     error: cohortsError,
     validationError: cohortsValidationError,
   } = useMyCohorts(!!user);
-  const quickAccessCohorts = (
-    cohortsError || cohortsValidationError ? [] : (cohortsData?.data ?? [])
-  ).filter((cohort) => isCohortQuickAccessVisible(cohort));
+  const memberships = cohortsError || cohortsValidationError ? undefined : cohortsData?.data;
+  const quickAccessCohorts = (memberships ?? []).filter((cohort) =>
+    isCohortQuickAccessVisible(cohort, now)
+  );
 
   const cards = useMemo<PracticeCard[]>(() => {
     // 期間與同 cohort 去重規則見 selectYourDayPractices（daodao#569）
-    return selectYourDayPractices(practicesData?.data ?? [], new Date(`${today}T00:00:00`)).map(
-      (p) => ({
-        id: p.id,
-        title: p.title,
-        type: p.isChallenge ? "challenge" : "personal",
-        currentDays: p.checkInCount ?? 0,
-        // 總天數含頭尾，與實踐頁同一規則（daodao#277）
-        totalDays: resolvePracticeDurationDays(p) ?? 1,
-        lastCheckInDate: p.lastCheckinAt ?? null,
-        startDate: p.startDate ?? null,
-        endDate: p.windowEndDate,
-        usesCohortWindow: p.usesCohortWindow,
-      })
-    );
-  }, [practicesData, today]);
+    return selectYourDayPractices(practicesData?.data ?? [], now, memberships).map((p) => ({
+      id: p.id,
+      title: p.title,
+      type: p.isChallenge ? "challenge" : "personal",
+      currentDays: p.checkInCount ?? 0,
+      // 總天數含頭尾，與實踐頁同一規則（daodao#277）
+      totalDays: resolvePracticeDurationDays(p) ?? 1,
+      lastCheckInDate: p.lastCheckinAt ?? null,
+      startDate: p.startDate ?? null,
+      endDate: p.windowEndDate,
+      usesCohortWindow: p.usesCohortWindow,
+    }));
+  }, [memberships, now, practicesData]);
 
   const displayName = user?.name ?? "";
   const greetingKey = getGreetingKey();

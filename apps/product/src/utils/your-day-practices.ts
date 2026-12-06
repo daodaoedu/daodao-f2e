@@ -1,4 +1,5 @@
 import { differenceInCalendarDays } from "date-fns";
+import { getCohortCalendarDay } from "./cohort-meeting-calendar";
 import { isPracticeVisibleByDate } from "./practice-card";
 import { parseLocalDate, practiceEndDateString } from "./practice-period";
 
@@ -25,11 +26,12 @@ export type YourDayPractice<T extends YourDayPracticeSource> = T & {
   usesCohortWindow: boolean;
 };
 
-const usesCohortWindow = (practice: YourDayPracticeSource): boolean =>
-  practice.cohortId != null &&
-  !practice.isChallenge &&
-  Boolean(practice.cohortStartDate) &&
-  Boolean(practice.cohortEndDate);
+interface IYourDayCohortMembership {
+  cohortId: number;
+  startDate: string;
+  endDate: string;
+  timezone: string;
+}
 
 const hasStarted = (practice: YourDayPracticeSource, today: Date): boolean => {
   if (!practice.startDate) return true;
@@ -66,33 +68,49 @@ const isMoreCurrent = (
  */
 export function selectYourDayPractices<T extends YourDayPracticeSource>(
   practices: T[],
-  today: Date
+  now: Date,
+  memberships: readonly IYourDayCohortMembership[] = []
 ): YourDayPractice<T>[] {
+  const membershipsById = new Map(
+    memberships.map((cohort) => [
+      cohort.cohortId,
+      { ...cohort, today: parseLocalDate(getCohortCalendarDay(cohort.timezone, now)) ?? now },
+    ])
+  );
   const visible = practices
     .filter((practice) => practice.status === "active")
     .map((practice): YourDayPractice<T> => {
-      const cohortWindow = usesCohortWindow(practice);
+      const cohortId = practice.isChallenge ? null : practice.cohortId;
+      const membership = cohortId == null ? undefined : membershipsById.get(cohortId);
+      const cohortStart = membership?.startDate.slice(0, 10) || practice.cohortStartDate;
+      const cohortEnd = membership?.endDate.slice(0, 10) || practice.cohortEndDate;
+      const cohortWindow = cohortId != null && Boolean(cohortStart || cohortEnd);
       return {
         ...practice,
         usesCohortWindow: cohortWindow,
-        windowStartDate: cohortWindow
-          ? (practice.cohortStartDate ?? null)
-          : (practice.startDate ?? null),
-        windowEndDate: cohortWindow
-          ? (practice.cohortEndDate ?? null)
-          : practice.endDate || practiceEndDateString(practice.startDate, practice.durationDays),
+        windowStartDate: (cohortWindow && cohortStart) || practice.startDate || null,
+        windowEndDate:
+          (cohortWindow && cohortEnd) ||
+          practice.endDate ||
+          practiceEndDateString(practice.startDate, practice.durationDays),
       };
     })
-    .filter((practice) =>
-      isPracticeVisibleByDate(practice.windowStartDate, practice.windowEndDate, today)
-    );
+    .filter((practice) => {
+      const today =
+        practice.usesCohortWindow && practice.cohortId != null
+          ? (membershipsById.get(practice.cohortId)?.today ?? now)
+          : now;
+      return isPracticeVisibleByDate(practice.windowStartDate, practice.windowEndDate, today);
+    });
 
   const chosenByCohort = new Map<number, YourDayPractice<T>>();
   for (const practice of visible) {
     if (!practice.usesCohortWindow) continue;
     const cohortId = practice.cohortId as number;
     const current = chosenByCohort.get(cohortId);
-    if (!current || isMoreCurrent(practice, current, today)) chosenByCohort.set(cohortId, practice);
+    if (!current || isMoreCurrent(practice, current, membershipsById.get(cohortId)?.today ?? now)) {
+      chosenByCohort.set(cohortId, practice);
+    }
   }
 
   // 保留 API 排序：cohort 的那一列放在該 cohort 第一次出現的位置
