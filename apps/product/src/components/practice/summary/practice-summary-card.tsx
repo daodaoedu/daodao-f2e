@@ -1,212 +1,515 @@
 "use client";
 
-import type { MoodType, PracticeSummary } from "@daodao/api";
-import {
-  BgRadialSvg,
-  BoredSvg,
-  EllipseSvg,
-  FineSvg,
-  FrustratedSvg,
-  HappySvg,
-  HopelessSvg,
-  NeutralSvg,
-  StarSvg,
-  TitleSvg,
-  VectorHalfBlueSvg,
-  VectorSvg,
-} from "@daodao/assets";
-// MascotBasicSvg 不在 barrel 匯出（檔案過大且 mobile 未使用），改用 path import
-import MascotBasicSvg from "@daodao/assets/images/icon/mascot-basic.svg";
+import { HorizontalFullSvg } from "@daodao/assets";
 import { useTranslations } from "@daodao/i18n";
 import { cn } from "@daodao/ui/lib/utils";
-import { type ComponentType, forwardRef } from "react";
+import { format, parseISO } from "date-fns";
+import { forwardRef, useId, useLayoutEffect, useRef } from "react";
+import type { PracticeSummaryView } from "@/utils/practice-summary";
+import { getSummaryTagCloud } from "@/utils/practice-summary-tag-cloud";
 
-interface PracticeSummaryCardProps {
-  summary: PracticeSummary;
-  className?: string;
+function AchievementRibbon() {
+  const goldGradientId = useId();
+
+  return (
+    <div className="pointer-events-none absolute right-4 top-4 z-10 h-[60px] w-[48px] text-[#D99B16]">
+      <svg aria-hidden="true" viewBox="0 0 100 126" className="size-full">
+        <defs>
+          <linearGradient id={goldGradientId} x1="0" y1="0" x2="1" y2="1">
+            <stop offset="0%" stopColor="#F4C542" />
+            <stop offset="100%" stopColor="#D99B16" />
+          </linearGradient>
+        </defs>
+        <path d="M28 62L16 120L36 108L45 125L57 66Z" fill={`url(#${goldGradientId})`} />
+        <path d="M53 66L65 125L75 108L94 120L72 62Z" fill={`url(#${goldGradientId})`} />
+        <path
+          d="M50 2L58 10L68 5L73 16L85 15L86 27L97 32L92 43L99 52L90 61L92 73L80 76L76 88L64 83L55 93L47 84L35 89L30 78L18 79L18 67L7 62L12 51L2 42L12 33L8 22L20 19L23 7L35 12L43 2Z"
+          fill={`url(#${goldGradientId})`}
+        />
+        <circle cx="50" cy="46" r="32" fill="none" stroke="white" strokeWidth="1.5" />
+        <circle
+          cx="50"
+          cy="46"
+          r="21"
+          fill={`url(#${goldGradientId})`}
+          stroke="white"
+          strokeWidth="1.5"
+        />
+        <circle cx="50" cy="14" r="2.7" fill="white" />
+        <circle cx="60" cy="15.6" r="2.7" fill="white" />
+        <circle cx="69" cy="20.5" r="2.7" fill="white" />
+        <circle cx="75.5" cy="28" r="2.7" fill="white" />
+        <circle cx="80" cy="37" r="2.7" fill="white" />
+        <circle cx="82" cy="46" r="2.7" fill="white" />
+        <circle cx="80" cy="55" r="2.7" fill="white" />
+        <circle cx="75.5" cy="64" r="2.7" fill="white" />
+        <circle cx="69" cy="71.5" r="2.7" fill="white" />
+        <circle cx="60" cy="76.4" r="2.7" fill="white" />
+        <circle cx="50" cy="78" r="2.7" fill="white" />
+        <circle cx="40" cy="76.4" r="2.7" fill="white" />
+        <circle cx="31" cy="71.5" r="2.7" fill="white" />
+        <circle cx="24.5" cy="64" r="2.7" fill="white" />
+        <circle cx="20" cy="55" r="2.7" fill="white" />
+        <circle cx="18" cy="46" r="2.7" fill="white" />
+        <circle cx="20" cy="37" r="2.7" fill="white" />
+        <circle cx="24.5" cy="28" r="2.7" fill="white" />
+        <circle cx="31" cy="20.5" r="2.7" fill="white" />
+        <circle cx="40" cy="15.6" r="2.7" fill="white" />
+      </svg>
+    </div>
+  );
 }
 
-/**
- * 心情類型對應的 SVG 組件
- */
-const MoodIconMap: Record<MoodType, ComponentType<{ className?: string }>> = {
-  give_up: HopelessSvg,
-  frustrated: FrustratedSvg,
-  bored: BoredSvg,
-  neutral: NeutralSvg,
-  good: FineSvg,
-  happy: HappySvg,
-};
+function truncateReflectionForCard(text: string, isLandscape: boolean) {
+  const normalized = text.replace(/\s+/g, " ").trim();
+  const containsCjk = /[\u3000-\u9fff]/.test(normalized);
+  const maxLength = isLandscape ? (containsCjk ? 56 : 124) : containsCjk ? 180 : 320;
+  const characters = Array.from(normalized);
 
-/**
- * 泡泡顏色配置（正圓形）
- */
-const BUBBLE_COLORS = {
-  yellow: "bg-[#FCDD84]", // 黃色（足跡半圓、標籤泡泡）
-  white: "bg-white", // 白色（標籤泡泡）
-  cyan: "bg-[#A8E0E0]", // 淺藍色（標籤泡泡、心情分享）
-  lightBlue: "bg-[#D4EEF4]", // 淺藍色（心情分享）
-};
+  return characters.length > maxLength
+    ? `${characters.slice(0, maxLength).join("").trimEnd()}...`
+    : normalized;
+}
+
+/** Fit public check-in text to its fixed quote frame using a literal ellipsis. */
+function CardNoteExcerpt({ text, landscape = false }: { text: string; landscape?: boolean }) {
+  const paragraphRef = useRef<HTMLParagraphElement>(null);
+
+  useLayoutEffect(() => {
+    const element = paragraphRef.current;
+    const frame = element?.parentElement;
+    if (!element || !frame) return;
+    let active = true;
+    let lastWidth = 0;
+    let lastHeight = 0;
+    let lastParagraphWidth = 0;
+    const fitExcerpt = () => {
+      if (!active) return;
+      const textNode = element.firstChild;
+      if (!textNode || textNode.nodeType !== Node.TEXT_NODE) return;
+      const frameBounds = frame.getBoundingClientRect();
+      lastWidth = frameBounds.width;
+      lastHeight = frameBounds.height;
+      lastParagraphWidth = element.getBoundingClientRect().width;
+      const lineLimit = landscape
+        ? Number.parseFloat(getComputedStyle(element).lineHeight) * 5
+        : element.clientHeight;
+      const fits = () => {
+        const range = document.createRange();
+        range.selectNodeContents(element);
+        const bounds = range.getBoundingClientRect();
+        return (
+          element.scrollHeight <= Math.min(element.clientHeight, lineLimit) &&
+          element.scrollWidth <= element.clientWidth &&
+          bounds.bottom <= frame.getBoundingClientRect().bottom &&
+          bounds.right <= element.getBoundingClientRect().right
+        );
+      };
+      // Keep React's text node in place while measuring; later prop updates
+      // still target the same node before this layout effect refits it.
+      textNode.nodeValue = text;
+      if (fits()) return;
+
+      // Existing normalized character caps remain upper bounds. Only visual
+      // overflow shortens further, and literal dots survive PNG serialization.
+      const characters = Array.from(text.replace(/\.\.\.$/, ""));
+      let minimum = 0;
+      let maximum = characters.length;
+      let excerpt = "...";
+      while (minimum <= maximum) {
+        const count = Math.floor((minimum + maximum) / 2);
+        const candidate = `${characters.slice(0, count).join("").trimEnd()}...`;
+        textNode.nodeValue = candidate;
+        if (fits()) {
+          excerpt = candidate;
+          minimum = count + 1;
+        } else {
+          maximum = count - 1;
+        }
+      }
+      textNode.nodeValue = excerpt;
+    };
+    fitExcerpt();
+    // The flex/min-h-0 frame is independent of its text, so observing its
+    // width/height does not turn excerpt updates into a resize feedback loop.
+    const observer = new ResizeObserver(() => {
+      if (
+        frame.getBoundingClientRect().width !== lastWidth ||
+        frame.getBoundingClientRect().height !== lastHeight ||
+        element.getBoundingClientRect().width !== lastParagraphWidth
+      )
+        fitExcerpt();
+    });
+    observer.observe(frame);
+    observer.observe(element);
+    void document.fonts.ready.then(fitExcerpt);
+    return () => {
+      active = false;
+      observer.disconnect();
+    };
+  }, [text, landscape]);
+
+  return (
+    <p
+      ref={paragraphRef}
+      className={cn(
+        "min-h-0 min-w-0 flex-1 overflow-hidden break-words text-text-dark",
+        landscape ? "text-base leading-relaxed" : "pt-1 text-[11px] leading-tight"
+      )}
+    >
+      {text}
+    </p>
+  );
+}
+
+/** Keep the full practice name inside the fixed export without relying on line clamping. */
+function PracticeCardTitle({
+  title,
+  label,
+  landscape = false,
+  basic = false,
+}: {
+  title: string;
+  label: string;
+  landscape?: boolean;
+  basic?: boolean;
+}) {
+  const titleRef = useRef<HTMLSpanElement>(null);
+  const maxFontSize = landscape ? 30 : 20;
+  let maxHeight = 116;
+  if (landscape) maxHeight = 145;
+  else if (basic) maxHeight = 92;
+
+  useLayoutEffect(() => {
+    const element = titleRef.current;
+    if (!element || !title || !label) return;
+    const card = element.closest<HTMLElement>("[data-practice-summary-card]");
+    let active = true;
+    let lastWidth = 0;
+
+    const fitTitle = () => {
+      if (!active) return;
+      lastWidth = element.getBoundingClientRect().width;
+      // Measure the rendered font, including CJK, emoji and unbroken identifiers.
+      let minimum = 10;
+      let maximum = maxFontSize;
+      element.style.fontSize = `${minimum}px`;
+      for (let attempt = 0; attempt < 7; attempt += 1) {
+        const candidate = (minimum + maximum) / 2;
+        element.style.fontSize = `${candidate}px`;
+        const fits =
+          element.scrollHeight <= maxHeight &&
+          element.scrollWidth <= element.clientWidth &&
+          (!card || card.scrollHeight <= card.clientHeight);
+        if (fits) minimum = candidate;
+        else maximum = candidate;
+      }
+      element.style.fontSize = `${minimum}px`;
+    };
+
+    fitTitle();
+    const resizeObserver = new ResizeObserver(() => {
+      if (element.getBoundingClientRect().width !== lastWidth) fitTitle();
+    });
+    resizeObserver.observe(element);
+    void document.fonts.ready.then(fitTitle);
+    return () => {
+      active = false;
+      resizeObserver.disconnect();
+    };
+  }, [maxFontSize, maxHeight, title, label]);
+
+  return (
+    <span
+      ref={titleRef}
+      className="block max-w-full leading-[1.2] [overflow-wrap:anywhere]"
+      style={{ fontSize: maxFontSize }}
+    >
+      <span className={cn("block font-semibold", landscape ? "text-[0.666667em]" : "text-[0.8em]")}>
+        {label}
+      </span>
+      <span className="block font-bold">{title}</span>
+    </span>
+  );
+}
+
+interface FeaturedTag {
+  tag: string;
+  count: number;
+}
+
+function TagWordCloud({ tags, isLandscape }: { tags: FeaturedTag[]; isLandscape: boolean }) {
+  const t = useTranslations("practice.summary_view");
+  const cloud = getSummaryTagCloud(tags);
+
+  return (
+    <ul
+      className={cn(
+        "w-full flex-1 px-2 py-4",
+        cloud.containerClassName,
+        isLandscape ? "mt-2" : "mt-1"
+      )}
+      aria-label={t("summary_card_content_tags")}
+    >
+      {cloud.entries.map(({ tag, className, fontScale }) => (
+        <li
+          key={tag}
+          className={cn("inline-flex font-bold leading-none", className)}
+          style={{
+            fontSize: `${12 * fontScale}px`,
+          }}
+        >
+          {tag}
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+interface PracticeSummaryCardProps {
+  summary: PracticeSummaryView;
+  featuredNote?: string;
+  template?: "full" | "compact" | "landscape";
+  showDateRange?: boolean;
+  showReflection?: boolean;
+  featuredTags?: FeaturedTag[];
+  className?: string;
+}
 
 /**
  * 實踐完成摘要卡片元件
  * @description 可生成為圖片的摘要卡片，用於分享到社群媒體
  */
 export const PracticeSummaryCard = forwardRef<HTMLDivElement, PracticeSummaryCardProps>(
-  ({ summary, className }, ref) => {
-    const t = useTranslations("practice");
-    // 格式化日期顯示
-    const formatDate = (dateStr: string) => {
+  (
+    {
+      summary,
+      featuredNote,
+      template = "full",
+      showDateRange = true,
+      showReflection = true,
+      featuredTags = [],
+      className,
+    },
+    ref
+  ) => {
+    const t = useTranslations("practice.summary_view");
+    const isCompact = template === "compact";
+    const isLandscape = template === "landscape";
+    const totalDays = summary.practiceDays ?? 0;
+    const reflectionNote = featuredNote ?? "";
+    const hasReflection = showReflection && Boolean(reflectionNote.trim());
+    const hasTags = featuredTags.length > 0;
+    const isAchievementOnly = !hasReflection && !hasTags;
+    const cardReflection = truncateReflectionForCard(reflectionNote, isLandscape);
+    const cohortAndOrganization = [summary.cohortName, summary.organizationName]
+      .filter(Boolean)
+      .join(" · ");
+
+    const formatDate = (dateStr: string | null) => {
       if (!dateStr) return "";
-      const date = new Date(dateStr);
-      return `${date.getFullYear()}/${String(date.getMonth() + 1).padStart(2, "0")}/${String(date.getDate()).padStart(2, "0")}`;
+      try {
+        return format(parseISO(dateStr), "yyyy/MM/dd");
+      } catch {
+        return dateStr;
+      }
     };
 
     return (
       <div
         ref={ref}
+        data-practice-summary-card=""
         className={cn(
-          "relative overflow-hidden rounded-2xl bg-[#F4F6F6]",
-          "w-[350px] aspect-9/16 mx-auto",
+          cn(
+            "relative mx-auto overflow-hidden rounded-[22px] bg-[#F4F6F6]",
+            isLandscape
+              ? "aspect-[1.91/1] w-[640px]"
+              : isAchievementOnly
+                ? "aspect-[4/5] w-[280px]"
+                : "aspect-[9/16] w-[280px]"
+          ),
           className
         )}
       >
-        {/* 放射狀背景 - 白色放射線，位置偏上 */}
-        <div className="absolute -top-[5%] left-0 right-0 flex items-center justify-center">
-          <BgRadialSvg className="w-full h-auto" />
-        </div>
+        <div className="h-1.5 bg-gradient-to-r from-logo-cyan to-logo-orange" />
+        <AchievementRibbon />
 
-        {/* 右上角裝飾：吉祥物 + 黃色星星 */}
-        <div className="absolute top-4 right-4">
-          <MascotBasicSvg className="w-20 h-20" />
-        </div>
-        <div className="absolute top-28 right-6">
-          <StarSvg className="w-5 h-5 text-yellow-400" />
-        </div>
-
-        {/* 卡片內容 */}
-        <div className="relative h-full flex flex-col p-6 pb-0">
-          {/* 用戶名稱 */}
-          <div className="text-logo-cyan font-medium text-lg mb-1">{summary.userName}</div>
-
-          {/* 實踐期間 */}
-          <div className="text-sm mb-3">
-            <span className="text-text-gray">{t("summary_card_from")} </span>
-            <span className="text-logo-cyan">{formatDate(summary.startDate)}</span>
-            <span className="text-text-gray"> {t("summary_card_to")} </span>
-            <span className="text-logo-cyan">{formatDate(summary.endDate)}</span>
-            <span className="text-text-gray"> {t("summary_card_practiced")}</span>
-          </div>
-
-          {/* 實踐標題 */}
-          <h2 className="font-inter text-xl font-semibold text-text-dark leading-5 tracking-normal mb-2 pr-20">
-            {summary.practiceName}
-          </h2>
-
-          {/* 實踐描述 - 白色圓角框 */}
-          {summary.practiceDescription && (
-            <div className="bg-white rounded-lg p-2.5 mb-4 w-[262px] min-h-[68px]">
-              <p className="text-sm text-text-dark line-clamp-3">{summary.practiceDescription}</p>
+        {isLandscape ? (
+          <div className="grid h-[calc(100%_-_6px)] grid-cols-[1fr_1.15fr] gap-8 p-7">
+            <div className="flex min-w-0 flex-col">
+              <div className="flex min-w-0 flex-col items-start gap-1 pr-16">
+                <div className="line-clamp-2 text-lg font-bold leading-snug text-logo-cyan">
+                  {summary.ownerName}
+                </div>
+                {showDateRange && (
+                  <div className="shrink-0 text-[10px] text-logo-gray">
+                    {formatDate(summary.startDate)} → {formatDate(summary.endDate)}
+                  </div>
+                )}
+                {cohortAndOrganization && (
+                  <div className="line-clamp-1 text-xs text-logo-gray">{cohortAndOrganization}</div>
+                )}
+              </div>
+              <h2 className="font-inter mt-6 shrink-0 text-text-dark">
+                <PracticeCardTitle
+                  title={summary.practiceName}
+                  label={t("summary_card_achievement_prefix")}
+                  landscape
+                />
+              </h2>
+              <div className="mt-auto border-t border-black/10 pt-3">
+                <HorizontalFullSvg className="h-4 w-auto shrink-0" />
+              </div>
             </div>
-          )}
 
-          {/* 統計與泡泡區塊 */}
-          <div className="flex-1 relative">
-            {/* 黃色上半圓 - 成長足跡 */}
-            <div className="absolute -left-[70px] top-0 w-[300px] h-[111px]">
-              <VectorSvg className="absolute inset-0 w-full h-full" />
-              <div className="relative pl-20 pt-6">
-                <div className="text-sm text-text-dark">{t("summary_card_footprint")}</div>
-                <div className="flex items-baseline gap-1">
-                  <span className="text-5xl font-bold text-text-dark">{summary.checkInCount}</span>
-                  <span className="text-base text-text-dark">
-                    {t("summary_card_footprint_count")}
+            <div className="flex min-w-0 flex-col justify-center">
+              {hasReflection ? (
+                <blockquote className="relative mt-6 flex min-h-0 max-h-[8.125rem] flex-1 border-l-2 border-logo-cyan pl-4 pr-20">
+                  <span
+                    aria-hidden="true"
+                    className="absolute -left-1 -top-5 text-5xl font-bold leading-none text-logo-cyan/30"
+                  >
+                    “
                   </span>
+                  <CardNoteExcerpt text={cardReflection} landscape />
+                </blockquote>
+              ) : hasTags ? (
+                <TagWordCloud tags={featuredTags} isLandscape />
+              ) : (
+                <div className="flex flex-1 items-center justify-center rounded-2xl bg-white/65 p-5">
+                  <div className="grid w-full grid-cols-2 gap-5 text-center">
+                    <div>
+                      <div className="font-inter text-5xl font-extrabold leading-none text-text-dark">
+                        {summary.checkInCount}
+                      </div>
+                      <div className="mt-2 text-sm text-logo-gray">
+                        {t("summary_card_footprint_count")}
+                      </div>
+                    </div>
+                    <div className="border-l border-black/10 pl-5">
+                      <div className="font-inter text-5xl font-extrabold leading-none text-text-dark">
+                        {totalDays}
+                      </div>
+                      <div className="mt-2 text-sm text-logo-gray">
+                        {t("summary_stats_unit_days")}
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              )}
+              {!isAchievementOnly && (
+                <div className="mt-auto flex items-end justify-between border-t border-black/10 pt-4">
+                  <div className="flex items-end gap-6">
+                    <div>
+                      <div className="font-inter text-4xl font-extrabold leading-none text-text-dark">
+                        {summary.checkInCount}
+                      </div>
+                      <div className="mt-1 text-xs text-logo-gray">
+                        {t("summary_card_footprint_count")}
+                      </div>
+                    </div>
+                    <div className="border-l border-black/10 pl-6">
+                      <div className="font-inter text-4xl font-extrabold leading-none text-text-dark">
+                        {totalDays}
+                      </div>
+                      <div className="mt-1 text-xs text-logo-gray">
+                        {t("summary_stats_unit_days")}
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              )}
+            </div>
+          </div>
+        ) : (
+          <div className={cn("flex h-[calc(100%_-_6px)] flex-col", isCompact ? "p-4" : "p-5")}>
+            <div className="flex min-w-0 flex-col items-start gap-1 pr-14">
+              <div className="line-clamp-2 text-base font-bold leading-snug text-logo-cyan">
+                {summary.ownerName}
+              </div>
+              {showDateRange && (
+                <div className="shrink-0 text-[9px] text-logo-gray">
+                  {formatDate(summary.startDate)} → {formatDate(summary.endDate)}
+                </div>
+              )}
+              {cohortAndOrganization && (
+                <div className="line-clamp-1 text-[10px] text-logo-gray">
+                  {cohortAndOrganization}
+                </div>
+              )}
+            </div>
+            <h2
+              className={cn(
+                "font-inter mt-3 shrink-0 leading-tight text-text-dark",
+                isCompact ? "mb-1" : "mb-2"
+              )}
+            >
+              <PracticeCardTitle
+                title={summary.practiceName}
+                label={t("summary_card_achievement_prefix")}
+                basic={isAchievementOnly}
+              />
+            </h2>
+
+            <div
+              className={cn(
+                "flex items-center",
+                isAchievementOnly
+                  ? "mt-3 mb-4 flex-1 justify-center rounded-2xl bg-white/70 px-4 py-5"
+                  : "mb-3 justify-between border-y border-black/10 py-3"
+              )}
+            >
+              <div className={cn("flex items-end", isAchievementOnly ? "gap-8" : "gap-5")}>
+                <div>
+                  <div
+                    className={cn(
+                      "font-inter font-extrabold leading-none text-text-dark",
+                      isAchievementOnly ? "text-4xl" : "text-3xl"
+                    )}
+                  >
+                    {summary.checkInCount}
+                  </div>
+                  <div className="mt-1 text-[9px] text-logo-gray">
+                    {t("summary_card_footprint_count")}
+                  </div>
+                </div>
+                <div
+                  className={cn("border-l border-black/10", isAchievementOnly ? "pl-8" : "pl-5")}
+                >
+                  <div
+                    className={cn(
+                      "font-inter font-extrabold leading-none text-text-dark",
+                      isAchievementOnly ? "text-4xl" : "text-3xl"
+                    )}
+                  >
+                    {totalDays}
+                  </div>
+                  <div className="mt-1 text-[9px] text-logo-gray">
+                    {t("summary_stats_unit_days")}
+                  </div>
                 </div>
               </div>
             </div>
 
-            {/* 淺藍色小半圓 - 黃色半圓下方 */}
-            <VectorHalfBlueSvg className="absolute left-[100px] top-[90px] w-[80px] h-[40px]" />
-
-            {/* 過程心情 - 右上 */}
-            {summary.topMoods.length > 0 && (
-              <div className="absolute right-2 top-0">
-                <div className="text-sm text-text-dark mb-2">{t("summary_card_mood")}</div>
-                <div className="relative">
-                  {summary.topMoods.map((moodStat, index) => {
-                    const MoodIcon = MoodIconMap[moodStat.mood];
-                    return index === 0 ? (
-                      <MoodIcon key={moodStat.mood} className="w-14 h-14 relative z-10" />
-                    ) : (
-                      <MoodIcon
-                        key={moodStat.mood}
-                        className="w-10 h-10 absolute -top-1 -right-4 z-0"
-                      />
-                    );
-                  })}
-                </div>
-              </div>
-            )}
-
-            {/* 第一個標籤 - 左側（灰色） */}
-            {summary.topNotes[0] && (
-              <div
-                className={cn(
-                  "absolute -left-10 top-40 rounded-full flex items-center justify-center p-4",
-                  "w-[140px] h-[140px]",
-                  "bg-[#E4EAE9]"
-                )}
-              >
-                <span className="text-sm text-text-dark text-center leading-tight line-clamp-4 rotate-15">
-                  {summary.topNotes[0]}
+            {hasReflection ? (
+              <blockquote className="relative mt-1 flex min-h-0 flex-1 gap-2 overflow-hidden">
+                <span
+                  aria-hidden="true"
+                  className="text-4xl font-bold leading-none text-logo-cyan/35"
+                >
+                  “
                 </span>
-              </div>
-            )}
+                <CardNoteExcerpt text={cardReflection} />
+              </blockquote>
+            ) : hasTags ? (
+              <TagWordCloud tags={featuredTags} isLandscape={false} />
+            ) : null}
 
-            {/* 心情分享 - 中間偏上小圓 */}
-            <TitleSvg className="absolute left-1/2 -translate-x-1/2 top-[160px] w-[85px] h-[85px] z-20" />
-
-            {/* 第二個標籤 - 右側（淺藍色，最大） */}
-            {summary.topNotes[1] && (
-              <div
-                className={cn(
-                  "absolute -right-10 top-40 rounded-full flex items-center justify-center p-5",
-                  "w-[180px] h-[180px]",
-                  "bg-[#99ECFF]"
-                )}
-              >
-                <span className="text-sm text-text-dark text-center leading-tight line-clamp-5 -rotate-15">
-                  {summary.topNotes[1]}
-                </span>
-              </div>
-            )}
-
-            {/* 第三個標籤 - 中間下方（白色） */}
-            {summary.topNotes[2] && (
-              <div
-                className={cn(
-                  "absolute left-1/2 -translate-x-1/2 -bottom-6 rounded-full flex items-center justify-center p-4",
-                  "w-[130px] h-[130px]",
-                  BUBBLE_COLORS.white
-                )}
-              >
-                <span className="text-sm text-text-dark text-center leading-tight line-clamp-4">
-                  {summary.topNotes[2]}
-                </span>
-              </div>
-            )}
+            <div className="mt-auto border-t border-black/10 pt-3">
+              <HorizontalFullSvg className="h-4 w-auto shrink-0" />
+            </div>
           </div>
-
-          {/* Footer */}
-          <div className="flex items-center justify-between -mx-6 px-6 py-3 border-t border-gray-100 mt-auto">
-            <span className="text-xs text-text-dark">daodao.so</span>
-            <span className="text-xs text-text-dark">{t("summary_card_footer")}</span>
-          </div>
-        </div>
-
-        {/* 左下角裝飾圓 - 淺藍綠色半透明 */}
-        <EllipseSvg className="absolute -left-[5px] bottom-0 w-[117px] h-[92px]" />
+        )}
       </div>
     );
   }

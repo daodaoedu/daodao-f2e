@@ -73,6 +73,8 @@ function GlobalProvider({
                         "^/$",
                         "^/users/",
                         "^/practices/[^/]+$",
+                        // 已公開的實踐總結（訪客可讀；未公開時頁面自行導登入並帶回回顧區）
+                        "^/practices/[^/]+/summary$",
                         "^/practices/[^/]+/check-ins/",
                         "^/challenges(/.*)?$",
                         "^/activities(/.*)?$",

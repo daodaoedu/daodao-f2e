@@ -1,5 +1,7 @@
 {
   "review_participant_practices": "Review participant practices",
+  "copy_check_in_link": "Copy check-in link",
+  "check_in_link_copied": "Check-in link copied",
   "activity_description": "See this cohort's recent check-ins, replies, and shifts in learning rhythm.",
   "activity_stat_checkin": "Check-ins",
   "activity_stat_comment": "Comments & replies",
