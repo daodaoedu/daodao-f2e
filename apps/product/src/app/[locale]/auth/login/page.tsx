@@ -6,6 +6,7 @@ import { useTranslations } from "@daodao/i18n";
 import { useSearchParams } from "next/navigation";
 import { useEffect } from "react";
 import { shouldKeepInvitationLoginOpen } from "@/lib/auth/post-logout";
+import { isReflectionLoginRedirect } from "@/utils/practice-summary";
 
 /**
  * 登入頁面
@@ -22,10 +23,15 @@ export default function LoginPage() {
 
   useEffect(() => {
     // 從 URL 參數中取得 redirect URL
-    const redirectUrl = getSafeLoginRedirect(searchParams.get("redirect"));
+    const rawRedirect = searchParams.get("redirect");
+    const redirectUrl = getSafeLoginRedirect(rawRedirect);
+    // 結束信「寫下我的回顧」的未登入入口顯示回顧專用提示（FR-002）
+    const title = isReflectionLoginRedirect(rawRedirect)
+      ? t("login.writeReflectionTitle")
+      : undefined;
     // 打開登入 Dialog，強制不可關閉
-    openLoginDialog({ redirectUrl, source: "app", dismissible: false });
-  }, [searchParams, openLoginDialog]);
+    openLoginDialog({ redirectUrl, source: "app", dismissible: false, title });
+  }, [searchParams, openLoginDialog, t]);
 
   // Android Chrome Custom Tab 場景：CCT 完成 OAuth 後主 tab 會觸發 checkAuth()
   // 認證成功後跳轉到目標頁面

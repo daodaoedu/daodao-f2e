@@ -5,8 +5,9 @@ name: PR Evidence Gate
 #
 # 檢查 PR body「## 驗證證據」：驗證報告連結 + 核心旅程矩陣（正常列 + 錯誤路徑列，全 ✅），
 # 或「核心旅程不適用：<原因>」。#171→#188 的教訓：畫面驗過不等於使用者能完成任務。
+# 「核心旅程不適用」只免矩陣：PR 改到介面檔（tsx/jsx/vue/css/scss）仍要驗證報告連結（daodao-f2e #1307）。
 # 另擋 closing keyword 指向中央 issue（Closes daodaoedu/daodao#N；root 內含 Closes #N）：merge 時
-# 會自動關卡、跳過 dev 冒煙與 PM 驗收（#364）。這項不吃分支前綴／label／bot 豁免。
+# 會自動關卡、跳過 dev 冒煙與 PM 驗收（#364）；sub-repo 用 Closes #N 關本 repo issue 卻沒 Refs 中央卡也擋。這項不吃分支前綴／label／bot 豁免。
 #
 # 模式：repo variable PR_EVIDENCE_GATE_MODE = warn（預設，advisory）| block。
 # 依 ADR-0001 先 warn 累積 ledger 數據，再升 block 並加入 ruleset required checks。
@@ -29,6 +30,8 @@ jobs:
     permissions:
       # 只為了用 API 讀取預設分支上的受信任腳本
       contents: read
+      # 只為了列 PR 變更檔名（介面檔是否需要驗證報告）
+      pull-requests: read
     steps:
       - name: Fetch trusted gate script from default branch
         env:
@@ -55,4 +58,14 @@ jobs:
           AUTHOR: ${{ github.event.pull_request.user.login }}
           REPO: ${{ github.repository }}
           MODE: ${{ vars.PR_EVIDENCE_GATE_MODE || 'warn' }}
-        run: bash .github/scripts/check-pr-evidence.sh
+          GH_TOKEN: ${{ github.token }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+        # 變更檔名只當資料讀（介面檔是否需要驗證報告），不 checkout PR head；讀不到時腳本把「不適用卻沒報告」當問題，不靜默放行
+        run: |
+          if CHANGED_FILES=$(gh api "repos/${GITHUB_REPOSITORY}/pulls/${PR_NUMBER}/files" --paginate --jq '.[].filename'); then
+            CHANGED_FILES_ERROR=0
+          else
+            CHANGED_FILES=""; CHANGED_FILES_ERROR=1
+          fi
+          export CHANGED_FILES CHANGED_FILES_ERROR
+          bash .github/scripts/check-pr-evidence.sh
