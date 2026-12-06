@@ -1,6 +1,6 @@
 "use client";
 
-import { createContext, useContext, useId, useState } from "react";
+import { createContext, useContext, useEffect, useId, useMemo, useRef, useState } from "react";
 import useSWR from "swr";
 import {
   advanceFeatureFlagSelection,
@@ -20,8 +20,10 @@ export const useFeatureFlags = (organizationId?: number) => {
   const currentSelection = advanceFeatureFlagSelection(selection, session, organizationId);
   // Adjust during render so no stale organization snapshot can commit before an effect runs.
   if (currentSelection !== selection) setSelection(currentSelection);
-  const contextKey = getFeatureFlagsQueryKey(session, organizationId);
-  const key = contextKey ? [...contextKey, instanceId, currentSelection.revision] : null;
+  const key = useMemo(() => {
+    const contextKey = getFeatureFlagsQueryKey(session, organizationId);
+    return contextKey ? [...contextKey, instanceId, currentSelection.revision] : null;
+  }, [session, organizationId, instanceId, currentSelection.revision]);
   const query = useSWR(
     key,
     async () => {
@@ -29,8 +31,38 @@ export const useFeatureFlags = (organizationId?: number) => {
       if (response.error) throw response.error;
       return response.data;
     },
-    { revalidateOnFocus: true, keepPreviousData: false, revalidateOnMount: true }
+    {
+      revalidateOnFocus: true,
+      revalidateOnReconnect: true,
+      keepPreviousData: false,
+      revalidateOnMount: true,
+      refreshInterval: 0,
+      shouldRetryOnError: false,
+    }
   );
+  const validating = useRef(query.isValidating);
+  validating.current = query.isValidating;
+  const { mutate } = query;
+  useEffect(() => {
+    if (!key) return;
+    let refreshing = false;
+    // SWR 2.3 polling skips errored keys. A single bounded timer must also recover
+    // from errors when the app-wide shouldRetryOnError setting is false.
+    const timer = setInterval(() => {
+      if (
+        document.visibilityState !== "visible" ||
+        navigator.onLine === false ||
+        refreshing ||
+        validating.current
+      )
+        return;
+      refreshing = true;
+      void mutate().finally(() => {
+        refreshing = false;
+      });
+    }, 30_000);
+    return () => clearInterval(timer);
+  }, [key, mutate]);
   return resolveFeatureFlags(query.data?.data, !key || query.isLoading || Boolean(query.error));
 };
 

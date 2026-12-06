@@ -13387,6 +13387,22 @@ export interface paths {
                                  * @enum {string}
                                  */
                                 stage: "off" | "alpha" | "beta" | "ga";
+                                /**
+                                 * @description 設定版本；儲存時必須符合讀取版本
+                                 * @example 1
+                                 */
+                                revision: number;
+                                /**
+                                 * @description 功能負責人或團隊，僅供管理提醒
+                                 * @example 產品團隊
+                                 */
+                                owner: string | null;
+                                /**
+                                 * Format: date
+                                 * @description 複查日期 YYYY-MM-DD，僅提醒，不自動關閉
+                                 * @example 2028-02-29
+                                 */
+                                reviewDate: string | null;
                                 organizationIds: number[];
                                 /**
                                  * Format: date-time
@@ -13480,6 +13496,17 @@ export interface paths {
                          * @example 控制首頁時間軸
                          */
                         description: string;
+                        /**
+                         * @description 功能負責人或團隊，僅供管理提醒
+                         * @example 產品團隊
+                         */
+                        owner?: string | null;
+                        /**
+                         * Format: date
+                         * @description 複查日期 YYYY-MM-DD，僅提醒，不自動關閉
+                         * @example 2028-02-29
+                         */
+                        reviewDate?: string | null;
                     };
                 };
             };
@@ -13518,6 +13545,22 @@ export interface paths {
                                  * @enum {string}
                                  */
                                 stage: "off" | "alpha" | "beta" | "ga";
+                                /**
+                                 * @description 設定版本；儲存時必須符合讀取版本
+                                 * @example 1
+                                 */
+                                revision: number;
+                                /**
+                                 * @description 功能負責人或團隊，僅供管理提醒
+                                 * @example 產品團隊
+                                 */
+                                owner: string | null;
+                                /**
+                                 * Format: date
+                                 * @description 複查日期 YYYY-MM-DD，僅提醒，不自動關閉
+                                 * @example 2028-02-29
+                                 */
+                                reviewDate: string | null;
                                 organizationIds: number[];
                                 /**
                                  * Format: date-time
@@ -13642,6 +13685,22 @@ export interface paths {
                          */
                         description: string;
                         /**
+                         * @description 功能負責人或團隊，僅供管理提醒
+                         * @example 產品團隊
+                         */
+                        owner?: string | null;
+                        /**
+                         * Format: date
+                         * @description 複查日期 YYYY-MM-DD，僅提醒，不自動關閉
+                         * @example 2028-02-29
+                         */
+                        reviewDate?: string | null;
+                        /**
+                         * @description 設定版本；儲存時必須符合讀取版本
+                         * @example 1
+                         */
+                        expectedRevision: number;
+                        /**
                          * @description off關閉；alpha依目前組織；beta全域試用；ga正式開放
                          * @enum {string}
                          */
@@ -13691,6 +13750,22 @@ export interface paths {
                                  * @enum {string}
                                  */
                                 stage: "off" | "alpha" | "beta" | "ga";
+                                /**
+                                 * @description 設定版本；儲存時必須符合讀取版本
+                                 * @example 1
+                                 */
+                                revision: number;
+                                /**
+                                 * @description 功能負責人或團隊，僅供管理提醒
+                                 * @example 產品團隊
+                                 */
+                                owner: string | null;
+                                /**
+                                 * Format: date
+                                 * @description 複查日期 YYYY-MM-DD，僅提醒，不自動關閉
+                                 * @example 2028-02-29
+                                 */
+                                reviewDate: string | null;
                                 organizationIds: number[];
                                 /**
                                  * Format: date-time
@@ -13753,7 +13828,7 @@ export interface paths {
                         };
                     };
                 };
-                /** @description 設定或組織無效 */
+                /** @description 設定、組織或預期版本無效 */
                 400: {
                     headers: {
                         [name: string]: unknown;
@@ -13764,6 +13839,13 @@ export interface paths {
                 403: components["responses"]["ForbiddenError"];
                 /** @description 功能未註冊 */
                 404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description 設定已更新，請重新載入版本後再儲存 */
+                409: {
                     headers: {
                         [name: string]: unknown;
                     };
