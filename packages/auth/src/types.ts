@@ -47,6 +47,8 @@ export interface AuthContextValue {
     redirectUrl?: string;
     source?: "website" | "app";
     dismissible?: boolean;
+    /** 覆寫登入框標題（例如結束信「寫下我的回顧」的登入提示） */
+    title?: string;
   }) => void;
   /** 需要登入時自動打開 Dialog，如果已登入則執行回調 */
   requireAuth: <T>(
