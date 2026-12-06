@@ -7,6 +7,7 @@ import {
   buildVisitorCheckIns,
   getNoteEntries,
   getReflectionAnswerError,
+  isReflectionLoginRedirect,
   toggleId,
 } from "../practice-summary";
 
@@ -157,5 +158,28 @@ describe("summary login redirect", () => {
     const loginPath = buildSummaryLoginPath("/practices/abc/summary", "?writeReflection=1");
     const redirect = new URL(loginPath, "https://daodao.so").searchParams.get("redirect");
     expect(redirect).toBe("/practices/abc/summary?writeReflection=1#practice-reflection");
+  });
+});
+
+describe("isReflectionLoginRedirect", () => {
+  const redirectOf = (pathname: string, search: string) =>
+    new URL(buildSummaryLoginPath(pathname, search), "https://daodao.so").searchParams.get(
+      "redirect"
+    );
+
+  it("recognises the summary login redirect built for PE07/PE08 links", () => {
+    expect(isReflectionLoginRedirect(redirectOf("/zh-TW/practices/abc/summary", ""))).toBe(true);
+    expect(isReflectionLoginRedirect(redirectOf("/practices/abc/summary", "?utm=mail"))).toBe(true);
+  });
+
+  it("does not treat other login destinations as the reflection prompt", () => {
+    expect(isReflectionLoginRedirect(null)).toBe(false);
+    expect(isReflectionLoginRedirect("")).toBe(false);
+    expect(isReflectionLoginRedirect("/zh-TW/practices/abc/summary")).toBe(false);
+    expect(isReflectionLoginRedirect("/zh-TW/practices/abc?writeReflection=1")).toBe(false);
+    expect(isReflectionLoginRedirect("/zh-TW/explore?writeReflection=1")).toBe(false);
+    expect(
+      isReflectionLoginRedirect("https://evil.example/practices/abc/summary?writeReflection=1")
+    ).toBe(false);
   });
 });
