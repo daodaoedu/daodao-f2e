@@ -4,7 +4,7 @@ import { HorizontalFullSvg } from "@daodao/assets";
 import { useTranslations } from "@daodao/i18n";
 import { cn } from "@daodao/ui/lib/utils";
 import { format, parseISO } from "date-fns";
-import { forwardRef, useId } from "react";
+import { forwardRef, useId, useLayoutEffect, useRef } from "react";
 import type { PracticeSummaryView } from "@/utils/practice-summary";
 import { getSummaryTagCloud } from "@/utils/practice-summary-tag-cloud";
 
@@ -69,6 +69,168 @@ function truncateReflectionForCard(text: string, isLandscape: boolean) {
   return characters.length > maxLength
     ? `${characters.slice(0, maxLength).join("").trimEnd()}...`
     : normalized;
+}
+
+/** Fit public check-in text to its fixed quote frame using a literal ellipsis. */
+function CardNoteExcerpt({ text, landscape = false }: { text: string; landscape?: boolean }) {
+  const paragraphRef = useRef<HTMLParagraphElement>(null);
+
+  useLayoutEffect(() => {
+    const element = paragraphRef.current;
+    const frame = element?.parentElement;
+    if (!element || !frame) return;
+    let active = true;
+    let lastWidth = 0;
+    let lastHeight = 0;
+    let lastParagraphWidth = 0;
+    const fitExcerpt = () => {
+      if (!active) return;
+      const textNode = element.firstChild;
+      if (!textNode || textNode.nodeType !== Node.TEXT_NODE) return;
+      const frameBounds = frame.getBoundingClientRect();
+      lastWidth = frameBounds.width;
+      lastHeight = frameBounds.height;
+      lastParagraphWidth = element.getBoundingClientRect().width;
+      const lineLimit = landscape
+        ? Number.parseFloat(getComputedStyle(element).lineHeight) * 5
+        : element.clientHeight;
+      const fits = () => {
+        const range = document.createRange();
+        range.selectNodeContents(element);
+        const bounds = range.getBoundingClientRect();
+        return (
+          element.scrollHeight <= Math.min(element.clientHeight, lineLimit) &&
+          element.scrollWidth <= element.clientWidth &&
+          bounds.bottom <= frame.getBoundingClientRect().bottom &&
+          bounds.right <= element.getBoundingClientRect().right
+        );
+      };
+      // Keep React's text node in place while measuring; later prop updates
+      // still target the same node before this layout effect refits it.
+      textNode.nodeValue = text;
+      if (fits()) return;
+
+      // Existing normalized character caps remain upper bounds. Only visual
+      // overflow shortens further, and literal dots survive PNG serialization.
+      const characters = Array.from(text.replace(/\.\.\.$/, ""));
+      let minimum = 0;
+      let maximum = characters.length;
+      let excerpt = "...";
+      while (minimum <= maximum) {
+        const count = Math.floor((minimum + maximum) / 2);
+        const candidate = `${characters.slice(0, count).join("").trimEnd()}...`;
+        textNode.nodeValue = candidate;
+        if (fits()) {
+          excerpt = candidate;
+          minimum = count + 1;
+        } else {
+          maximum = count - 1;
+        }
+      }
+      textNode.nodeValue = excerpt;
+    };
+    fitExcerpt();
+    // The flex/min-h-0 frame is independent of its text, so observing its
+    // width/height does not turn excerpt updates into a resize feedback loop.
+    const observer = new ResizeObserver(() => {
+      if (
+        frame.getBoundingClientRect().width !== lastWidth ||
+        frame.getBoundingClientRect().height !== lastHeight ||
+        element.getBoundingClientRect().width !== lastParagraphWidth
+      )
+        fitExcerpt();
+    });
+    observer.observe(frame);
+    observer.observe(element);
+    void document.fonts.ready.then(fitExcerpt);
+    return () => {
+      active = false;
+      observer.disconnect();
+    };
+  }, [text, landscape]);
+
+  return (
+    <p
+      ref={paragraphRef}
+      className={cn(
+        "min-h-0 min-w-0 flex-1 overflow-hidden break-words text-text-dark",
+        landscape ? "text-base leading-relaxed" : "pt-1 text-[11px] leading-tight"
+      )}
+    >
+      {text}
+    </p>
+  );
+}
+
+/** Keep the full practice name inside the fixed export without relying on line clamping. */
+function PracticeCardTitle({
+  title,
+  label,
+  landscape = false,
+  basic = false,
+}: {
+  title: string;
+  label: string;
+  landscape?: boolean;
+  basic?: boolean;
+}) {
+  const titleRef = useRef<HTMLSpanElement>(null);
+  const maxFontSize = landscape ? 30 : 20;
+  let maxHeight = 116;
+  if (landscape) maxHeight = 145;
+  else if (basic) maxHeight = 92;
+
+  useLayoutEffect(() => {
+    const element = titleRef.current;
+    if (!element || !title || !label) return;
+    const card = element.closest<HTMLElement>("[data-practice-summary-card]");
+    let active = true;
+    let lastWidth = 0;
+
+    const fitTitle = () => {
+      if (!active) return;
+      lastWidth = element.getBoundingClientRect().width;
+      // Measure the rendered font, including CJK, emoji and unbroken identifiers.
+      let minimum = 10;
+      let maximum = maxFontSize;
+      element.style.fontSize = `${minimum}px`;
+      for (let attempt = 0; attempt < 7; attempt += 1) {
+        const candidate = (minimum + maximum) / 2;
+        element.style.fontSize = `${candidate}px`;
+        const fits =
+          element.scrollHeight <= maxHeight &&
+          element.scrollWidth <= element.clientWidth &&
+          (!card || card.scrollHeight <= card.clientHeight);
+        if (fits) minimum = candidate;
+        else maximum = candidate;
+      }
+      element.style.fontSize = `${minimum}px`;
+    };
+
+    fitTitle();
+    const resizeObserver = new ResizeObserver(() => {
+      if (element.getBoundingClientRect().width !== lastWidth) fitTitle();
+    });
+    resizeObserver.observe(element);
+    void document.fonts.ready.then(fitTitle);
+    return () => {
+      active = false;
+      resizeObserver.disconnect();
+    };
+  }, [maxFontSize, maxHeight, title, label]);
+
+  return (
+    <span
+      ref={titleRef}
+      className="block max-w-full leading-[1.2] [overflow-wrap:anywhere]"
+      style={{ fontSize: maxFontSize }}
+    >
+      <span className={cn("block font-semibold", landscape ? "text-[0.666667em]" : "text-[0.8em]")}>
+        {label}
+      </span>
+      <span className="block font-bold">{title}</span>
+    </span>
+  );
 }
 
 interface FeaturedTag {
@@ -156,6 +318,7 @@ export const PracticeSummaryCard = forwardRef<HTMLDivElement, PracticeSummaryCar
     return (
       <div
         ref={ref}
+        data-practice-summary-card=""
         className={cn(
           cn(
             "relative mx-auto overflow-hidden rounded-[22px] bg-[#F4F6F6]",
@@ -187,13 +350,12 @@ export const PracticeSummaryCard = forwardRef<HTMLDivElement, PracticeSummaryCar
                   <div className="line-clamp-1 text-xs text-logo-gray">{cohortAndOrganization}</div>
                 )}
               </div>
-              <h2 className="font-inter mt-6 line-clamp-3 text-text-dark">
-                <span className="block text-xl font-semibold leading-tight">
-                  {t("summary_card_achievement_prefix")}
-                </span>
-                <span className="block text-3xl font-bold leading-tight">
-                  {summary.practiceName}
-                </span>
+              <h2 className="font-inter mt-6 shrink-0 text-text-dark">
+                <PracticeCardTitle
+                  title={summary.practiceName}
+                  label={t("summary_card_achievement_prefix")}
+                  landscape
+                />
               </h2>
               <div className="mt-auto border-t border-black/10 pt-3">
                 <HorizontalFullSvg className="h-4 w-auto shrink-0" />
@@ -202,16 +364,14 @@ export const PracticeSummaryCard = forwardRef<HTMLDivElement, PracticeSummaryCar
 
             <div className="flex min-w-0 flex-col justify-center">
               {hasReflection ? (
-                <blockquote className="relative mt-6 border-l-2 border-logo-cyan pl-4 pr-20">
+                <blockquote className="relative mt-6 flex min-h-0 max-h-[8.125rem] flex-1 border-l-2 border-logo-cyan pl-4 pr-20">
                   <span
                     aria-hidden="true"
                     className="absolute -left-1 -top-5 text-5xl font-bold leading-none text-logo-cyan/30"
                   >
                     “
                   </span>
-                  <p className="line-clamp-5 break-words text-base leading-relaxed text-text-dark">
-                    {cardReflection}
-                  </p>
+                  <CardNoteExcerpt text={cardReflection} landscape />
                 </blockquote>
               ) : hasTags ? (
                 <TagWordCloud tags={featuredTags} isLandscape />
@@ -280,14 +440,15 @@ export const PracticeSummaryCard = forwardRef<HTMLDivElement, PracticeSummaryCar
             </div>
             <h2
               className={cn(
-                "font-inter mt-3 line-clamp-3 shrink-0 pr-20 leading-tight text-text-dark",
+                "font-inter mt-3 shrink-0 leading-tight text-text-dark",
                 isCompact ? "mb-1" : "mb-2"
               )}
             >
-              <span className="block text-base font-semibold">
-                {t("summary_card_achievement_prefix")}
-              </span>
-              <span className="block text-xl font-bold">{summary.practiceName}</span>
+              <PracticeCardTitle
+                title={summary.practiceName}
+                label={t("summary_card_achievement_prefix")}
+                basic={isAchievementOnly}
+              />
             </h2>
 
             <div
@@ -338,9 +499,7 @@ export const PracticeSummaryCard = forwardRef<HTMLDivElement, PracticeSummaryCar
                 >
                   “
                 </span>
-                <p className="break-words pt-1 text-[11px] leading-tight text-text-dark">
-                  {cardReflection}
-                </p>
+                <CardNoteExcerpt text={cardReflection} />
               </blockquote>
             ) : hasTags ? (
               <TagWordCloud tags={featuredTags} isLandscape={false} />
