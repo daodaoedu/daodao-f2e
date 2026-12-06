@@ -94,6 +94,7 @@ import {
 } from "@/utils/template-library";
 import { DEFAULT_COHORT_TIMEZONE, TIME_ZONE_OPTIONS } from "@/utils/timezones";
 import { ConfirmDialog } from "./confirm-dialog";
+import { CopyCohortCheckInLink } from "./copy-cohort-check-in-link";
 import { JoinCode } from "./join-code";
 import {
   useLighthouseOrganization,
@@ -2097,6 +2098,7 @@ function CohortCard({
         <div className="min-w-0 flex-1">
           <div className="flex flex-wrap items-center gap-2">
             <h4 className="font-semibold">{cohort.displayName}</h4>
+            <CopyCohortCheckInLink cohortId={cohort.id} templates={templates} />
             <span
               className={`rounded-full px-2.5 py-1 font-mono text-[10px] uppercase ${COHORT_STATUS_STYLES[cohort.status]}`}
             >
