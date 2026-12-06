@@ -16,7 +16,7 @@ class ScheduledContentGuardTests(unittest.TestCase):
         spec.loader.exec_module(self.gate)
         self.environment = {
             "GITHUB_REPOSITORY": "daodaoedu/daodao-f2e", "GITHUB_EVENT_NAME": "workflow_dispatch",
-            "GITHUB_REF": "refs/heads/prod", "GITHUB_SHA": FRONTEND,
+            "GITHUB_REF": "refs/heads/main", "GITHUB_SHA": FRONTEND,
             "BLOG_PROD_RELEASE_MANAGED": "true", "BLOG_PROD_CONTENT_SHA": CONTENT,
             "BLOG_PROD_PUBLISHED_CONTENT_SHA": BASELINE,
         }
