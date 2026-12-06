@@ -116,10 +116,10 @@ html.dark-nav .btn-cta{background:var(--primary-lighter);color:var(--bg-dark)}
 @media (min-width:980px){
   .hv-teacher img{width:130px;height:130px}
   .hv-s1 img,.hv-s2 img,.hv-s3 img{width:80px;height:80px}
-  .hv-teacher{right:-24px;bottom:-48px}
-  .hv-s1{left:-40px;bottom:70px}
-  .hv-s2{left:30px;bottom:50px}
-  .hv-s3{left:100px;bottom:65px}
+  .hv-teacher{right:-24px;bottom:-110px}
+  .hv-s1{left:-10px;top:-100px}
+  .hv-s2{left:60px;top:-70px}
+  .hv-s3{left:130px;top:-100px}
 }
 section{padding-block:clamp(64px,8vw,112px)}
 .sec-head{display:grid;gap:12px;max-width:46em;margin-bottom:48px}
