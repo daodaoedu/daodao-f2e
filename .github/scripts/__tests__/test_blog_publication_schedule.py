@@ -59,7 +59,7 @@ class ScheduledPublicationTests(unittest.TestCase):
         decision = sync.decide(state())
         self.assertEqual(decision["action"], "dispatch")
         self.assertEqual(decision["workflow"], "blog-prod-publish.yml")
-        self.assertEqual(decision["ref"], "prod")
+        self.assertEqual(decision["ref"], "main")
         self.assertEqual(decision["inputs"], {"ci_run_id": "123", "expected_content_sha": CONTENT})
         self.assertFalse(decision["retry"])
 
@@ -129,7 +129,7 @@ class ScheduledPublicationTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             gate.context({
                 "GITHUB_REPOSITORY": "daodaoedu/daodao-f2e", "GITHUB_EVENT_NAME": "workflow_dispatch",
-                "GITHUB_REF": "refs/heads/prod", "GITHUB_SHA": "d"*40,
+                "GITHUB_REF": "refs/heads/main", "GITHUB_SHA": "d"*40,
                 "BLOG_PROD_RELEASE_MANAGED": "true", "BLOG_PROD_CONTENT_SHA": CONTENT,
                 "BLOG_PROD_PUBLISHED_CONTENT_SHA": BASELINE,
                 "BLOG_PROD_EXPECTED_CONTENT_SHA": decision["inputs"]["expected_content_sha"],

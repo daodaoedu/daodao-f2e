@@ -84,7 +84,7 @@ class DecideTests(unittest.TestCase):
         )
         self.assertEqual(decision["action"], "dispatch")
         self.assertEqual(decision["workflow"], "blog-prod-publish.yml")
-        self.assertEqual(decision["ref"], "prod")
+        self.assertEqual(decision["ref"], "main")
         self.assertEqual(decision["inputs"], {"ci_run_id": "111", "expected_content_sha": CONTENT})
 
     def test_prod_never_auto_publishes_a_staged_content_release(self):
@@ -546,7 +546,7 @@ class SyncWorkflowTests(unittest.TestCase):
 
     def test_cd_completion_is_not_filtered_by_head_branch(self):
         # Linode CD runs from the default branch: its workflow_run head_branch
-        # is dev even when it deployed prod, so a branch filter drops prod.
+        # is dev even when it deployed main (prod channel), so a branch filter drops it.
         events = self.workflow.get("on", self.workflow.get(True))
         self.assertNotIn("branches", events["workflow_run"])
         self.assertIn("Linode CD", events["workflow_run"]["workflows"])

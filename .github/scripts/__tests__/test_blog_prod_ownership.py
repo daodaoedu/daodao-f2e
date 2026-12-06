@@ -39,20 +39,21 @@ class ProductionOwnershipTests(unittest.TestCase):
     def test_managed_production_never_deploys_legacy_website(self):
         for flag in ("true", "TRUE", "unknown"):
             with self.subTest(flag=flag):
-                result = self.decision("prod", prod=flag)
+                result = self.decision("main", prod=flag)
                 self.assertFalse(result["website"])
                 self.assertTrue(result["managed"])
 
     def test_unmanaged_production_retains_requested_decision(self):
         for flag in ("", "false", "FALSE"):
             with self.subTest(flag=flag):
-                self.assertTrue(self.decision("prod", prod=flag)["website"])
+                self.assertTrue(self.decision("main", prod=flag)["website"])
                 self.assertFalse(
-                    self.decision("prod", prod=flag, requested="false")["website"]
+                    self.decision("main", prod=flag, requested="false")["website"]
                 )
 
     def test_production_flag_does_not_change_other_environments(self):
-        for branch in ("dev", "main", "feat/example"):
+        # prod is the frozen pre-2026-12 production branch; main replaced it.
+        for branch in ("dev", "prod", "feat/example"):
             with self.subTest(branch=branch):
                 self.assertTrue(self.decision(branch)["website"])
         self.assertFalse(self.decision("dev", dev="true")["website"])
