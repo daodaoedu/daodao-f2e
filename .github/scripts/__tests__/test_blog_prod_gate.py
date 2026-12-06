@@ -27,7 +27,6 @@ def environment():
         "GITHUB_REF": "refs/heads/main",
         "GITHUB_SHA": SHA,
         "BLOG_PROD_CONTENT_SHA": CONTENT,
-        "BLOG_PROD_PUBLISHED_CONTENT_SHA": "d" * 40,
         "BLOG_PROD_RELEASE_MANAGED": "true",
         "BLOG_PROD_APPROVALS": json.dumps(
             [
@@ -64,6 +63,13 @@ class GateTests(unittest.TestCase):
             "run_attempt": 2,
         }
         self.calls = []
+        # What https://daodao.so/blog-release.json currently serves.
+        self.marker = {"frontend_sha": "e" * 40, "content_sha": "d" * 40}
+        self.marker_reads = 0
+
+    def read_marker(self):
+        self.marker_reads += 1
+        return copy.deepcopy(self.marker)
 
     def api(self, endpoint):
         self.calls.append(endpoint)
@@ -78,7 +84,7 @@ class GateTests(unittest.TestCase):
         self.fail(f"Unexpected API endpoint: {endpoint}")
 
     def authorize(self, **kwargs):
-        return gate.authorize(self.env, "45", SHA, self.api, **kwargs)
+        return gate.authorize(self.env, "45", SHA, self.api, self.read_marker, **kwargs)
 
     def test_success_binds_source_content_and_exact_ci(self):
         result = self.authorize()
@@ -110,12 +116,8 @@ class GateTests(unittest.TestCase):
     def test_invalid_sha_and_ci_ids_rejected_without_api(self):
         for ci in ("0", "-1", "45\n", "4e2", "+45", "４５", "4５", "4٥"):
             with self.subTest(ci=ci), self.assertRaises(ValueError):
-                gate.authorize(self.env, ci, SHA, self.api)
-        for key in (
-            "GITHUB_SHA",
-            "BLOG_PROD_CONTENT_SHA",
-            "BLOG_PROD_PUBLISHED_CONTENT_SHA",
-        ):
+                gate.authorize(self.env, ci, SHA, self.api, self.read_marker)
+        for key in ("GITHUB_SHA", "BLOG_PROD_CONTENT_SHA"):
             for value in ("", "a" * 39, "A" * 40, "a" * 40 + "\n"):
                 self.env = environment()
                 self.env[key] = value
@@ -125,10 +127,10 @@ class GateTests(unittest.TestCase):
 
     def test_checkout_or_current_prod_mismatch_rejects(self):
         with self.assertRaises(ValueError):
-            gate.authorize(self.env, "45", "d" * 40, self.api)
+            gate.authorize(self.env, "45", "d" * 40, self.api, self.read_marker)
         self.env["GITHUB_SHA"] = "e" * 40
         with self.assertRaises(ValueError):
-            gate.authorize(self.env, "45", "e" * 40, self.api)
+            gate.authorize(self.env, "45", "e" * 40, self.api, self.read_marker)
 
     def test_ci_identity_failure_incomplete_wrong_source_and_pull_request_reject(self):
         mutations = [
@@ -183,7 +185,6 @@ class GateTests(unittest.TestCase):
         snapshot = self.authorize()
         for key, value in [
             ("BLOG_PROD_CONTENT_SHA", "e" * 40),
-            ("BLOG_PROD_PUBLISHED_CONTENT_SHA", "f" * 40),
             (
                 "BLOG_PROD_APPROVALS",
                 self.env["BLOG_PROD_APPROVALS"].replace("review-539", "new-review"),
@@ -192,17 +193,85 @@ class GateTests(unittest.TestCase):
             original = self.env[key]
             self.env[key] = value
             with self.subTest(key=key), self.assertRaises(ValueError):
-                gate.check_snapshot(snapshot, self.env, SHA, self.api)
+                gate.check_snapshot(snapshot, self.env, SHA, self.api, self.read_marker)
             self.env[key] = original
         self.run["run_attempt"] = 3
         with self.assertRaises(ValueError):
-            gate.check_snapshot(snapshot, self.env, SHA, self.api)
+            gate.check_snapshot(snapshot, self.env, SHA, self.api, self.read_marker)
+
+    def test_baseline_is_the_content_currently_live_not_a_stored_setting(self):
+        # daodao-f2e incident 2026-12-06: a stale published variable must not
+        # decide the baseline; whatever /blog-release.json serves does.
+        self.env["BLOG_PROD_PUBLISHED_CONTENT_SHA"] = "f" * 40
+        self.assertEqual(self.authorize()["baseline_content_sha"], "d" * 40)
+        self.marker["content_sha"] = "9" * 40
+        self.assertEqual(self.authorize()["baseline_content_sha"], "9" * 40)
+
+    def test_unreadable_or_malformed_live_marker_rejects_before_api(self):
+        for marker in (None, [], {}, {"content_sha": "d" * 39}, {"content_sha": "D" * 40}):
+            self.marker = marker
+            with self.subTest(marker=marker), self.assertRaises(ValueError):
+                self.authorize()
+        self.assertEqual(self.calls, [])
+
+    def test_live_content_changing_during_the_run_rejects_the_recheck(self):
+        snapshot = self.authorize()
+        self.marker["content_sha"] = "9" * 40
+        with self.assertRaises(ValueError):
+            gate.check_snapshot(snapshot, self.env, SHA, self.api, self.read_marker)
+
+    def test_legacy_bootstrap_uses_only_the_accepted_seed_without_a_marker(self):
+        self.env["BLOG_PROD_LEGACY_BOOTSTRAP"] = "true"
+        self.marker = None
+        result = self.authorize()
+        self.assertEqual(
+            result["baseline_content_sha"], "0daa4231bb2072657c807813e960919b982f9d8e"
+        )
+        self.assertEqual(self.marker_reads, 0)
+        deploy_spec = importlib.util.spec_from_file_location(
+            "blog_prod_deploy_seed", SCRIPT.with_name("blog_prod_deploy.py")
+        )
+        deploy = importlib.util.module_from_spec(deploy_spec)
+        deploy_spec.loader.exec_module(deploy)
+        self.assertEqual(gate.LEGACY_CONTENT_SHA, deploy.LEGACY_CONTENT_SHA)
+
+    def test_marker_reader_sends_browser_safe_request_and_fails_closed(self):
+        class Response:
+            status = 200
+
+            def __init__(self, body):
+                self.body = body
+
+            def __enter__(self):
+                return self
+
+            def __exit__(self, *args):
+                return False
+
+            def read(self, limit):
+                return self.body[:limit]
+
+        seen = []
+
+        def opener(request, timeout):
+            seen.append(request)
+            return Response(b'{"frontend_sha": "' + b"e" * 40 + b'", "content_sha": "' + b"d" * 40 + b'"}')
+
+        self.assertEqual(gate.read_live_marker(opener)["content_sha"], "d" * 40)
+        self.assertTrue(seen[0].full_url.startswith("https://daodao.so/blog-release.json"))
+        self.assertNotIn("Python-urllib", seen[0].get_header("User-agent"))
+
+        def failing(request, timeout):
+            raise OSError("network down")
+
+        self.assertIsNone(gate.read_live_marker(failing))
+        self.assertIsNone(gate.read_live_marker(lambda r, timeout: Response(b"<html>")))
 
     def test_equivalent_json_whitespace_does_not_require_new_approval(self):
         snapshot = self.authorize()
         self.env["BLOG_PROD_APPROVALS"] = json.dumps(snapshot["approvals"], indent=2)
         self.assertEqual(
-            gate.check_snapshot(snapshot, self.env, SHA, self.api), snapshot
+            gate.check_snapshot(snapshot, self.env, SHA, self.api, self.read_marker), snapshot
         )
 
     def test_private_snapshot_and_public_outputs_do_not_expose_approval(self):
@@ -228,7 +297,7 @@ class GateTests(unittest.TestCase):
             path.write_text(json.dumps(tampered))
             tampered_snapshot = gate.read_snapshot(path, self.env)
             with self.assertRaises(ValueError):
-                gate.check_snapshot(tampered_snapshot, self.env, SHA, self.api)
+                gate.check_snapshot(tampered_snapshot, self.env, SHA, self.api, self.read_marker)
 
     def test_snapshot_rejects_workspace_location_symlink_and_public_mode(self):
         snapshot = self.authorize()
@@ -264,7 +333,7 @@ class GateTests(unittest.TestCase):
             return {"workflow_runs": [{"status": "queued"}]}
 
         with self.assertRaises(ValueError):
-            gate.authorize(self.env, "45", SHA, api)
+            gate.authorize(self.env, "45", SHA, api, self.read_marker)
         self.assertEqual(len(pages), 2)
 
     def test_legacy_failed_completed_run_does_not_block_new_release(self):

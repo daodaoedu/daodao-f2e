@@ -10,6 +10,7 @@ import stat
 import subprocess
 import sys
 import tempfile
+import urllib.request
 from pathlib import Path
 
 REPOSITORY = "daodaoedu/daodao-f2e"
@@ -19,6 +20,11 @@ CI_PATH = ".github/workflows/linode-ci.yml"
 PRODUCTION_BRANCH = "main"
 ROOT = Path(__file__).resolve().parents[2]
 MAX_SNAPSHOT_BYTES = 1024 * 1024
+# Same public marker the host verifies before replacing the Website.
+LIVE_MARKER_URL = "https://daodao.so/blog-release.json"
+MAX_MARKER_BYTES = 64 * 1024
+# Must equal blog_prod_deploy.LEGACY_CONTENT_SHA (the only accepted seed).
+LEGACY_CONTENT_SHA = "0daa4231bb2072657c807813e960919b982f9d8e"
 
 
 def preview_helper():
@@ -50,7 +56,38 @@ def digest(value):
     return hashlib.sha256(value).hexdigest()
 
 
-def context(environment):
+def read_live_marker(opener=urllib.request.urlopen):
+    """Read the public production marker; None means it could not be read."""
+    request = urllib.request.Request(
+        LIVE_MARKER_URL + "?release-gate=1",
+        # Cloudflare answers 403 to urllib's default User-Agent.
+        headers={"Cache-Control": "no-cache", "User-Agent": "daodao-blog-prod-gate"},
+    )
+    try:
+        with opener(request, timeout=20) as response:
+            if response.status != 200:
+                return None
+            return json.loads(response.read(MAX_MARKER_BYTES))
+    except (OSError, ValueError):
+        return None
+
+
+def published_content(environment, marker_reader):
+    """Derive the published baseline from what is actually live.
+
+    The host independently re-reads the same marker and rejects the release
+    when it no longer matches, so a change during the run still fails closed.
+    """
+    if environment.get("BLOG_PROD_LEGACY_BOOTSTRAP") == "true":
+        # The first cutover has no marker; the host accepts only this seed.
+        return LEGACY_CONTENT_SHA
+    marker = marker_reader()
+    if not isinstance(marker, dict):
+        raise ValueError("The live production marker is unreadable")
+    return full_sha(marker.get("content_sha"))
+
+
+def context(environment, marker_reader):
     required = {
         "GITHUB_REPOSITORY": REPOSITORY,
         "GITHUB_EVENT_NAME": "workflow_dispatch",
@@ -64,11 +101,9 @@ def context(environment):
     expected_content = environment.get("BLOG_PROD_EXPECTED_CONTENT_SHA", "")
     if expected_content and full_sha(expected_content) != environment.get("BLOG_PROD_CONTENT_SHA"):
         raise ValueError("Prepared content differs from the scheduled revision")
-    return (
-        full_sha(environment.get("GITHUB_SHA")),
-        full_sha(environment.get("BLOG_PROD_CONTENT_SHA")),
-        full_sha(environment.get("BLOG_PROD_PUBLISHED_CONTENT_SHA")),
-    )
+    frontend = full_sha(environment.get("GITHUB_SHA"))
+    content = full_sha(environment.get("BLOG_PROD_CONTENT_SHA"))
+    return frontend, content, published_content(environment, marker_reader)
 
 
 def official_repository(value):
@@ -98,9 +133,9 @@ def require_idle_legacy_cd(api):
     raise ValueError("Legacy deployment inventory exceeded its bounded scan")
 
 
-def authorize(environment, ci_run_id, checkout_sha, api):
+def authorize(environment, ci_run_id, checkout_sha, api, marker_reader):
     """Return bound release data only after every current source/CI check passes."""
-    frontend, content, baseline_content = context(environment)
+    frontend, content, baseline_content = context(environment, marker_reader)
     run_id = positive_id(ci_run_id)
     approvals = preview_helper().production_approvals(environment)
     if checkout_sha != frontend:
@@ -149,11 +184,15 @@ def authorize(environment, ci_run_id, checkout_sha, api):
     }
 
 
-def check_snapshot(snapshot, environment, checkout_sha, api):
+def check_snapshot(snapshot, environment, checkout_sha, api, marker_reader):
     if not isinstance(snapshot, dict):
         raise TypeError("Release snapshot must be an object")
     current = authorize(
-        environment, str(snapshot.get("ci_run_id", "")), checkout_sha, api
+        environment,
+        str(snapshot.get("ci_run_id", "")),
+        checkout_sha,
+        api,
+        marker_reader,
     )
     if current != snapshot:
         raise ValueError("Release inputs or CI attempt changed; start a new release")
@@ -421,13 +460,15 @@ def main():
     environment = os.environ
     checkout = checkout_revision(environment)
     if args.operation == "prepare":
-        snapshot = authorize(environment, args.ci_run_id, checkout, github_api)
+        snapshot = authorize(
+            environment, args.ci_run_id, checkout, github_api, read_live_marker
+        )
         path = write_snapshot(snapshot, environment)
         with Path(environment["GITHUB_OUTPUT"]).open("a") as output:
             output.write(public_outputs(snapshot, path))
     else:
         snapshot = read_snapshot(args.snapshot, environment, args.snapshot_sha256)
-        check_snapshot(snapshot, environment, checkout, github_api)
+        check_snapshot(snapshot, environment, checkout, github_api, read_live_marker)
         if args.operation == "stage":
             stage_snapshot(snapshot, environment)
     print("Production release gate passed")
