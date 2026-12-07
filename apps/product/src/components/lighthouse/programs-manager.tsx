@@ -447,6 +447,9 @@ function CohortSetupPanel({
       interactionModes,
       sessions,
       location: field("location"),
+      hasMeetingUrl:
+        interactionModes.includes("sync") &&
+        Boolean(normalizeMeetingUrl(formData.get("meetingUrl"))),
       feeType,
       feeAmount: field("feeAmount"),
       signupMethod,
