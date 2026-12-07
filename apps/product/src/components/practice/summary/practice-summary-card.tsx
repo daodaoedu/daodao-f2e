@@ -242,8 +242,55 @@ function TagWordCloud({ tags, isLandscape }: { tags: FeaturedTag[]; isLandscape:
   const t = useTranslations("practice.summary_view");
   const cloud = getSummaryTagCloud(tags);
 
+  const cloudRef = useRef<HTMLUListElement>(null);
+
+  useLayoutEffect(() => {
+    const element = cloudRef.current;
+    if (!element || tags.length === 0) return;
+    let active = true;
+    const fitCloud = () => {
+      if (!active) return;
+      const bounds = element.getBoundingClientRect();
+      const style = getComputedStyle(element);
+      const top = bounds.top + Number.parseFloat(style.paddingTop);
+      const bottom = bounds.bottom - Number.parseFloat(style.paddingBottom);
+      let minimum = 0.01;
+      let maximum = 1;
+      const fits = () =>
+        Array.from(element.children).every((child) => {
+          const rect = child.getBoundingClientRect();
+          return (
+            child.scrollWidth <= child.clientWidth + 1 &&
+            rect.top >= top - 1 &&
+            rect.bottom <= bottom + 1 &&
+            rect.left >= bounds.left &&
+            rect.right <= bounds.right
+          );
+        });
+      element.style.setProperty("--summary-tag-scale", "1");
+      if (fits()) return;
+      // Scale every tag together so frequency ratios survive a fixed-size export.
+      for (let attempt = 0; attempt < 9; attempt += 1) {
+        const candidate = (minimum + maximum) / 2;
+        element.style.setProperty("--summary-tag-scale", String(candidate));
+        if (fits()) minimum = candidate;
+        else maximum = candidate;
+      }
+      element.style.setProperty("--summary-tag-scale", String(minimum));
+    };
+    fitCloud();
+    const observer = new ResizeObserver(fitCloud);
+    observer.observe(element);
+    void document.fonts.ready.then(fitCloud);
+    return () => {
+      active = false;
+      observer.disconnect();
+    };
+  }, [tags]);
+
   return (
     <ul
+      ref={cloudRef}
       className={cn(
         "w-full flex-1 px-2 py-4",
         cloud.containerClassName,
@@ -254,9 +301,9 @@ function TagWordCloud({ tags, isLandscape }: { tags: FeaturedTag[]; isLandscape:
       {cloud.entries.map(({ tag, className, fontScale }) => (
         <li
           key={tag}
-          className={cn("inline-flex font-bold leading-none", className)}
+          className={cn("inline-flex font-bold leading-none", className, "whitespace-nowrap")}
           style={{
-            fontSize: `${12 * fontScale}px`,
+            fontSize: `calc(${12 * fontScale}px * var(--summary-tag-scale, 1))`,
           }}
         >
           {tag}
