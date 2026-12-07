@@ -86,6 +86,7 @@
   "detail_sessions_caption": "Sessions",
   "detail_location_na": "N/A",
   "detail_location_locked": "Available after you join",
+  "detail_meeting_link_locked": "The meeting link will be available after you join.",
   "detail_practice_label": "Practices",
   "detail_practice_count": "{count} practice(s) planned",
   "detail_practice_na": "N/A",
