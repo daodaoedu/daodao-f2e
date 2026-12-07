@@ -28,7 +28,7 @@ import {
 } from "@/utils/cohort-invitation";
 import { CohortErrorState } from "./cohort-error-state";
 import { ConfirmDialog } from "./confirm-dialog";
-import { JoinCode, useCopyJoinLink, useJoinUrl } from "./join-code";
+import { JoinCode, useCohortShareUrl, useCopyJoinLink } from "./join-code";
 import {
   useLighthouseOrganization,
   useLighthouseOrganizationGuard,
@@ -79,8 +79,9 @@ export function CohortRoster({ programId, cohortId }: CohortRosterProps) {
   const mutate = useMutate();
   const cohort = cohortQuery.data?.data;
   const enrollments = enrollmentQuery.data?.data;
-  const joinUrl = useJoinUrl(cohort?.joinToken);
-  const copyJoinLink = useCopyJoinLink(joinUrl);
+  const shareLink = useCohortShareUrl(cohort);
+  const { joinUrl, isEventPage } = shareLink;
+  const copyJoinLink = useCopyJoinLink(shareLink);
   const [emailsInput, setEmailsInput] = useState("");
   const [csv, setCsv] = useState("");
   const [preview, setPreview] = useState<PreviewItem[]>([]);
@@ -89,6 +90,7 @@ export function CohortRoster({ programId, cohortId }: CohortRosterProps) {
   useLighthouseOrganizationGuard(Boolean(csv || emailsInput || preview.length), busy);
   const sendDisabledReason = summary ? getInvitationSendDisabledReason(summary) : null;
   const joinOpen = Boolean(cohort?.joinToken) && !cohort?.joinPaused;
+  const canShareLink = isEventPage || joinOpen;
   // AC-06（#521）：草稿場次發佈前不可使用邀請連結與 email 邀請
   const isDraft = cohort?.status === "draft";
 
@@ -347,21 +349,22 @@ export function CohortRoster({ programId, cohortId }: CohortRosterProps) {
               variant="outline"
               className="border-[#CDEBE8] bg-white"
               onClick={copyJoinLink}
-              disabled={!joinUrl || !joinOpen || isDraft}
+              disabled={!joinUrl || !canShareLink || isDraft}
               title={isDraft ? t("cohort_draft_invite_inactive") : undefined}
             >
               <Copy className="size-4" aria-hidden="true" />
               {t("copy_link")}
             </Button>
           </div>
-          {joinOpen && cohort?.joinToken ? (
+          {canShareLink && (
             <JoinCode
-              joinToken={cohort.joinToken}
+              shareLink={shareLink}
               hideCopyButton
               inactive={isDraft}
               inactiveMessage={isDraft ? t("cohort_draft_invite_inactive") : undefined}
             />
-          ) : (
+          )}
+          {(!canShareLink || cohort?.joinPaused) && (
             <p className="mt-4 text-sm text-[#5A7B79]">{t("joining_is_paused")}</p>
           )}
           <div className="mt-5 flex flex-wrap gap-2">
