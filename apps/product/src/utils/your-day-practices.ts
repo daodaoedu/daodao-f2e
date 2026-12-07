@@ -24,6 +24,11 @@ export type YourDayPractice<T extends YourDayPracticeSource> = T & {
   windowEndDate: string | null;
   /** 屬於燈塔等 cohort 期間（非挑戰）：期間由 cohort 決定 */
   usesCohortWindow: boolean;
+  /**
+   * 判斷這列期間用的「今天」：有參與場次時區的 cohort 實踐為場次當地日曆日（local midnight），
+   * 其餘為呼叫端的 now。打卡按鈕用同一天判斷到期，避免跨時區提早導向回顧（daodao#613）
+   */
+  windowToday: Date;
 };
 
 interface IYourDayCohortMembership {
@@ -88,6 +93,7 @@ export function selectYourDayPractices<T extends YourDayPracticeSource>(
       return {
         ...practice,
         usesCohortWindow: cohortWindow,
+        windowToday: (cohortWindow && membership?.today) || now,
         windowStartDate: (cohortWindow && cohortStart) || practice.startDate || null,
         windowEndDate:
           (cohortWindow && cohortEnd) ||
@@ -95,20 +101,20 @@ export function selectYourDayPractices<T extends YourDayPracticeSource>(
           practiceEndDateString(practice.startDate, practice.durationDays),
       };
     })
-    .filter((practice) => {
-      const today =
-        practice.usesCohortWindow && practice.cohortId != null
-          ? (membershipsById.get(practice.cohortId)?.today ?? now)
-          : now;
-      return isPracticeVisibleByDate(practice.windowStartDate, practice.windowEndDate, today);
-    });
+    .filter((practice) =>
+      isPracticeVisibleByDate(
+        practice.windowStartDate,
+        practice.windowEndDate,
+        practice.windowToday
+      )
+    );
 
   const chosenByCohort = new Map<number, YourDayPractice<T>>();
   for (const practice of visible) {
     if (!practice.usesCohortWindow) continue;
     const cohortId = practice.cohortId as number;
     const current = chosenByCohort.get(cohortId);
-    if (!current || isMoreCurrent(practice, current, membershipsById.get(cohortId)?.today ?? now)) {
+    if (!current || isMoreCurrent(practice, current, practice.windowToday)) {
       chosenByCohort.set(cohortId, practice);
     }
   }

@@ -33,6 +33,8 @@ interface PracticeCard {
   endDate: string | null;
   /** cohort 實踐的期間由 cohort 決定，開始日前不提供提早打卡 */
   usesCohortWindow: boolean;
+  /** 判斷期間與打卡到期用的日曆日（場次實踐＝場次當地日，daodao#613） */
+  windowToday: Date;
 }
 
 export function YourToday() {
@@ -76,6 +78,7 @@ export function YourToday() {
       startDate: p.startDate ?? null,
       endDate: p.windowEndDate,
       usesCohortWindow: p.usesCohortWindow,
+      windowToday: p.windowToday,
     }));
   }, [memberships, now, practicesData]);
 
@@ -192,6 +195,7 @@ export function YourToday() {
                     isChallenge={card.type === "challenge"}
                     startDate={card.startDate}
                     endDate={card.endDate}
+                    today={card.windowToday}
                     disableBeforeStartDate={card.usesCohortWindow}
                     taskTitle={card.title}
                     labelOverride={tCheckIn("button_check_in")}

@@ -217,6 +217,7 @@ export const CheckInButton = ({
   lastCheckInDate,
   startDate,
   endDate,
+  today,
   practiceId,
   isChallenge = false,
   taskTitle,
@@ -240,6 +241,7 @@ export const CheckInButton = ({
     practiceStatus,
     lastCheckInDate,
     endDate,
+    today,
   });
 
   const { submitCheckIn } = useCheckInSubmit({
@@ -261,8 +263,8 @@ export const CheckInButton = ({
 
   // API 日期保留日曆日語意，避免 ISO 午夜在負時差地區提前一天。
   const parsedStartDate = startDate ? parseLocalDate(startDate) : null;
-  const isBeforeStartDate =
-    parsedStartDate !== null && isBefore(startOfDay(new Date()), parsedStartDate);
+  const referenceDay = () => startOfDay(today ?? new Date());
+  const isBeforeStartDate = parsedStartDate !== null && isBefore(referenceDay(), parsedStartDate);
   const isChallengeNotStarted = isChallenge && isBeforeStartDate;
 
   const handleClick = async () => {
@@ -289,9 +291,8 @@ export const CheckInButton = ({
 
     // 檢查今天是否早於開始日期
     if (startDate) {
-      const today = startOfDay(new Date());
       const parsedStartDate = parseLocalDate(startDate);
-      if (parsedStartDate !== null && isBefore(today, parsedStartDate)) {
+      if (parsedStartDate !== null && isBefore(referenceDay(), parsedStartDate)) {
         // 彈出確認對話框，讓用戶決定是否提早開始
         const result = await openEarlyStartDialog();
         if (result !== EarlyStartResult.Confirmed) {

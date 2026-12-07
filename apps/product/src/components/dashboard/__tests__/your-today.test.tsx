@@ -1,6 +1,6 @@
 import type { ReactNode } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import { YourToday } from "../your-today";
 
 const { useMyCohorts, useMyPractices } = vi.hoisted(() => ({
@@ -17,8 +17,21 @@ vi.mock("@daodao/ui/components/custom-link", () => ({
   ),
 }));
 vi.mock("@/components/check-in", () => ({
-  CheckInButton: ({ practiceId, endDate }: { practiceId: string; endDate: string }) => (
-    <button data-practice={practiceId} data-end={endDate} type="button">
+  CheckInButton: ({
+    practiceId,
+    endDate,
+    today,
+  }: {
+    practiceId: string;
+    endDate: string;
+    today?: Date;
+  }) => (
+    <button
+      data-practice={practiceId}
+      data-end={endDate}
+      data-today={today ? today.toDateString() : undefined}
+      type="button"
+    >
       Check in
     </button>
   ),
@@ -103,5 +116,37 @@ describe("My Day expiry", () => {
     expect(html).not.toContain("expired-with-partial-dates");
     expect(html).toContain('href="/cohorts/2"');
     expect(html).toContain('data-practice="active-with-cohort" data-end="2026-12-07"');
+  });
+});
+
+describe("My Day across time zones (daodao#613 AC-02)", () => {
+  beforeAll(() => vi.stubEnv("TZ", "Asia/Tokyo"));
+  afterAll(() => vi.unstubAllEnvs());
+
+  const render = (at: string) => {
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date(at));
+    useMyCohorts.mockReturnValue({ data: { data: [cohort(7, "2026-12-07T00:00:00.000Z")] } });
+    useMyPractices.mockReturnValue({
+      data: { data: [{ ...practice("taipei-practice", "2026-12-31"), cohortId: 7 }] },
+    });
+    return renderToStaticMarkup(<YourToday />);
+  };
+
+  it("keeps the Taipei cohort row and gives its check-in the Taipei day while Tokyo is past midnight", () => {
+    // 東京 12/8 00:30＝台北 12/7 23:30
+    const html = render("2026-12-07T15:30:00Z");
+
+    expect(html).toContain('href="/cohorts/7"');
+    expect(html).toContain(
+      `data-practice="taipei-practice" data-end="2026-12-07" data-today="${new Date(2026, 11, 7).toDateString()}"`
+    );
+  });
+
+  it("removes the shortcut and the row once Taipei reaches the next day", () => {
+    const html = render("2026-12-07T16:00:00Z");
+
+    expect(html).not.toContain('href="/cohorts/7"');
+    expect(html).not.toContain("taipei-practice");
   });
 });
