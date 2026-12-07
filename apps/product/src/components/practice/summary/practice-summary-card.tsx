@@ -71,6 +71,31 @@ function truncateReflectionForCard(text: string, isLandscape: boolean) {
     : normalized;
 }
 
+/** Fit one text node to its caller's rendered bounds; literal dots survive PNG capture. */
+function fitCardText(element: HTMLElement, text: string, fits: () => boolean, overflowText = text) {
+  const textNode = element.firstChild;
+  if (!textNode || textNode.nodeType !== Node.TEXT_NODE) return;
+  // Preserve React's text node so later prop updates still target the same node.
+  textNode.nodeValue = text;
+  if (fits()) return;
+  const characters = Array.from(overflowText);
+  let minimum = 0;
+  let maximum = characters.length;
+  let excerpt = "...";
+  while (minimum <= maximum) {
+    const count = Math.floor((minimum + maximum) / 2);
+    const candidate = `${characters.slice(0, count).join("").trimEnd()}...`;
+    textNode.nodeValue = candidate;
+    if (fits()) {
+      excerpt = candidate;
+      minimum = count + 1;
+    } else {
+      maximum = count - 1;
+    }
+  }
+  textNode.nodeValue = excerpt;
+}
+
 /** Fit public check-in text to its fixed quote frame using a literal ellipsis. */
 function CardNoteExcerpt({ text, landscape = false }: { text: string; landscape?: boolean }) {
   const paragraphRef = useRef<HTMLParagraphElement>(null);
@@ -85,8 +110,6 @@ function CardNoteExcerpt({ text, landscape = false }: { text: string; landscape?
     let lastParagraphWidth = 0;
     const fitExcerpt = () => {
       if (!active) return;
-      const textNode = element.firstChild;
-      if (!textNode || textNode.nodeType !== Node.TEXT_NODE) return;
       const frameBounds = frame.getBoundingClientRect();
       lastWidth = frameBounds.width;
       lastHeight = frameBounds.height;
@@ -105,29 +128,8 @@ function CardNoteExcerpt({ text, landscape = false }: { text: string; landscape?
           bounds.right <= element.getBoundingClientRect().right
         );
       };
-      // Keep React's text node in place while measuring; later prop updates
-      // still target the same node before this layout effect refits it.
-      textNode.nodeValue = text;
-      if (fits()) return;
-
-      // Existing normalized character caps remain upper bounds. Only visual
-      // overflow shortens further, and literal dots survive PNG serialization.
-      const characters = Array.from(text.replace(/\.\.\.$/, ""));
-      let minimum = 0;
-      let maximum = characters.length;
-      let excerpt = "...";
-      while (minimum <= maximum) {
-        const count = Math.floor((minimum + maximum) / 2);
-        const candidate = `${characters.slice(0, count).join("").trimEnd()}...`;
-        textNode.nodeValue = candidate;
-        if (fits()) {
-          excerpt = candidate;
-          minimum = count + 1;
-        } else {
-          maximum = count - 1;
-        }
-      }
-      textNode.nodeValue = excerpt;
+      // Existing normalized character caps remain upper bounds.
+      fitCardText(element, text, fits, text.replace(/\.\.\.$/, ""));
     };
     fitExcerpt();
     // The flex/min-h-0 frame is independent of its text, so observing its
@@ -168,8 +170,7 @@ function CardMetadata({ text, landscape = false }: { text: string; landscape?: b
 
   useLayoutEffect(() => {
     const element = metadataRef.current;
-    const textNode = element?.firstChild;
-    if (!element || !textNode) return;
+    if (!element) return;
     let active = true;
     let lastWidth = 0;
     const fitMetadata = () => {
@@ -179,24 +180,7 @@ function CardMetadata({ text, landscape = false }: { text: string; landscape?: b
       const fits = () =>
         element.getBoundingClientRect().height <= lineHeight * 2 + 0.5 &&
         element.scrollWidth <= element.clientWidth;
-      textNode.nodeValue = text;
-      if (fits()) return;
-      const characters = Array.from(text);
-      let minimum = 0;
-      let maximum = characters.length;
-      let excerpt = "...";
-      while (minimum <= maximum) {
-        const count = Math.floor((minimum + maximum) / 2);
-        const candidate = `${characters.slice(0, count).join("").trimEnd()}...`;
-        textNode.nodeValue = candidate;
-        if (fits()) {
-          excerpt = candidate;
-          minimum = count + 1;
-        } else {
-          maximum = count - 1;
-        }
-      }
-      textNode.nodeValue = excerpt;
+      fitCardText(element, text, fits);
     };
     fitMetadata();
     const observer = new ResizeObserver(() => {
