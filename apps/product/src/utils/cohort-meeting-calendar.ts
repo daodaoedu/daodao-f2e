@@ -47,12 +47,13 @@ export function getCohortCalendarDay(timezone: string, now: Date): string {
     .slice(0, 10);
 }
 
-/** Membership comes from useMyCohorts; lifecycle and end date do not remove a joined cohort. */
+/** 首頁捷徑只在場次當地的起訖日內顯示，包含首尾兩天。 */
 export function isCohortQuickAccessVisible(
-  cohort: { startDate: string; timezone: string },
+  cohort: { startDate: string; endDate: string; timezone: string },
   now = new Date()
 ): boolean {
-  return cohort.startDate.slice(0, 10) <= getCohortCalendarDay(cohort.timezone, now);
+  const day = getCohortCalendarDay(cohort.timezone, now);
+  return cohort.startDate.slice(0, 10) <= day && day <= cohort.endDate.slice(0, 10);
 }
 
 /** Keep the hint's source aligned with the valid account/device zone actually selected. */

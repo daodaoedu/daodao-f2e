@@ -11,6 +11,7 @@ export interface ActivityPreviewForm {
   interactionModes: string[];
   sessions: SessionEntry[];
   location: string;
+  hasMeetingUrl: boolean;
   feeType: "free" | "paid";
   feeAmount: string;
   signupMethod: "island_form" | "external";
@@ -82,6 +83,8 @@ export function buildActivityPreview(
     participantCount: 0,
     interactionModes,
     location: form.location.trim() || null,
+    hasMeetingUrl: form.hasMeetingUrl,
+    meetingUrl: null,
     feeType: form.feeType,
     feeAmount: form.feeType === "paid" && Number.isFinite(feeAmount) ? feeAmount : null,
     signupMethod,

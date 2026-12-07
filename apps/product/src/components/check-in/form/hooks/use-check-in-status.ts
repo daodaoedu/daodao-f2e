@@ -8,21 +8,28 @@ import type { ICheckInStatusOptions } from "../../types";
  * 判斷實踐是否已到期
  * @param endDate 結束日期 (YYYY-MM-DD 格式)
  * @param practiceStatus 實踐狀態
+ * @param today 判斷用的日曆日；場次實踐傳場次當地日（daodao#613）
  * @returns 是否已到期
  */
-const checkIsExpired = (endDate?: string | null, practiceStatus?: string): boolean => {
+const checkIsExpired = (
+  endDate: string | null | undefined,
+  practiceStatus: string | undefined,
+  today: Date
+): boolean => {
   // 如果狀態是 completed，則視為已到期
   if (practiceStatus === "completed") return true;
 
   // 結束日當天整天都可打卡；以當地日曆日判斷，負時差時區不提早一天到期（daodao#277）
-  return isPracticeEnded(endDate, new Date());
+  return isPracticeEnded(endDate, today);
 };
 
 /**
  * Hook 用於檢查打卡狀態
  */
 export const useCheckInStatus = (options: ICheckInStatusOptions) => {
-  const { practiceStatus, endDate } = options;
+  const { practiceStatus, endDate, today } = options;
+  // 以日曆日為 memo key，避免呼叫端每次傳入新的 Date 物件就重算
+  const todayKey = today ? today.toDateString() : null;
   const t = useTranslations("check_in");
 
   return useMemo(() => {
@@ -30,7 +37,11 @@ export const useCheckInStatus = (options: ICheckInStatusOptions) => {
     const isPracticeCompleted = practiceStatus === "completed" || practiceStatus === "archived";
 
     // 檢查實踐是否已到期（可觀看總結）
-    const isExpired = checkIsExpired(endDate, practiceStatus);
+    const isExpired = checkIsExpired(
+      endDate,
+      practiceStatus,
+      todayKey ? new Date(todayKey) : new Date()
+    );
 
     // 不限制打卡冷卻時間
     const isCheckInLocked = false;
@@ -81,5 +92,5 @@ export const useCheckInStatus = (options: ICheckInStatusOptions) => {
       canClick,
       getButtonLabel,
     };
-  }, [practiceStatus, endDate, t]);
+  }, [practiceStatus, endDate, todayKey, t]);
 };

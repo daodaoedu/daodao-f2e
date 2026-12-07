@@ -19,11 +19,22 @@ FRONTEND = "a" * 40
 BASELINE = "b" * 40
 CONTENT = "c" * 40
 DUE = dt.datetime(2026, 11, 27, 1, 0, tzinfo=dt.UTC)
+LATER = dt.datetime(2026, 12, 2, 1, 0, tzinfo=dt.UTC)
+SECOND = "d" * 40
 SCHEDULE = {
     "publish_at": "2026-11-27T09:00:00+08:00",
     "content_sha": CONTENT,
     "baseline_content_sha": BASELINE,
 }
+RELEASES = [
+    {"article_id": "first", **SCHEDULE},
+    {
+        "article_id": "second",
+        "publish_at": LATER.isoformat(),
+        "content_sha": SECOND,
+        "baseline_content_sha": CONTENT,
+    },
+]
 
 
 def state(**overrides):
@@ -205,6 +216,7 @@ class ScheduledPublicationTests(unittest.TestCase):
         job = workflow["jobs"]["sync"]
         step = next(step for step in job["steps"] if step.get("id") == "sync")
         self.assertEqual(step["env"]["BLOG_PROD_PUBLICATION_SCHEDULE"], "${{ vars.BLOG_PROD_PUBLICATION_SCHEDULE }}")
+        self.assertEqual(step["env"]["BLOG_PROD_PUBLICATION_QUEUE"], "${{ vars.BLOG_PROD_PUBLICATION_QUEUE }}")
         self.assertEqual(job["concurrency"]["group"], "website-managed-sync-${{ matrix.channel }}")
         self.assertEqual(job["permissions"], {"contents": "read", "actions": "write"})
 
@@ -215,7 +227,92 @@ class ScheduledPublicationTests(unittest.TestCase):
         job = workflow["jobs"]["schedule"]
         self.assertEqual(job["concurrency"]["group"], "website-managed-sync-prod")
         self.assertIn("--scheduled-only", job["steps"][1]["run"])
+        self.assertEqual(job["steps"][1]["env"]["BLOG_PROD_PUBLICATION_QUEUE"], "${{ vars.BLOG_PROD_PUBLICATION_QUEUE }}")
         self.assertEqual(job["permissions"], {"contents": "read", "actions": "write"})
+
+
+class PublicationQueueTests(unittest.TestCase):
+    def queued(self, live=BASELINE, **overrides):
+        return state(**{
+            "publication_schedule": "",
+            "publication_queue": json.dumps(RELEASES),
+            "marker": {"frontend_sha": FRONTEND, "content_sha": live},
+            **overrides,
+        })
+
+    def test_independent_dates_advance_from_verified_live_content(self):
+        first = sync.decide(self.queued())
+        self.assertEqual(first["inputs"]["expected_content_sha"], CONTENT)
+        self.assertEqual(first["inputs"]["expected_baseline_content_sha"], BASELINE)
+        pending = sync.decide(self.queued(live=CONTENT))
+        self.assertEqual(pending["action"], "wait")
+        self.assertEqual([x["status"] for x in pending["queue"]], ["published", "waiting"])
+        second = sync.decide(self.queued(
+            live=CONTENT, now=LATER,
+            managed_runs=[run(conclusion="success", display_title=sync.queue.run_title(CONTENT, BASELINE))],
+        ))
+        self.assertEqual(second["inputs"]["expected_content_sha"], SECOND)
+        self.assertEqual(second["inputs"]["expected_baseline_content_sha"], CONTENT)
+        self.assertEqual(sync.decide(self.queued(live=SECOND, now=LATER))["action"], "up-to-date")
+
+    def test_later_release_never_skips_an_unfinished_earlier_release(self):
+        first = sync.decide(self.queued(now=LATER))
+        self.assertEqual(first["inputs"]["expected_content_sha"], CONTENT)
+        title = sync.queue.run_title(CONTENT, BASELINE)
+        blocked = self.queued(now=LATER, managed_runs=[
+            run(display_title=title), run(2, display_title=title),
+        ])
+        decision = sync.decide(blocked)
+        self.assertEqual(decision["action"], "alert")
+        self.assertNotIn("inputs", decision)
+
+    def test_active_publication_still_owns_dispatch_after_the_marker_updates(self):
+        active = run(status="in_progress", conclusion=None)
+        decision = sync.decide(self.queued(live=CONTENT, now=LATER, managed_runs=[active]))
+        self.assertEqual(decision["action"], "wait")
+
+    def test_invalid_chain_and_unrelated_live_marker_hold_the_queue(self):
+        for options in (
+            {"live": "e" * 40},
+            {"publication_queue": json.dumps(list(reversed(RELEASES)))},
+            {"publication_queue": json.dumps([
+                RELEASES[0], {**RELEASES[1], "publish_at": SCHEDULE["publish_at"]}
+            ])},
+            {"publication_queue": json.dumps([
+                RELEASES[0], {**RELEASES[1], "content_sha": BASELINE}
+            ])},
+        ):
+            with self.subTest(options=options):
+                self.assertEqual(sync.decide(self.queued(**options))["action"], "alert")
+
+    def test_existing_schedule_keeps_legacy_dispatch_until_cleared(self):
+        decision = sync.decide(self.queued(publication_schedule=json.dumps(SCHEDULE)))
+        self.assertEqual(decision["action"], "dispatch")
+        self.assertNotIn("expected_baseline_content_sha", decision["inputs"])
+
+    def test_regular_sync_refreshes_only_the_already_live_content(self):
+        for live in (BASELINE, CONTENT, SECOND):
+            with self.subTest(live=live):
+                updated_frontend = self.queued(
+                    live=live, publication_check=False, head_sha="f" * 40,
+                    changed_files=["apps/website/src/page.tsx"], now=LATER,
+                )
+                decision = sync.decide(updated_frontend)
+                self.assertEqual(decision["action"], "dispatch")
+                self.assertEqual(decision["inputs"]["expected_content_sha"], live)
+                self.assertEqual(decision["inputs"]["expected_baseline_content_sha"], live)
+
+    def test_dry_run_shows_pending_articles_without_dispatching(self):
+        with patch.object(sync, "collect", return_value=self.queued()), \
+             patch.object(sync, "dispatch") as dispatch, \
+             patch.object(sync.sys, "argv", ["sync", "--channel", "prod", "--scheduled-only", "--dry-run"]), \
+             tempfile.TemporaryDirectory() as directory, \
+             patch.dict(os.environ, {"GITHUB_STEP_SUMMARY": str(Path(directory)/"summary")}):
+            self.assertEqual(sync.main(), 0)
+            dispatch.assert_not_called()
+            summary = (Path(directory)/"summary").read_text()
+            self.assertIn("| first | 2026-11-27T09:00:00+08:00", summary)
+            self.assertIn("| second | 2026-12-02T01:00:00+00:00", summary)
 
 
 if __name__ == "__main__":

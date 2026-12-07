@@ -1,4 +1,5 @@
 name: Blog production publication
+run-name: ${{ inputs.expected_baseline_content_sha && format('Blog production queue {0} from {1}', inputs.expected_content_sha, inputs.expected_baseline_content_sha) || 'Blog production publication' }}
 
 on:
   workflow_dispatch:
@@ -14,6 +15,11 @@ on:
         type: boolean
       expected_content_sha:
         description: Scheduled publication guard; must match the prepared content revision
+        required: false
+        default: ''
+        type: string
+      expected_baseline_content_sha:
+        description: Exact live baseline for a publication queue entry or frontend refresh
         required: false
         default: ''
         type: string
@@ -39,6 +45,10 @@ jobs:
       BLOG_PROD_LEGACY_BOOTSTRAP: ${{ inputs.legacy_bootstrap && 'true' || 'false' }}
       BLOG_PROD_APPROVALS: ${{ vars.BLOG_PROD_APPROVALS }}
       BLOG_PROD_EXPECTED_CONTENT_SHA: ${{ inputs.expected_content_sha }}
+      BLOG_PROD_EXPECTED_BASELINE_CONTENT_SHA: ${{ inputs.expected_baseline_content_sha }}
+      BLOG_PROD_PUBLICATION_SCHEDULE: ${{ vars.BLOG_PROD_PUBLICATION_SCHEDULE }}
+      BLOG_PROD_PUBLICATION_QUEUE: ${{ vars.BLOG_PROD_PUBLICATION_QUEUE }}
+      BLOG_PROD_QUEUE_APPROVALS: ${{ vars.BLOG_PROD_QUEUE_APPROVALS }}
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4
         with:
@@ -77,7 +87,7 @@ jobs:
 
       - name: Install frontend dependencies
         run: |
-          unset BLOG_PROD_APPROVALS
+          unset BLOG_PROD_APPROVALS BLOG_PROD_QUEUE_APPROVALS
           pnpm install --frozen-lockfile
           pnpm --filter @daodao/config generate:env
 
@@ -95,7 +105,7 @@ jobs:
           umask 077
           printf '%s\n' "$ENV_PROD" > .env
           cp .env apps/website/.env
-          unset ENV_PROD BLOG_PROD_APPROVALS
+          unset ENV_PROD BLOG_PROD_APPROVALS BLOG_PROD_QUEUE_APPROVALS
           pnpm --filter @daodao/config generate:env
           pnpm --filter @daodao/website build
 
@@ -157,7 +167,7 @@ jobs:
           identity=$(mktemp "$RUNNER_TEMP/blog-prod-key.XXXXXX")
           trap 'rm -f "$identity"' EXIT
           printf '%s\n' "$BLOG_SSH_PRIVATE_KEY" > "$identity"
-          unset BLOG_SSH_PRIVATE_KEY BLOG_PROD_APPROVALS
+          unset BLOG_SSH_PRIVATE_KEY BLOG_PROD_APPROVALS BLOG_PROD_QUEUE_APPROVALS
           BLOG_SSH_KEY_FILE="$identity" python3 .github/scripts/blog_prod_deploy.py \
             --image "$IMAGE" --frontend-sha "$FRONTEND_SHA" --content-sha "$CONTENT_SHA" \
             --baseline-content-sha "$BASELINE_CONTENT_SHA" --allow-legacy-bootstrap "$ALLOW_LEGACY_BOOTSTRAP"

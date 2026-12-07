@@ -42,6 +42,15 @@ class ScheduledContentGuardTests(unittest.TestCase):
         inputs = workflow.get("on", workflow.get(True))["workflow_dispatch"]["inputs"]
         self.assertFalse(inputs["expected_content_sha"]["required"])
         self.assertEqual(workflow["jobs"]["publish"]["env"]["BLOG_PROD_EXPECTED_CONTENT_SHA"], "${{ inputs.expected_content_sha }}")
+        self.assertFalse(inputs["expected_baseline_content_sha"]["required"])
+        self.assertEqual(
+            workflow["jobs"]["publish"]["env"]["BLOG_PROD_EXPECTED_BASELINE_CONTENT_SHA"],
+            "${{ inputs.expected_baseline_content_sha }}",
+        )
+        self.assertEqual(
+            workflow["jobs"]["publish"]["env"]["BLOG_PROD_QUEUE_APPROVALS"],
+            "${{ vars.BLOG_PROD_QUEUE_APPROVALS }}",
+        )
 
 
 if __name__ == "__main__":
