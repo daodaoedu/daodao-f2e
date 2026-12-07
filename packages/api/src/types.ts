@@ -511,6 +511,10 @@ export interface paths {
                                      */
                                     id: number;
                                 }[];
+                                /** @description 是否已設定會議連結 */
+                                hasMeetingUrl: boolean;
+                                /** @description 會議連結；只對已加入成員回傳 */
+                                meetingUrl: string | null;
                                 /** @description 外部報名連結 */
                                 externalSignupUrl: string | null;
                                 organization: {

@@ -11,7 +11,7 @@ import { ActivityDetailView } from "@/components/activity/activity-detail-view";
 import { CohortErrorState } from "@/components/lighthouse/cohort-error-state";
 
 /**
- * 活動詳情頁：已加入與未加入者都看得到完整活動資訊；已加入僅改變 CTA（「已加入」→ /cohorts/{id}）。
+ * 活動詳情頁：已加入成員可查看會議連結，並前往自己的場次空間。
  * 已結束活動仍可查看但不能加入。版面在 ActivityDetailView，場次設定預覽共用同一份。
  */
 export default function ActivityDetailPage() {
