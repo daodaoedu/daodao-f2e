@@ -1,5 +1,5 @@
 import type { ActivityDetailType } from "@daodao/api";
-import type { ComponentProps } from "react";
+import { createElement, type ReactNode } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it, vi } from "vitest";
 import { buildActivityPreview } from "@/utils/activity-preview";
@@ -16,7 +16,8 @@ vi.mock("@daodao/i18n", () => ({
 }));
 
 vi.mock("@daodao/i18n/navigation", () => ({
-  Link: (props: ComponentProps<"a">) => <a {...props} />,
+  Link: ({ href, children }: { href: string; children?: ReactNode }) =>
+    createElement("a", { href }, children),
 }));
 
 vi.mock("@daodao/assets", () => ({ DefaultAvatarSvg: () => null }));
