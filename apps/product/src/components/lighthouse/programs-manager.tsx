@@ -95,7 +95,7 @@ import {
 import { DEFAULT_COHORT_TIMEZONE, TIME_ZONE_OPTIONS } from "@/utils/timezones";
 import { ConfirmDialog } from "./confirm-dialog";
 import { CopyCohortCheckInLink } from "./copy-cohort-check-in-link";
-import { JoinCode } from "./join-code";
+import { JoinCode, useCohortShareUrl } from "./join-code";
 import {
   useLighthouseOrganization,
   useLighthouseOrganizationGuard,
@@ -398,7 +398,7 @@ function CohortSetupPanel({
   const [interactionDropdownOpen, setInteractionDropdownOpen] = useState(false);
   const [templateSearch, setTemplateSearch] = useState("");
   const [visibility, setVisibility] = useState<"public" | "private">(
-    cohort?.visibility ?? "private"
+    cohort?.visibility ?? (mode === "create" ? "public" : "private")
   );
   const [showInviteOnSignup, setShowInviteOnSignup] = useState(
     cohort?.showInviteMessageOnSignup ?? false
@@ -447,6 +447,9 @@ function CohortSetupPanel({
       interactionModes,
       sessions,
       location: field("location"),
+      hasMeetingUrl:
+        interactionModes.includes("sync") &&
+        Boolean(normalizeMeetingUrl(formData.get("meetingUrl"))),
       feeType,
       feeAmount: field("feeAmount"),
       signupMethod,
@@ -1874,6 +1877,7 @@ function CohortCard({
   const apiErrorMessage = useLighthouseErrorMessage();
   const { errorMessage: serverErrorMessage } = useServerErrorMessage();
   const searchParams = useSearchParams();
+  const shareLink = useCohortShareUrl(cohort);
   const [editing, setEditing] = useState(searchParams.get("edit") === String(cohort.id));
   const [busy, setBusy] = useState(false);
   // 未儲存變更由 CohortSetupPanel 依實際 dirty 狀態登記；此處只攔截寫入中
@@ -2118,10 +2122,10 @@ function CohortCard({
               ? t("cohort_info_fee_paid", { amount: cohort.feeAmount ?? 0 })
               : t("cohort_info_fee_free")}
           </p>
-          {cohort.joinToken && (
+          {(shareLink.isEventPage || cohort.joinToken) && (
             <div className="mt-2">
               <JoinCode
-                joinToken={cohort.joinToken}
+                shareLink={shareLink}
                 inactive={cohort.status === "draft"}
                 inactiveMessage={
                   cohort.status === "draft"

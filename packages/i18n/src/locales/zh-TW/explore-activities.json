@@ -86,6 +86,7 @@
   "detail_sessions_caption": "聚會時段",
   "detail_location_na": "N/A",
   "detail_location_locked": "加入後即可查看",
+  "detail_meeting_link_locked": "加入後即可查看會議連結",
   "detail_practice_label": "實踐",
   "detail_practice_count": "將進行 {count} 個實踐",
   "detail_practice_na": "N/A",
