@@ -252,7 +252,7 @@ export function UserInfoCard({
         <div className="p-4">
           <p className="text-sm text-gray-600 mb-3">{t("conn_request_hint")}</p>
           <textarea
-            className="w-full border border-gray-300 rounded-lg p-3 text-sm resize-none focus:outline-none focus:ring-2 focus:ring-teal-400"
+            className="w-full border border-gray-300 rounded-lg p-3 text-base md:text-sm resize-none focus:outline-none focus:ring-2 focus:ring-teal-400"
             rows={3}
             maxLength={50}
             placeholder={t("conn_request_placeholder")}

@@ -36,7 +36,7 @@ export interface ResourceItemProps {
 }
 
 const editInputClass = cn(
-  "h-8 px-2.5 py-1 text-sm focus-visible:px-2.5 focus-visible:py-1",
+  "h-8 px-2.5 py-1 text-base md:text-sm focus-visible:px-2.5 focus-visible:py-1",
   WIZARD_INPUT,
   "rounded-[6px]"
 );
@@ -144,7 +144,7 @@ export const ResourceItem = ({
               type="url"
               value={draftUrl}
               placeholder={t("wizard_resource_edit_url_placeholder")}
-              className={cn(editInputClass, "text-[13px]")}
+              className={cn(editInputClass, "text-base md:text-[13px]")}
               onChange={(e) => setDraftUrl(e.target.value)}
               onKeyDown={handleKeyDown}
             />
