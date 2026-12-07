@@ -162,6 +162,67 @@ function CardNoteExcerpt({ text, landscape = false }: { text: string; landscape?
   );
 }
 
+/** Keep exported metadata within two lines with an explicit raster-safe ellipsis. */
+function CardMetadata({ text, landscape = false }: { text: string; landscape?: boolean }) {
+  const metadataRef = useRef<HTMLDivElement>(null);
+
+  useLayoutEffect(() => {
+    const element = metadataRef.current;
+    const textNode = element?.firstChild;
+    if (!element || !textNode) return;
+    let active = true;
+    let lastWidth = 0;
+    const fitMetadata = () => {
+      if (!active) return;
+      lastWidth = element.clientWidth;
+      const lineHeight = Number.parseFloat(getComputedStyle(element).lineHeight);
+      const fits = () =>
+        element.getBoundingClientRect().height <= lineHeight * 2 + 0.5 &&
+        element.scrollWidth <= element.clientWidth;
+      textNode.nodeValue = text;
+      if (fits()) return;
+      const characters = Array.from(text);
+      let minimum = 0;
+      let maximum = characters.length;
+      let excerpt = "...";
+      while (minimum <= maximum) {
+        const count = Math.floor((minimum + maximum) / 2);
+        const candidate = `${characters.slice(0, count).join("").trimEnd()}...`;
+        textNode.nodeValue = candidate;
+        if (fits()) {
+          excerpt = candidate;
+          minimum = count + 1;
+        } else {
+          maximum = count - 1;
+        }
+      }
+      textNode.nodeValue = excerpt;
+    };
+    fitMetadata();
+    const observer = new ResizeObserver(() => {
+      if (element.clientWidth !== lastWidth) fitMetadata();
+    });
+    observer.observe(element);
+    void document.fonts.ready.then(fitMetadata);
+    return () => {
+      active = false;
+      observer.disconnect();
+    };
+  }, [text]);
+
+  return (
+    <div
+      ref={metadataRef}
+      className={cn(
+        "max-w-full shrink-0 text-logo-gray [overflow-wrap:anywhere]",
+        landscape ? "text-xs" : "text-[10px]"
+      )}
+    >
+      {text}
+    </div>
+  );
+}
+
 /** Keep the full practice name inside the fixed export without relying on line clamping. */
 function PracticeCardTitle({
   title,
@@ -393,9 +454,7 @@ export const PracticeSummaryCard = forwardRef<HTMLDivElement, PracticeSummaryCar
                     {formatDate(summary.startDate)} → {formatDate(summary.endDate)}
                   </div>
                 )}
-                {cohortAndOrganization && (
-                  <div className="line-clamp-1 text-xs text-logo-gray">{cohortAndOrganization}</div>
-                )}
+                {cohortAndOrganization && <CardMetadata text={cohortAndOrganization} landscape />}
               </div>
               <h2 className="font-inter mt-6 shrink-0 text-text-dark">
                 <PracticeCardTitle
@@ -479,11 +538,7 @@ export const PracticeSummaryCard = forwardRef<HTMLDivElement, PracticeSummaryCar
                   {formatDate(summary.startDate)} → {formatDate(summary.endDate)}
                 </div>
               )}
-              {cohortAndOrganization && (
-                <div className="line-clamp-1 text-[10px] text-logo-gray">
-                  {cohortAndOrganization}
-                </div>
-              )}
+              {cohortAndOrganization && <CardMetadata text={cohortAndOrganization} />}
             </div>
             <h2
               className={cn(
