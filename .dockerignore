@@ -84,5 +84,6 @@ README.md
 .specstory
 
 
-# Dev-only checkout is staged outside the build context before website build.
+# Pinned content checkouts are staged outside the build context before website build.
 .blog-dev-preview-source/
+.blog-prod-published-source/

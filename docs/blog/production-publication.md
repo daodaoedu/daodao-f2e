@@ -56,5 +56,7 @@ Verify the Actions run and host recovery report separately. Success requires exa
 
 Known deployment, public verification, incomplete HTTP reads and handled termination failures attempt to restore the captured previous image and compare all previously captured public Blog HTML and image hashes and MIME. Matching only indexes or the marker is insufficient. Recovery success does not change the failed operation into a successful publication. If recovery is not verified, preserve the rollback image holder and private host report/configuration; inspect the recorded previous image and frozen Compose before any authorized recovery attempt. Never run global Docker pruning, reset the shared Git checkout, remove Product, switch a migration PR or set `force_deploy=true` to get past a failure.
 
+The previous image is retained by an inert, network-isolated running container. Unverified recovery keeps this holder running so legacy stopped-container and unused-image cleanup cannot reclaim the image. Verified recovery or successful publication removes it. Existing regular Next.js RSC `.txt` sidecars are recognized only when their corresponding Blog HTML export is present; HTML and image retention checks remain in force.
+
 The local tests and Docker checks accompanying this implementation do not prove installation or a production publication. Record first installed run, actual frontend/content identities, public readback, failure/recovery and cleanup evidence before declaring the entry operational.
 

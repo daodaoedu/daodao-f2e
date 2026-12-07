@@ -83,6 +83,18 @@ export async function BlogArticle({
           <header>
             <h1>{m.title}</h1>
             <p className="blog-dek">{m.description}</p>
+            {m.tags.length > 0 && (
+              <ul
+                className="blog-post-tags blog-article-tags"
+                aria-label={locale === "en" ? "Article tags" : "文章標籤"}
+              >
+                {m.tags.map((tag) => (
+                  <li key={tag} className="blog-article-tag">
+                    {tag}
+                  </li>
+                ))}
+              </ul>
+            )}
             <div className="blog-author">
               <p>{author?.name[locale]}</p>
               <div className="blog-meta">
