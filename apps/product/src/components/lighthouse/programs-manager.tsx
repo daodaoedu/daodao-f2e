@@ -1116,7 +1116,7 @@ function CohortSetupPanel({
                       {recurrenceCopy.startDate}
                       <Input
                         type="date"
-                        className="h-9 text-sm"
+                        className="h-9 text-base md:text-sm"
                         value={recurrenceStartDate}
                         onChange={(event) => setRecurrenceStartDateOverride(event.target.value)}
                       />
@@ -1128,7 +1128,7 @@ function CohortSetupPanel({
                         type="number"
                         min={1}
                         max={52}
-                        className="h-9 text-sm"
+                        className="h-9 text-base md:text-sm"
                         value={recurrenceWeeks}
                         onChange={(event) =>
                           setRecurrenceWeeks(
@@ -1178,7 +1178,7 @@ function CohortSetupPanel({
                       {recurrenceCopy.startTime}
                       <Input
                         type="time"
-                        className="h-9 text-sm"
+                        className="h-9 text-base md:text-sm"
                         value={recurrenceStartTime}
                         onChange={(event) => setRecurrenceStartTime(event.target.value)}
                       />
@@ -1188,7 +1188,7 @@ function CohortSetupPanel({
                       {recurrenceCopy.endTime}
                       <Input
                         type="time"
-                        className="h-9 text-sm"
+                        className="h-9 text-base md:text-sm"
                         value={recurrenceEndTime}
                         onChange={(event) => setRecurrenceEndTime(event.target.value)}
                       />
@@ -1263,7 +1263,7 @@ function CohortSetupPanel({
                             )}
                             <Input
                               type="date"
-                              className="h-9 w-[140px] text-xs"
+                              className="h-9 w-[140px] text-base md:text-xs"
                               aria-label={
                                 isFirstSession
                                   ? undefined
@@ -1292,7 +1292,7 @@ function CohortSetupPanel({
                             )}
                             <Input
                               type="time"
-                              className="h-9 w-[110px] text-xs"
+                              className="h-9 w-[110px] text-base md:text-xs"
                               aria-label={
                                 isFirstSession
                                   ? undefined
@@ -1315,7 +1315,7 @@ function CohortSetupPanel({
                             )}
                             <Input
                               type="time"
-                              className="h-9 w-[110px] text-xs"
+                              className="h-9 w-[110px] text-base md:text-xs"
                               aria-label={
                                 isFirstSession
                                   ? undefined

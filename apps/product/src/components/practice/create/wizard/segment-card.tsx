@@ -180,7 +180,7 @@ export const SegmentCard = ({ form, index, effective }: SegmentCardProps) => {
                   value={actionTouched ? (field.value ?? "") : field.value || effective.action}
                   rows={2}
                   className={cn(
-                    "min-h-[60px] resize-none px-2.5 py-2 text-sm leading-normal focus-visible:px-2.5 focus-visible:py-2",
+                    "min-h-[60px] resize-none px-2.5 py-2 text-base md:text-sm leading-normal focus-visible:px-2.5 focus-visible:py-2",
                     WIZARD_INPUT
                   )}
                   maxLength={ACTION_MAX_LENGTH}
