@@ -12,15 +12,26 @@ import {
   useMutate,
 } from "@daodao/api";
 import { useTranslations } from "@daodao/i18n";
+import { Badge } from "@daodao/ui/components/badge";
 import { Button } from "@daodao/ui/components/button";
 import { CustomLink } from "@daodao/ui/components/custom-link";
 import { Input } from "@daodao/ui/components/input";
+import { Popover, PopoverContent, PopoverTrigger } from "@daodao/ui/components/popover";
 import { toast } from "@daodao/ui/components/sonner";
 import { Textarea } from "@daodao/ui/components/textarea";
 import { useDialog } from "@daodao/ui/hooks/use-dialog";
 import { cn } from "@daodao/ui/lib/utils";
 import { format } from "date-fns";
-import { Copy, Link2, Link2Off, RefreshCw, Send, Upload, UserMinus } from "lucide-react";
+import {
+  Copy,
+  Link2,
+  Link2Off,
+  MailWarning,
+  RefreshCw,
+  Send,
+  Upload,
+  UserMinus,
+} from "lucide-react";
 import { useState } from "react";
 import {
   getInvitationSendDisabledReason,
@@ -523,7 +534,34 @@ export function CohortRoster({ programId, cohortId }: CohortRosterProps) {
                 className="flex flex-col gap-3 px-6 py-4 md:flex-row md:items-center"
               >
                 <div className="min-w-0 flex-1">
-                  <p className="font-medium">{enrollment.nickname || enrollment.email}</p>
+                  <div className="flex flex-wrap items-center gap-2">
+                    <p className="font-medium">{enrollment.nickname || enrollment.email}</p>
+                    {enrollment.emailMismatchAt && enrollment.status === "joined" && (
+                      <Popover>
+                        <PopoverTrigger asChild>
+                          <Badge
+                            asChild
+                            variant="outline-ghost"
+                            size="sm"
+                            className="cursor-pointer border-[#F2C38B] bg-[#FFF6E8] font-semibold text-[#A95D00]"
+                          >
+                            <button type="button" aria-label={t("enrollment_email_mismatch_label")}>
+                              <MailWarning className="mr-1 size-3.5" aria-hidden="true" />
+                              {t("enrollment_email_mismatch")}
+                            </button>
+                          </Badge>
+                        </PopoverTrigger>
+                        <PopoverContent
+                          side="top"
+                          align="start"
+                          sideOffset={6}
+                          className="w-72 max-w-[calc(100vw-2rem)] rounded-lg border-[#CDEBE8] bg-[#0D3036] px-3 py-2 text-xs leading-relaxed text-white shadow-md"
+                        >
+                          {t("enrollment_email_mismatch_hint", { email: enrollment.email ?? "" })}
+                        </PopoverContent>
+                      </Popover>
+                    )}
+                  </div>
                   <p className="mt-1 text-xs text-[#78928F]">
                     {[
                       enrollment.email,

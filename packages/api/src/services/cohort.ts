@@ -189,6 +189,8 @@ export const lighthouseCohortEnrollmentsResponseSchema = apiSuccessSchema(
       joinedAt: nullableDateTimeSchema,
       exitedAt: nullableDateTimeSchema,
       exportOptIn: z.boolean(),
+      /** 用個人邀請連結加入、但帳號信箱與受邀信箱不同的時間（daodao#619）；舊版 server 不回傳時視為 null */
+      emailMismatchAt: nullableDateTimeSchema.optional().transform((value) => value ?? null),
     })
   )
 );
