@@ -64,15 +64,5 @@ export const SubmitResponseSchema = z.object({
   sessionKey: z.string().optional(),
 });
 
-export const AIGenerateSchema = z.object({
-  purpose: z.string().min(5).max(500),
-  context: z.string().max(500).optional(),
-  questionCount: z.number().int().min(3).max(20).default(10),
-  questionTypes: z.array(QuestionTypeSchema).optional(),
-  audience: z.string().max(100).default("一般受眾"),
-  tone: z.enum(["formal", "casual", "friendly", "professional"]).default("friendly"),
-});
-
 export type CreateSurveyInput = z.infer<typeof CreateSurveySchema>;
 export type SubmitResponseInput = z.infer<typeof SubmitResponseSchema>;
-export type AIGenerateInput = z.infer<typeof AIGenerateSchema>;
