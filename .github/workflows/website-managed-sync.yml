@@ -48,6 +48,7 @@ jobs:
           BLOG_PROD_CONTENT_SHA: ${{ vars.BLOG_PROD_CONTENT_SHA }}
           BLOG_PROD_PUBLISHED_CONTENT_SHA: ${{ vars.BLOG_PROD_PUBLISHED_CONTENT_SHA }}
           BLOG_PROD_PUBLICATION_SCHEDULE: ${{ vars.BLOG_PROD_PUBLICATION_SCHEDULE }}
+          BLOG_PROD_PUBLICATION_QUEUE: ${{ vars.BLOG_PROD_PUBLICATION_QUEUE }}
         run: python3 .github/scripts/website_managed_sync.py --channel "${{ matrix.channel }}"
       - name: Alert Discord when the public website lags
         if: failure() && steps.sync.outcome == 'failure'

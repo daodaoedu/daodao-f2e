@@ -13,6 +13,7 @@ marker is unreadable or the site lags beyond the allowed window).
 
 import argparse
 import datetime as dt
+import importlib.util
 import json
 import os
 import re
@@ -20,6 +21,13 @@ import subprocess
 import sys
 import urllib.request
 from dataclasses import dataclass, field
+from pathlib import Path
+
+QUEUE_SPEC = importlib.util.spec_from_file_location(
+    "blog_prod_queue", Path(__file__).with_name("blog_prod_queue.py")
+)
+queue = importlib.util.module_from_spec(QUEUE_SPEC)
+QUEUE_SPEC.loader.exec_module(queue)
 
 REPOSITORY = "daodaoedu/daodao-f2e"
 SHA = re.compile(r"[0-9a-f]{40}")
@@ -50,15 +58,16 @@ CHANNELS = {
         # dev drain waits for every unfinished legacy CD run on any branch.
         "cd_branch": None,
     },
+    # Channel name stays "prod" (env/image tag); its git branch is main.
     "prod": {
-        "branch": "prod",
+        "branch": "main",
         "marker": "https://daodao.so/blog-release.json",
         "workflow": "blog-prod-publish.yml",
         # Every production run is a publication attempt.
         "publication_titles": None,
         "managed_var": "BLOG_PROD_RELEASE_MANAGED",
-        # prod gate rejects any unfinished legacy CD run on prod.
-        "cd_branch": "prod",
+        # prod gate rejects any unfinished legacy CD run on main.
+        "cd_branch": "main",
     },
 }
 
@@ -76,6 +85,7 @@ class State:
     # prod only: operator content pins (BLOG_PROD_CONTENT_SHA, *_PUBLISHED_*).
     content_pins: dict = field(default_factory=dict)
     publication_schedule: str = ""
+    publication_queue: str = ""
     publication_check: bool = False
     now: dt.datetime = field(default_factory=lambda: dt.datetime.now(dt.UTC))
 
@@ -135,6 +145,10 @@ def scheduled_publication(state):
         return result("alert", "publication schedule no longer matches the prepared content pins")
     if live != baseline:
         return result("alert", "live content changed after scheduling; review the baseline before publishing")
+    return publication_decision(state, due, content)
+
+
+def publication_decision(state, due, content, queue_baseline=None):
     if state.now < due:
         return result("wait", "scheduled publication is not due yet")
     if not state.publication_check:
@@ -152,6 +166,11 @@ def scheduled_publication(state):
     attempts = []
     try:
         for run in state.managed_runs:
+            title = run.get("display_title") or ""
+            if queue_baseline and title != queue.run_title(content, queue_baseline):
+                continue
+            if not queue_baseline and title.startswith("Blog production queue "):
+                continue
             created = parse_time(run.get("created_at", ""))
             if created.tzinfo is None:
                 raise ValueError("Unknown attempt timestamp")
@@ -171,31 +190,72 @@ def scheduled_publication(state):
         return result("alert", "scheduled publication requires successful current production CI")
     if not state.legacy_cd_idle:
         return wait("legacy production CD is still running")
+    inputs = {"ci_run_id": str(ci["id"]), "expected_content_sha": content}
+    if queue_baseline:
+        inputs["expected_baseline_content_sha"] = queue_baseline
     return result(
         "dispatch", "approved content publication is due",
-        workflow=CHANNELS["prod"]["workflow"], ref="prod",
-        inputs={"ci_run_id": str(ci["id"]), "expected_content_sha": content},
+        workflow=CHANNELS["prod"]["workflow"], ref=CHANNELS["prod"]["branch"],
+        inputs=inputs,
         retry=bool(failed), scheduled=True,
     )
+
+
+def queued_publication(state):
+    try:
+        releases = queue.parse_queue(state.publication_queue)
+        position = queue.current_position(releases, state.marker.get("content_sha"))
+    except (TypeError, ValueError) as exc:
+        return result("alert", f"invalid publication queue: {exc}")
+    if not state.publication_check:
+        # The ordinary sync may refresh the frontend under the live articles.
+        return None
+    entries = [
+        {
+            "article_id": release.article_id,
+            "publish_at": release.due.isoformat(),
+            "content_sha": release.content,
+            "status": "published" if index < position else "pending",
+        }
+        for index, release in enumerate(releases)
+    ]
+    if position == len(releases):
+        return result("up-to-date", "all queued publications are live", queue=entries)
+    release = releases[position]
+    decision = publication_decision(state, release.due, release.content, release.baseline)
+    entries[position]["status"] = {
+        "alert": "needs attention",
+        "dispatch": "ready",
+    }.get(decision["action"], "waiting")
+    return {**decision, "queue": entries}
 
 
 def decide(state):
     """Return what to do for one channel; pure so every branch is testable."""
     if not state.managed:
-        if state.publication_check and state.publication_schedule.strip():
+        if state.publication_check and (
+            state.publication_schedule.strip() or state.publication_queue.strip()
+        ):
             return result("alert", "scheduled publication requires the managed production publisher")
         return result("legacy", "channel is not managed; Linode CD owns the website")
     marker = state.marker
     if not marker or not SHA.fullmatch(str(marker.get("frontend_sha", ""))):
         return result("alert", "public release marker is unreadable")
+    use_queue = (
+        state.channel == "prod"
+        and bool(state.publication_queue.strip())
+        and not state.publication_schedule.strip()
+    )
     if state.channel == "prod":
-        scheduled = scheduled_publication(state)
+        scheduled = queued_publication(state) if use_queue else scheduled_publication(state)
         if scheduled is not None:
             return scheduled
     if marker["frontend_sha"] == state.head_sha:
         return result("up-to-date", "marker frontend_sha equals branch head")
     if not website_changed(state.changed_files):
         return result("no-website-change", "head differs only outside website paths")
+    if use_queue and any(run.get("status") in ACTIVE for run in state.managed_runs):
+        return result("wait", "a production publication is already pending")
 
     runs = [run for run in state.managed_runs if run.get("head_sha") == state.head_sha]
     if any(run.get("status") in ACTIVE for run in runs):
@@ -250,7 +310,7 @@ def decide(state):
     else:
         pins = state.content_pins
         live = marker.get("content_sha")
-        if not (live and pins.get("content") == live == pins.get("published")):
+        if not use_queue and not (live and pins.get("content") == live == pins.get("published")):
             # A staged content release is an explicit operator publication;
             # automation only moves the frontend under the live articles.
             if lagging_too_long(state):
@@ -260,6 +320,8 @@ def decide(state):
                 )
             return result("wait", "prod content pins differ from the live content")
         inputs = {"ci_run_id": str(ci["id"]), "expected_content_sha": live}
+        if use_queue:
+            inputs["expected_baseline_content_sha"] = live
     return result(
         "dispatch",
         "head carries website changes not on the public site",
@@ -333,7 +395,9 @@ def managed_runs(api, workflow, branch, titles=None):
         f"?branch={branch}&event=workflow_dispatch&per_page=50"
     ).get("workflow_runs", [])
     return [
-        {key: run.get(key) for key in ("id", "head_sha", "status", "conclusion", "created_at")}
+        {key: run.get(key) for key in (
+            "id", "head_sha", "status", "conclusion", "created_at", "display_title"
+        )}
         for run in runs
         if titles is None or run.get("display_title") in titles
     ]
@@ -377,6 +441,8 @@ def collect(channel, environment, api=gh_api, marker_reader=read_marker, publica
         else {},
         publication_schedule=environment.get("BLOG_PROD_PUBLICATION_SCHEDULE", "")
         if channel == "prod" else "",
+        publication_queue=environment.get("BLOG_PROD_PUBLICATION_QUEUE", "")
+        if channel == "prod" else "",
         publication_check=publication_check,
     )
 
@@ -414,7 +480,9 @@ def main():
     if args.scheduled_only and args.channel != "prod":
         parser.error("--scheduled-only requires --channel prod")
     state = collect(args.channel, os.environ, publication_check=args.scheduled_only)
-    if args.scheduled_only and not state.publication_schedule.strip():
+    if args.scheduled_only and not (
+        state.publication_schedule.strip() or state.publication_queue.strip()
+    ):
         decision = result("no-schedule", "no scheduled publication is configured")
     else:
         decision = decide(state)
@@ -434,6 +502,14 @@ def main():
             handle.write("| channel | site | head | action | reason |\n")
             handle.write("|---|---|---|---|---|\n")
             handle.write(summary_line(args.channel, state, decision) + "\n")
+            if decision.get("queue"):
+                handle.write("\n| Article | Requested time | Content | Status |\n")
+                handle.write("|---|---|---|---|\n")
+                for entry in decision["queue"]:
+                    handle.write(
+                        f"| {entry['article_id']} | {entry['publish_at']} | "
+                        f"`{entry['content_sha'][:8]}` | {entry['status']} |\n"
+                    )
     github_output = os.environ.get("GITHUB_OUTPUT")
     if github_output:
         with open(github_output, "a", encoding="utf-8") as handle:

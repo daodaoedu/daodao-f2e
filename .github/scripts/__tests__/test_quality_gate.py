@@ -24,7 +24,7 @@ class QualityGateTests(unittest.TestCase):
         steps = workflow["jobs"][job]["steps"]
         check = next(step for step in steps if step.get("name") == "Run checks in parallel")
         if filename == "linode-ci.yml":
-            self.assertNotIn("if", check)
+            self.assertEqual(check["if"], "${{ success() && needs.scope.outputs.product == 'true' }}")
         self.assertFalse(check.get("continue-on-error", False))
         self.assertFalse(workflow["jobs"][job].get("continue-on-error", False))
 

@@ -23,7 +23,7 @@ class ProductionWorkflowTests(unittest.TestCase):
         context = {
             "github.repository": "daodaoedu/daodao-f2e",
             "github.event_name": "workflow_dispatch",
-            "github.ref": "refs/heads/prod",
+            "github.ref": "refs/heads/main",
         }
         context.update(changes)
         return context
@@ -33,6 +33,8 @@ class ProductionWorkflowTests(unittest.TestCase):
         for changes in [
             {"github.repository": "someone/fork"},
             {"github.ref": "refs/heads/dev"},
+            # The frozen pre-2026-12 production branch must not publish.
+            {"github.ref": "refs/heads/prod"},
             {"github.ref": "refs/heads/fix/publisher"},
             {"github.ref": "refs/tags/prod"},
             {"github.event_name": "pull_request"},
@@ -50,7 +52,12 @@ class ProductionWorkflowTests(unittest.TestCase):
         self.assertEqual(set(events), {"workflow_dispatch"})
         self.assertEqual(
             set(events["workflow_dispatch"]["inputs"]),
-            {"ci_run_id", "legacy_bootstrap", "expected_content_sha"},
+            {
+                "ci_run_id",
+                "legacy_bootstrap",
+                "expected_content_sha",
+                "expected_baseline_content_sha",
+            },
         )
         self.assertTrue(events["workflow_dispatch"]["inputs"]["ci_run_id"]["required"])
         bootstrap = events["workflow_dispatch"]["inputs"]["legacy_bootstrap"]

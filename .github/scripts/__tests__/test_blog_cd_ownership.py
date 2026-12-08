@@ -37,7 +37,7 @@ def context(branch="dev", managed="true"):
         if branch == "dev" and managed.lower() not in ("", "false")
         else "true",
         "needs.deploy.outputs.controlled-branch": "true"
-        if branch in ("dev", "prod")
+        if branch in ("dev", "main")
         else "false",
         "needs.deploy.outputs.dev-branch": "true" if branch == "dev" else "false",
         "steps.ownership.outputs.website": "false",
@@ -47,7 +47,7 @@ def context(branch="dev", managed="true"):
 
 class BlogCdOwnershipTests(unittest.TestCase):
     def test_product_only_production_keeps_production_environment(self):
-        data = context("prod")
+        data = context("main")
         data["needs.build-website.outputs.image-tag"] = ""
         data["needs.build-product.outputs.image-tag"] = "prod"
         self.assertTrue(
@@ -80,12 +80,12 @@ class BlogCdOwnershipTests(unittest.TestCase):
             (root / "initial").touch()
             git("add", ".")
             git("commit", "-qm", "initial")
-            git("update-ref", "refs/deploy/prod", "HEAD")
+            git("update-ref", "refs/deploy/main", "HEAD")
             (root / "apps/product").mkdir(parents=True)
             (root / "apps/product/product.ts").write_text("already deployed")
             git("add", ".")
             git("commit", "-qm", "product")
-            git("update-ref", "refs/deploy/prod-product", "HEAD")
+            git("update-ref", "refs/deploy/main-product", "HEAD")
             (root / "apps/website").mkdir(parents=True)
             (root / "apps/website/site.ts").write_text("website only")
             git("add", ".")
@@ -96,7 +96,7 @@ class BlogCdOwnershipTests(unittest.TestCase):
                 cwd=root,
                 env={
                     **os.environ,
-                    "BRANCH_NAME": "prod",
+                    "BRANCH_NAME": "main",
                     "EVENT_NAME": "workflow_run",
                     "APP_INPUT": "",
                     "GITHUB_OUTPUT": str(output),
@@ -112,10 +112,10 @@ class BlogCdOwnershipTests(unittest.TestCase):
             self.assertEqual(actual["product"], "false")
 
     def test_product_reference_advances_only_after_verified_production_product(self):
-        data = context("prod")
+        data = context("main")
         data.update(
             {
-                "github.event.workflow_run.head_branch": "prod",
+                "github.event.workflow_run.head_branch": "main",
                 "github.ref_name": "dev",
                 "needs.deploy.outputs.product": "true",
             }
@@ -193,7 +193,7 @@ class BlogCdOwnershipTests(unittest.TestCase):
         )
 
     def test_product_and_other_channels_keep_their_decisions(self):
-        for branch in ["dev", "prod", "feat/example", "DEV"]:
+        for branch in ["dev", "main", "feat/example", "DEV"]:
             for managed in ["", "false", "true", "unexpected"]:
                 data = context(branch, managed)
                 with self.subTest(branch=branch, managed=managed):
@@ -225,7 +225,7 @@ class BlogCdOwnershipTests(unittest.TestCase):
                 target.write_bytes(HELPER.read_bytes())
             trusted_sha = "a" * 40
             mutable_sentinel = root / "mutable-helper-executed"
-            if helper_present and job == "detect-changes" and branch in ("dev", "prod"):
+            if helper_present and job == "detect-changes" and branch in ("dev", "main"):
                 for args in [
                     ["init", "-q"],
                     ["add", ".github/scripts/blog-cd-ownership.py"],
@@ -251,7 +251,7 @@ class BlogCdOwnershipTests(unittest.TestCase):
                     + ").touch()\nraise SystemExit(75)\n"
                 )
             mutable_head = trusted_sha
-            if helper_present and job == "detect-changes" and branch in ("dev", "prod"):
+            if helper_present and job == "detect-changes" and branch in ("dev", "main"):
                 for args in [
                     ["add", ".github/scripts/blog-cd-ownership.py"],
                     [
@@ -304,7 +304,7 @@ class BlogCdOwnershipTests(unittest.TestCase):
             self.assertEqual(result.returncode, 0, result.stderr)
             self.assertFalse(sentinel.exists())
             self.assertFalse(mutable_sentinel.exists())
-            if helper_present and job == "detect-changes" and branch in ("dev", "prod"):
+            if helper_present and job == "detect-changes" and branch in ("dev", "main"):
                 self.assertEqual(
                     subprocess.check_output(
                         ["git", "-C", str(root), "rev-parse", "HEAD"], text=True
@@ -325,7 +325,7 @@ class BlogCdOwnershipTests(unittest.TestCase):
 
     def test_actual_detect_and_deploy_shell_policy_matrix(self):
         for job in ["detect-changes", "deploy"]:
-            for branch in ["dev", "prod", "feat/example", "DEV"]:
+            for branch in ["dev", "main", "feat/example", "DEV"]:
                 for flag in [
                     "",
                     "false",
@@ -353,7 +353,7 @@ class BlogCdOwnershipTests(unittest.TestCase):
             for flag in ("true", "TRUE", "unknown"):
                 with self.subTest(job=job, flag=flag):
                     result = self.run_policy_shell(
-                        job, "prod", "false", production_flag=flag
+                        job, "main", "false", production_flag=flag
                     )
                     self.assertEqual(result["website"], "false")
                     self.assertEqual(result["controlled"], "true")
@@ -361,7 +361,7 @@ class BlogCdOwnershipTests(unittest.TestCase):
                         self.step(job, "ownership")["env"]["BLOG_PROD_RELEASE_MANAGED"],
                         "${{ vars.BLOG_PROD_RELEASE_MANAGED }}",
                     )
-        data = context("prod")
+        data = context("main")
         data["needs.build-website.result"] = "skipped"
         data["needs.deploy.outputs.website"] = "false"
         self.assertTrue(workflow_condition(self.jobs["verify"]["if"], data))
@@ -420,9 +420,35 @@ class BlogCdOwnershipTests(unittest.TestCase):
 
     def test_prod_job_uses_the_trusted_ownership_helper(self):
         checkout = self.step("deploy", "ownership-source")
-        self.assertTrue(workflow_condition(checkout["if"], context("prod")))
+        self.assertTrue(workflow_condition(checkout["if"], context("main")))
         self.assertEqual(checkout["with"]["ref"], "${{ github.workflow_sha }}")
         self.assertFalse(checkout["with"]["persist-credentials"])
+
+    def test_production_deploys_from_main_and_frozen_prod_never_deploys(self):
+        # 2026-12 cutover: main replaces prod as the production branch.
+        workflow = yaml.safe_load(WORKFLOW.read_text())
+        triggers = workflow.get("on", workflow.get(True))["workflow_run"]["branches"]
+        self.assertIn("main", triggers)
+        self.assertNotIn("prod", triggers)
+
+        import importlib.util
+
+        spec = importlib.util.spec_from_file_location("blog_cd_ownership", HELPER)
+        helper = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(helper)
+        main = helper.decide("main", True, "", "true")
+        self.assertEqual((main["controlled"], main["managed"], main["website"]), (True, True, False))
+        prod = helper.decide("prod", True, "", "true")
+        self.assertEqual((prod["controlled"], prod["managed"]), (False, False))
+
+        data = {**context("main"), "github.ref_name": "dev", "needs.deploy.outputs.product": "true"}
+        expression = self.jobs["update-product-deploy-ref"]["if"]
+        self.assertTrue(
+            workflow_condition(expression, {**data, "github.event.workflow_run.head_branch": "main"})
+        )
+        self.assertFalse(
+            workflow_condition(expression, {**data, "github.event.workflow_run.head_branch": "prod"})
+        )
 
     def test_managed_dev_product_is_still_verified_without_website_job(self):
         data = context()
@@ -437,7 +463,7 @@ class BlogCdOwnershipTests(unittest.TestCase):
             self.assertFalse(workflow_condition(self.jobs["verify"]["if"], data))
 
     def test_filtered_snapshot_is_wired_to_website_build_without_changing_product(self):
-        for branch in ["dev", "prod", "feat/example", "DEV"]:
+        for branch in ["dev", "main", "feat/example", "DEV"]:
             selected = self.run_policy_shell("detect-changes", branch, "true")
             data = context(branch)
             data.update(
