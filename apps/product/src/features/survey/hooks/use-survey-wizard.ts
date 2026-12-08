@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useReducer, useRef } from "react";
+import { parseWizardDraft } from "../lib/draft-storage";
 import type { CreateSurveyInput } from "../schema";
 import type { AIGeneratedQuestion, AIGenerateInput } from "../types";
 
@@ -167,7 +168,17 @@ export function useSurveyWizard(initialDraftKey?: string) {
     if (!initialDraftKey) return;
     try {
       const saved = localStorage.getItem(initialDraftKey);
-      if (saved) dispatch({ type: "RESTORE_DRAFT", draft: JSON.parse(saved) });
+      if (!saved) return;
+      const draft = parseWizardDraft(saved);
+      if (draft) {
+        dispatch({
+          type: "RESTORE_DRAFT",
+          draft: { ...draft, isGenerating: false, draftKey: initialDraftKey } as WizardState,
+        });
+      } else {
+        // 被竄改或舊版格式的草稿不還原，直接清掉
+        localStorage.removeItem(initialDraftKey);
+      }
     } catch {
       /* ignore */
     }

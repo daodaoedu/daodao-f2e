@@ -16,6 +16,12 @@ import type { AuthContextValue, StoredUser } from "../types";
 import { initiateOAuthLogin } from "./auth-client";
 import { DEFAULT_REDIRECT_URL } from "./auth-constants";
 import { classifySessionResponse } from "./session-response";
+import {
+  type CachedUserInfo,
+  hasSensitiveCachedFields,
+  restoreCachedUser,
+  toCachedUserInfo,
+} from "./user-info-cache";
 
 const AuthContext = createContext<AuthContextValue | undefined>(undefined);
 
@@ -216,7 +222,7 @@ export const AuthProvider = ({
   const [loginDialogSource, setLoginDialogSource] = useState<"website" | "app" | undefined>();
   const [loginDialogDismissible, setLoginDialogDismissible] = useState(true);
   const [loginDialogTitle, setLoginDialogTitle] = useState<string | undefined>();
-  const userInfoStorage = useMemo(() => getStorage<StoredUser>(StorageEnum.UserInfo), []);
+  const userInfoStorage = useMemo(() => getStorage<CachedUserInfo>(StorageEnum.UserInfo), []);
   const pathname = usePathname();
 
   /**
@@ -250,7 +256,7 @@ export const AuthProvider = ({
       setAuthCheckUnavailable(false);
       setUser(storedUser);
       setIsAuthenticated(true);
-      userInfoStorage.set(storedUser);
+      userInfoStorage.set(toCachedUserInfo(storedUser));
     },
     [userInfoStorage]
   );
@@ -341,13 +347,18 @@ export const AuthProvider = ({
    * 初始化時檢查登入狀態
    */
   useEffect(() => {
-    // 先從 localStorage 讀取使用者資訊（快速顯示）
-    const cachedUser = userInfoStorage.get();
+    // 先從 localStorage 讀取顯示用資訊（快速顯示）；email／roles／permissions 等 /auth/me 回來才有
+    const rawCachedUser = userInfoStorage.get();
+    const cachedUser = restoreCachedUser(rawCachedUser);
+    // 舊版快取還帶 email／roles／permissions：就地改寫成精簡格式（不用 remove，避免其他分頁收到「已登出」事件）
+    if (cachedUser && hasSensitiveCachedFields(rawCachedUser)) {
+      userInfoStorage.set(toCachedUserInfo(cachedUser));
+    } else if (!cachedUser && rawCachedUser !== undefined) {
+      userInfoStorage.remove();
+    }
     if (cachedUser) {
       setUser(cachedUser);
       setIsAuthenticated(true);
-      setRoles(cachedUser.roles ?? []);
-      setPermissions(cachedUser.permissions ?? []);
       setIsLoading(false);
     }
 
@@ -370,13 +381,17 @@ export const AuthProvider = ({
 
       // 檢查是否是使用者資訊的變化
       if (e.key === getStorageKey(StorageEnum.UserInfo)) {
-        const newUserInfo = userInfoStorage.get();
+        const newUserInfo = restoreCachedUser(userInfoStorage.get());
         if (newUserInfo) {
+          // 快取只剩顯示欄位：同一位使用者先更新頭像／名稱，再重打 /auth/me 取得 email 與權限
           setFeatureFlagSessionRevision((revision) => revision + 1);
-          setUser(newUserInfo);
           setIsAuthenticated(true);
-          setRoles(newUserInfo.roles ?? []);
-          setPermissions(newUserInfo.permissions ?? []);
+          setUser((current) =>
+            current?.id === newUserInfo.id
+              ? { ...current, ...toCachedUserInfo(newUserInfo) }
+              : newUserInfo
+          );
+          checkAuth();
         } else {
           clearAuthState();
           setRoles([]);
