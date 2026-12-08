@@ -32,6 +32,7 @@ import {
   type SocialPlatform as SocialPlatformType,
 } from "@/constants/social-platform";
 import { useServerErrorMessage } from "@/lib/server-error/use-server-error-message";
+import { toSafeHttpUrl } from "@/utils/safe-url";
 import { getUserConnectionStatus, type UserConnectionStatus } from "./connection-status";
 
 /**
@@ -334,7 +335,9 @@ export function UserInfoCard({
             <div className="flex items-center gap-3 md:gap-2">
               {linksWithIcon.map(({ platform, value }) => {
                 const icon = getSocialIcon(platform);
-                if (!icon || !value) return null;
+                // 社群連結由使用者輸入：只有 http(s) 才渲染成連結（f2e#963）
+                const href = toSafeHttpUrl(value);
+                if (!icon || !href) return null;
                 return (
                   <Button
                     key={platform}
@@ -347,7 +350,7 @@ export function UserInfoCard({
                     })}
                   >
                     <CustomLink
-                      href={value}
+                      href={href}
                       prefetch={false}
                       target="_blank"
                       rel="noopener noreferrer"

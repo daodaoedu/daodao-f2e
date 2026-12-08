@@ -44,6 +44,20 @@ describe("resolveActivityDetailCta", () => {
     ).toEqual({ kind: "external", href: "https://example.org/signup" });
   });
 
+  // Regression: f2e#963 — 主辦方輸入的外部報名網址不能把 javascript: 等 scheme 變成可點按鈕
+  it.each([
+    "javascript:alert(1)",
+    "JAVASCRIPT:alert(1)",
+    " \u0001javascript:alert(1)",
+    "data:text/html;base64,PHNjcmlwdD4=",
+    "vbscript:msgbox(1)",
+  ])("external signup with unsafe url %j never becomes the CTA href", (url) => {
+    const cta = resolveActivityDetailCta(
+      make({ signupMethod: "external", externalSignupUrl: url })
+    );
+    expect(cta).toEqual({ kind: "join", href: "/cohorts/join/tok-abc" });
+  });
+
   // Regression: daodao#152 dev smoke — /activities/22 (canJoin=false, signup closed)
   // rendered no CTA and no reason at all.
   it.each([
