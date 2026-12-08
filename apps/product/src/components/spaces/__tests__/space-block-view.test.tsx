@@ -64,7 +64,7 @@ function calendarBlock(url: string): SpaceBlockType {
 
 function hrefsOf(block: SpaceBlockType): string[] {
   const html = renderToStaticMarkup(createElement(SpaceBlockView, { block }));
-  return [...html.matchAll(/href="([^"]*)"/g)].map((match) => match[1]);
+  return [...html.matchAll(/href="([^"]*)"/g)].map((match) => match[1] ?? "");
 }
 
 describe("SpaceBlockView link safety", () => {

@@ -10,6 +10,7 @@ import { Fragment, useMemo } from "react";
 import type { UseFormReturn } from "react-hook-form";
 import { formatDateRange } from "@/lib/practice-create";
 import { getResourceDate } from "@/lib/resource-usage-date";
+import { toSafeHttpUrl } from "@/utils/safe-url";
 import {
   type EffectiveSegment,
   getBaseName,
@@ -129,10 +130,11 @@ const ResourceRows = ({
             className="shrink-0 opacity-85"
             aria-hidden="true"
           />
-          {resource.url ? (
+          {/* 只有 http(s) 網址才渲染成連結（f2e#963） */}
+          {toSafeHttpUrl(resource.url) ? (
             <>
               <a
-                href={resource.url}
+                href={toSafeHttpUrl(resource.url)}
                 target="_blank"
                 rel="noopener noreferrer"
                 title={resource.url}
