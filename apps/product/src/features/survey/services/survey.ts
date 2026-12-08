@@ -4,9 +4,8 @@ import {
   submitPublicSurvey,
   unauthorizedHandler,
 } from "@daodao/api";
-import type { AIGenerateInput, CreateSurveyInput, SubmitResponseInput } from "../schema";
+import type { CreateSurveyInput, SubmitResponseInput } from "../schema";
 import type {
-  AIGenerateResponse,
   QuestionType,
   Survey,
   SurveyAnalytics,
@@ -423,21 +422,6 @@ export async function getResponse(surveyId: string, responseId: string): Promise
     `/surveys/${surveyId}/responses/${responseId}`
   );
   return res.data;
-}
-
-// ---------------------------------------------------------------------------
-// AI Generation
-// ---------------------------------------------------------------------------
-
-export async function generateSurveyQuestions(input: AIGenerateInput): Promise<AIGenerateResponse> {
-  const workerUrl = process.env.NEXT_PUBLIC_WORKER_URL ?? "";
-  const res = await fetch(`${workerUrl}/survey/generate`, {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify(input),
-  });
-  if (!res.ok) throw new Error(`Worker API ${res.status}`);
-  return res.json() as Promise<AIGenerateResponse>;
 }
 
 // ---------------------------------------------------------------------------
