@@ -4,9 +4,8 @@ import {
   submitPublicSurvey,
   unauthorizedHandler,
 } from "@daodao/api";
-import type { AIGenerateInput, CreateSurveyInput, SubmitResponseInput } from "../schema";
+import type { CreateSurveyInput, SubmitResponseInput } from "../schema";
 import type {
-  AIGenerateResponse,
   QuestionType,
   Survey,
   SurveyAnalytics,
@@ -423,28 +422,6 @@ export async function getResponse(surveyId: string, responseId: string): Promise
     `/surveys/${surveyId}/responses/${responseId}`
   );
   return res.data;
-}
-
-// ---------------------------------------------------------------------------
-// AI Generation
-// ---------------------------------------------------------------------------
-
-/**
- * 注意（daodao-f2e#1027）：daodao-worker 的 main／dev 目前沒有 `/survey/generate` 路由
- * （只在未合併的 feat/survey 分支）；呼叫它的 SurveyWizard／SurveyProvider 目前也沒有掛在任何頁面，
- * 所以這個呼叫在 dev／正式站都不會發生，即使發出也會拿到 404。
- * 要上線這個路由時，worker 端必須先驗證登入身分（或 Turnstile）與限流，
- * 這裡再一併帶上對應的憑證；不要在 worker 沒有驗證的情況下部署該路由。
- */
-export async function generateSurveyQuestions(input: AIGenerateInput): Promise<AIGenerateResponse> {
-  const workerUrl = process.env.NEXT_PUBLIC_WORKER_URL ?? "";
-  const res = await fetch(`${workerUrl}/survey/generate`, {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify(input),
-  });
-  if (!res.ok) throw new Error(`Worker API ${res.status}`);
-  return res.json() as Promise<AIGenerateResponse>;
 }
 
 // ---------------------------------------------------------------------------
