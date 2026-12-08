@@ -611,12 +611,14 @@ jobs:
 
       - name: Add Linode to known_hosts
         if: ${{ steps.ownership.outputs.website == 'true' || needs.build-product.result == 'success' }}
+        env:
+          LINODE_INSTANCE_IP: ${{ secrets.LINODE_INSTANCE_IP }}
         run: |
           # 釘選主機公鑰，不再信任 ssh-keyscan 當下拿到的金鑰（#903）。
           # 與 .github/known-hosts/linode-dev.pub（blog 部署使用）同一把；這個 job 不一定有 checkout，所以直接寫在這裡。
           # Linode 主機重建、換 host key 時兩處要一起更新。
           mkdir -p ~/.ssh
-          echo "${{ secrets.LINODE_INSTANCE_IP }} ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIJduLys7K/VpK846blOEm8ECqyf0fslXI7ip7hPdggHO" >> ~/.ssh/known_hosts
+          echo "$LINODE_INSTANCE_IP ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIJduLys7K/VpK846blOEm8ECqyf0fslXI7ip7hPdggHO" >> ~/.ssh/known_hosts
 
       - name: Create environment files on Linode
         if: ${{ steps.ownership.outputs.website == 'true' || needs.build-product.result == 'success' }}
@@ -826,12 +828,14 @@ jobs:
           ssh-private-key: ${{ secrets.LINODE_SSH_PRIVATE_KEY }}
 
       - name: Add Linode to known_hosts
+        env:
+          LINODE_INSTANCE_IP: ${{ secrets.LINODE_INSTANCE_IP }}
         run: |
           # 釘選主機公鑰，不再信任 ssh-keyscan 當下拿到的金鑰（#903）。
           # 與 .github/known-hosts/linode-dev.pub（blog 部署使用）同一把；這個 job 不一定有 checkout，所以直接寫在這裡。
           # Linode 主機重建、換 host key 時兩處要一起更新。
           mkdir -p ~/.ssh
-          echo "${{ secrets.LINODE_INSTANCE_IP }} ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIJduLys7K/VpK846blOEm8ECqyf0fslXI7ip7hPdggHO" >> ~/.ssh/known_hosts
+          echo "$LINODE_INSTANCE_IP ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIJduLys7K/VpK846blOEm8ECqyf0fslXI7ip7hPdggHO" >> ~/.ssh/known_hosts
 
       - name: Set Environment Variables
         run: |
