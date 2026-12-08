@@ -32,6 +32,7 @@ import {
   type SocialPlatform as SocialPlatformType,
 } from "@/constants/social-platform";
 import { useServerErrorMessage } from "@/lib/server-error/use-server-error-message";
+import { toSafeHttpUrl } from "@/utils/safe-url";
 import { getUserConnectionStatus, type UserConnectionStatus } from "./connection-status";
 
 /**
@@ -304,12 +305,11 @@ export function UserInfoCard({
         .map(({ platform, value }) => ({ platform, value }))
     : [];
 
-  const linksWithIcon = socialLinksArray.filter(({ platform }) =>
-    PLATFORMS_WITH_ICON.includes(platform)
-  );
-  const linksWithoutIcon = socialLinksArray.filter(
-    ({ platform }) => !PLATFORMS_WITH_ICON.includes(platform)
-  );
+  // 社群連結由使用者輸入：只有 http(s) 網址做成可點圖示；帳號名稱等其他值改列在下方文字區、可複製（f2e#963）
+  const isIconLink = ({ platform, value }: { platform: SocialPlatformType; value: string }) =>
+    PLATFORMS_WITH_ICON.includes(platform) && Boolean(toSafeHttpUrl(value));
+  const linksWithIcon = socialLinksArray.filter(isIconLink);
+  const linksWithoutIcon = socialLinksArray.filter((link) => !isIconLink(link));
 
   const hasSocialLinks = linksWithIcon.length > 0 || linksWithoutIcon.length > 0;
 
@@ -334,7 +334,8 @@ export function UserInfoCard({
             <div className="flex items-center gap-3 md:gap-2">
               {linksWithIcon.map(({ platform, value }) => {
                 const icon = getSocialIcon(platform);
-                if (!icon || !value) return null;
+                const href = toSafeHttpUrl(value);
+                if (!icon || !href) return null;
                 return (
                   <Button
                     key={platform}
@@ -347,7 +348,7 @@ export function UserInfoCard({
                     })}
                   >
                     <CustomLink
-                      href={value}
+                      href={href}
                       prefetch={false}
                       target="_blank"
                       rel="noopener noreferrer"
