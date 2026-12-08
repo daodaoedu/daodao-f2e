@@ -1,12 +1,11 @@
+import { resolveAiApiBaseUrl } from "./ai-api-config";
 import { authStorage, refreshTokens } from "./auth-storage";
 
-const AI_API_BASE_URL = (process.env.EXPO_PUBLIC_AI_API_URL ?? "https://ai-dev.daodao.so").replace(
-  /\/$/,
-  ""
+const AI_API_BASE_URL = resolveAiApiBaseUrl(
+  process.env.EXPO_PUBLIC_AI_API_URL,
+  typeof __DEV__ !== "undefined" && __DEV__
 );
 const REQUEST_TIMEOUT = 30000;
-
-let refreshPromise: Promise<void> | null = null;
 
 interface IAiApiRequestOptions extends RequestInit {
   skipAuth?: boolean;
@@ -18,13 +17,8 @@ function getUrl(path: string) {
 }
 
 async function refreshAccessToken() {
-  if (!refreshPromise) {
-    refreshPromise = refreshTokens().finally(() => {
-      refreshPromise = null;
-    });
-  }
-
-  await refreshPromise;
+  // refreshTokens 本身已合併同時發生的刷新
+  await refreshTokens();
   const accessToken = await authStorage.getAccessToken();
   if (!accessToken) {
     throw new Error("Authentication required");
@@ -62,29 +56,20 @@ export async function aiApiClient<T>(path: string, options: IAiApiRequestOptions
   const { skipAuth = false, timeout = REQUEST_TIMEOUT, ...fetchOptions } = options;
   const headers = await getHeaders(fetchOptions, skipAuth);
   const url = getUrl(path);
-  const controller = new AbortController();
-  const timeoutId = setTimeout(() => controller.abort(), timeout);
 
   try {
-    let response = await fetch(url, {
-      ...fetchOptions,
-      headers,
-      signal: controller.signal,
-    });
-
-    clearTimeout(timeoutId);
+    let response = await fetchWithTimeout(url, { ...fetchOptions, headers }, timeout);
 
     if (response.status === 401 && !skipAuth) {
+      let newToken: string;
       try {
-        const newToken = await refreshAccessToken();
-        (headers as Record<string, string>).Authorization = `Bearer ${newToken}`;
-        response = await fetch(url, {
-          ...fetchOptions,
-          headers,
-        });
+        newToken = await refreshAccessToken();
       } catch {
         throw new Error("Authentication required");
       }
+      (headers as Record<string, string>).Authorization = `Bearer ${newToken}`;
+      // 重試也要有自己的 timeout，否則 backend 不回應時畫面會一直轉圈（daodao-f2e#1081）
+      response = await fetchWithTimeout(url, { ...fetchOptions, headers }, timeout);
     }
 
     if (!response.ok) {
@@ -99,7 +84,20 @@ export async function aiApiClient<T>(path: string, options: IAiApiRequestOptions
     }
 
     throw error;
+  }
+}
+
+async function fetchWithTimeout(url: string, init: RequestInit, timeout: number) {
+  const controller = new AbortController();
+  const callerSignal = init.signal;
+  const abortFromCaller = () => controller.abort();
+  if (callerSignal?.aborted) controller.abort();
+  callerSignal?.addEventListener("abort", abortFromCaller);
+  const timeoutId = setTimeout(() => controller.abort(), timeout);
+  try {
+    return await fetch(url, { ...init, signal: controller.signal });
   } finally {
     clearTimeout(timeoutId);
+    callerSignal?.removeEventListener("abort", abortFromCaller);
   }
 }
