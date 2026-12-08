@@ -631,9 +631,14 @@ jobs:
 
       - name: Add Linode to known_hosts
         if: ${{ steps.ownership.outputs.website == 'true' || needs.build-product.result == 'success' }}
+        env:
+          LINODE_INSTANCE_IP: ${{ secrets.LINODE_INSTANCE_IP }}
         run: |
+          # 釘選主機公鑰，不再信任 ssh-keyscan 當下拿到的金鑰（#903）。
+          # 與 .github/known-hosts/linode-dev.pub（blog 部署使用）同一把；這個 job 不一定有 checkout，所以直接寫在這裡。
+          # Linode 主機重建、換 host key 時兩處要一起更新。
           mkdir -p ~/.ssh
-          ssh-keyscan -H "${{ secrets.LINODE_INSTANCE_IP }}" >> ~/.ssh/known_hosts
+          echo "$LINODE_INSTANCE_IP ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIJduLys7K/VpK846blOEm8ECqyf0fslXI7ip7hPdggHO" >> ~/.ssh/known_hosts
 
       - name: Create environment files on Linode
         if: ${{ steps.ownership.outputs.website == 'true' || needs.build-product.result == 'success' }}
@@ -643,13 +648,13 @@ jobs:
           ENV_DEV: ${{ secrets.ENV_DEV }}
         run: |
           # 確保目錄存在
-          ssh -o StrictHostKeyChecking=no root@$LINODE_INSTANCE_IP "mkdir -p /root/daodao-f2e"
+          ssh -o StrictHostKeyChecking=yes root@$LINODE_INSTANCE_IP "mkdir -p /root/daodao-f2e"
 
           # 創建 .env.prod
-          echo "$ENV_PROD" | ssh -o StrictHostKeyChecking=no root@$LINODE_INSTANCE_IP "flock -w 600 /var/lock/daodao-production-deploy.lock sh -c 'umask 077; cat > /root/daodao-f2e/.env.prod && chmod 600 /root/daodao-f2e/.env.prod'"
+          echo "$ENV_PROD" | ssh -o StrictHostKeyChecking=yes root@$LINODE_INSTANCE_IP "flock -w 600 /var/lock/daodao-production-deploy.lock sh -c 'umask 077; cat > /root/daodao-f2e/.env.prod && chmod 600 /root/daodao-f2e/.env.prod'"
 
           # 創建 .env.dev
-          echo "$ENV_DEV" | ssh -o StrictHostKeyChecking=no root@$LINODE_INSTANCE_IP "flock -w 600 /var/lock/daodao-production-deploy.lock sh -c 'umask 077; cat > /root/daodao-f2e/.env.dev && chmod 600 /root/daodao-f2e/.env.dev'"
+          echo "$ENV_DEV" | ssh -o StrictHostKeyChecking=yes root@$LINODE_INSTANCE_IP "flock -w 600 /var/lock/daodao-production-deploy.lock sh -c 'umask 077; cat > /root/daodao-f2e/.env.dev && chmod 600 /root/daodao-f2e/.env.dev'"
 
           echo "✅ Environment files created on Linode"
 
@@ -670,7 +675,7 @@ jobs:
           GIT_HUB_ACCESS_TOKEN: ${{ secrets.GIT_HUB_ACCESS_TOKEN }}
           GITHUB_REPOSITORY: ${{ github.repository }}
         run: |
-          ssh -o StrictHostKeyChecking=no -o ServerAliveInterval=30 -o ServerAliveCountMax=3 -o ConnectTimeout=10 root@$LINODE_INSTANCE_IP << ENDSSH
+          ssh -o StrictHostKeyChecking=yes -o ServerAliveInterval=30 -o ServerAliveCountMax=3 -o ConnectTimeout=10 root@$LINODE_INSTANCE_IP << ENDSSH
             set -e
             # All channels share this Docker daemon and checkout, including global cleanup.
             exec 9>/var/lock/daodao-production-deploy.lock
@@ -843,9 +848,14 @@ jobs:
           ssh-private-key: ${{ secrets.LINODE_SSH_PRIVATE_KEY }}
 
       - name: Add Linode to known_hosts
+        env:
+          LINODE_INSTANCE_IP: ${{ secrets.LINODE_INSTANCE_IP }}
         run: |
+          # 釘選主機公鑰，不再信任 ssh-keyscan 當下拿到的金鑰（#903）。
+          # 與 .github/known-hosts/linode-dev.pub（blog 部署使用）同一把；這個 job 不一定有 checkout，所以直接寫在這裡。
+          # Linode 主機重建、換 host key 時兩處要一起更新。
           mkdir -p ~/.ssh
-          ssh-keyscan -H "${{ secrets.LINODE_INSTANCE_IP }}" >> ~/.ssh/known_hosts
+          echo "$LINODE_INSTANCE_IP ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIJduLys7K/VpK846blOEm8ECqyf0fslXI7ip7hPdggHO" >> ~/.ssh/known_hosts
 
       - name: Set Environment Variables
         run: |
@@ -862,7 +872,7 @@ jobs:
           DEPLOY_WEBSITE=${{ env.DEPLOY_WEBSITE }}
           DEPLOY_PRODUCT=${{ env.DEPLOY_PRODUCT }}
           APP_ENV=${{ env.APP_ENV }}
-          ssh -o ServerAliveInterval=30 -o ServerAliveCountMax=3 root@$LINODE_INSTANCE_IP << ENDSSH
+          ssh -o StrictHostKeyChecking=yes -o ServerAliveInterval=30 -o ServerAliveCountMax=3 root@$LINODE_INSTANCE_IP << ENDSSH
             set -e
             echo '=== Deployment Verification Started ==='
 
