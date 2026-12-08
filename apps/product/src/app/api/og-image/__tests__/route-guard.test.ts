@@ -57,11 +57,13 @@ describe("GET /api/og-image abuse limits (daodao-f2e#901)", () => {
       expect(ok.status).toBe(200);
     }
     const outboundBefore = mocks.request.mock.calls.length;
+    const lookupsBefore = mocks.lookup.mock.calls.length;
 
     const limited = await GET(requestFor("https://example.com/page-21"));
     expect(limited.status).toBe(429);
     expect(Number(limited.headers.get("retry-after"))).toBeGreaterThan(0);
     expect(mocks.request.mock.calls.length).toBe(outboundBefore);
+    expect(mocks.lookup.mock.calls.length).toBe(lookupsBefore);
 
     const otherClient = await GET(requestFor("https://example.com/page-21", "203.0.113.9"));
     expect(otherClient.status).toBe(200);

@@ -178,35 +178,35 @@ export async function GET(request: Request) {
       );
     }
 
-    await validatePublicUrl(targetUrl);
-
     // 標準化 URL 用於快取鍵
     const normalizedUrl = normalizeUrl(targetUrl);
+    // 如果不需要強制刷新，先看快取（仍要等下面的位址驗證通過才回傳）
+    const cached = refresh ? undefined : getCachedOgImage(`public-v2:${normalizedUrl}`);
 
-    // 如果不需要強制刷新，先檢查快取
-    if (!refresh) {
-      const cached = getCachedOgImage(`public-v2:${normalizedUrl}`);
-      if (cached) {
-        return NextResponse.json({
-          success: true,
-          data: {
-            ogImageUrl: cached.ogImageUrl,
-            title: cached.title,
-            description: cached.description,
-            cached: true,
-            timestamp: cached.timestamp,
-          },
-        });
+    // 快取沒命中才會查 DNS、對外抓網頁：在任何對外動作之前計次限流（#901）
+    if (!cached) {
+      const retryAfter = checkOgFetchAllowed(getClientKey(request.headers));
+      if (retryAfter > 0) {
+        return NextResponse.json(
+          { success: false, error: "Too many requests" },
+          { status: 429, headers: { "Retry-After": String(retryAfter) } }
+        );
       }
     }
 
-    // 快取沒命中才會對外抓網頁：這裡計次限流（#901）
-    const retryAfter = checkOgFetchAllowed(getClientKey(request.headers));
-    if (retryAfter > 0) {
-      return NextResponse.json(
-        { success: false, error: "Too many requests" },
-        { status: 429, headers: { "Retry-After": String(retryAfter) } }
-      );
+    await validatePublicUrl(targetUrl);
+
+    if (cached) {
+      return NextResponse.json({
+        success: true,
+        data: {
+          ogImageUrl: cached.ogImageUrl,
+          title: cached.title,
+          description: cached.description,
+          cached: true,
+          timestamp: cached.timestamp,
+        },
+      });
     }
 
     // 爬取並提取 og:image（使用 unstable_cache 進行請求級別去重）

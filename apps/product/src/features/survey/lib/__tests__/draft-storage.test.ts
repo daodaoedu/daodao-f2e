@@ -46,7 +46,24 @@ describe("survey wizard draft restore (daodao-f2e#788)", () => {
         },
       })
     ).toBeNull();
-    expect(tampered({ survey: { ...validDraft.survey, questionCount: 9999 } })).toBeNull();
+    expect(tampered({ survey: { ...validDraft.survey, questionCount: "10" } })).toBeNull();
+  });
+
+  it("keeps drafts with values the inputs can produce, even if publishing would reject them", () => {
+    const longTitle = "長".repeat(500);
+    const draft = parseWizardDraft(
+      JSON.stringify({
+        ...validDraft,
+        survey: {
+          ...validDraft.survey,
+          title: longTitle,
+          questionCount: 0,
+          config: { maxResponses: -1 },
+        },
+      })
+    );
+    expect(draft?.survey.title).toBe(longTitle);
+    expect(draft?.survey.questionCount).toBe(0);
   });
 
   it("returns null for malformed JSON or an empty slot instead of throwing", () => {
@@ -63,6 +80,11 @@ describe("survey response answers restore (daodao-f2e#788)", () => {
       q2: { questionId: "q2", value: [1, 2] },
       q3: { questionId: "q3", value: false },
     };
+    expect(parseSavedAnswers(JSON.stringify(saved))).toEqual(saved);
+  });
+
+  it("restores a long free-text answer instead of discarding every saved answer", () => {
+    const saved = { q1: { questionId: "q1", value: "字".repeat(20_000) } };
     expect(parseSavedAnswers(JSON.stringify(saved))).toEqual(saved);
   });
 

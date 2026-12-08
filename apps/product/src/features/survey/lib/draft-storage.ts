@@ -5,46 +5,45 @@ import type { Answer } from "../types";
 /**
  * localStorage 草稿在還原前先過 schema（daodao-f2e#788）：
  * 被竄改或舊版格式的草稿不會直接灌進 wizard／填答 state。
- * 草稿允許未完成的內容（例如標題還空著），但型別與長度必須合理。
+ *
+ * 只檢查「形狀」（欄位型別、列舉值），不檢查長度或數值範圍：
+ * 輸入框本身沒有 maxLength，使用者打得出來的內容都必須能原樣還原，
+ * 否則一個過長的回答就會讓整份暫存被丟掉。內容規則仍由送出時的 server 驗證負責。
  */
-
-const MAX_TEXT = 5000;
-const MAX_QUESTIONS = 100;
-const MAX_OPTIONS = 100;
 
 const ToneSchema = z.enum(["formal", "casual", "friendly", "professional"]);
 const OptionSchema = z.object({
   id: z.number().optional(),
-  label: z.string().max(MAX_TEXT),
+  label: z.string(),
   order: z.number(),
 });
 
 const DraftQuestionSchema = z.object({
-  questionText: z.string().max(MAX_TEXT),
+  questionText: z.string(),
   questionType: QuestionTypeSchema,
-  options: z.array(OptionSchema).max(MAX_OPTIONS).optional(),
+  options: z.array(OptionSchema).optional(),
   isRequired: z.boolean(),
-  conditions: z.array(z.unknown()).max(MAX_QUESTIONS),
+  conditions: z.array(z.unknown()),
 });
 
 const DraftConfigSchema = z
   .object({
     isAnonymous: z.boolean(),
     isPublished: z.boolean(),
-    maxResponses: z.number().int().nonnegative().nullable(),
-    deadlineAt: z.string().max(100).nullable(),
-    submitButtonText: z.string().max(200),
-    successMessage: z.string().max(MAX_TEXT),
+    maxResponses: z.number().nullable(),
+    deadlineAt: z.string().nullable(),
+    submitButtonText: z.string(),
+    successMessage: z.string(),
     showProgressBar: z.boolean(),
     oneResponsePerUser: z.boolean(),
   })
   .partial();
 
 const AIQuestionSchema = z.object({
-  questionText: z.string().max(MAX_TEXT),
+  questionText: z.string(),
   questionType: QuestionTypeSchema,
-  options: z.array(OptionSchema).max(MAX_OPTIONS).optional(),
-  rationale: z.string().max(MAX_TEXT).optional(),
+  options: z.array(OptionSchema).optional(),
+  rationale: z.string().optional(),
 });
 
 export const WizardStepSchema = z.enum(["purpose", "generate", "edit", "settings", "publish"]);
@@ -52,16 +51,16 @@ export const WizardStepSchema = z.enum(["purpose", "generate", "edit", "settings
 export const SurveyWizardDraftSchema = z.object({
   currentStep: WizardStepSchema,
   survey: z.object({
-    title: z.string().max(200),
-    description: z.string().max(1000).optional(),
-    purpose: z.string().max(500).optional(),
+    title: z.string(),
+    description: z.string().optional(),
+    purpose: z.string().optional(),
     tone: ToneSchema,
-    audience: z.string().max(100),
-    questionCount: z.number().int().min(3).max(20),
-    questions: z.array(DraftQuestionSchema).max(MAX_QUESTIONS),
+    audience: z.string(),
+    questionCount: z.number(),
+    questions: z.array(DraftQuestionSchema),
     config: DraftConfigSchema,
   }),
-  aiGeneratedQuestions: z.array(AIQuestionSchema).max(MAX_QUESTIONS).nullable(),
+  aiGeneratedQuestions: z.array(AIQuestionSchema).nullable(),
 });
 
 export type SurveyWizardDraft = z.infer<typeof SurveyWizardDraftSchema>;
@@ -82,23 +81,22 @@ export function parseWizardDraft(raw: string | null): SurveyWizardDraft | null {
 }
 
 const AnswerValueSchema = z.union([
-  z.string().max(MAX_TEXT),
-  z.array(z.string().max(MAX_TEXT)).max(MAX_OPTIONS),
-  z.array(z.number()).max(MAX_OPTIONS),
+  z.string(),
+  z.array(z.string()),
+  z.array(z.number()),
   z.number(),
   z.boolean(),
   z.null(),
 ]);
 
 const AnswerSchema = z.object({
-  questionId: z.string().max(100),
+  questionId: z.string(),
   value: AnswerValueSchema,
-  answeredAt: z.string().max(100).optional(),
+  answeredAt: z.string().optional(),
 });
 
 const SavedAnswersSchema = z
-  .record(z.string().max(100), AnswerSchema)
-  .refine((answers) => Object.keys(answers).length <= MAX_QUESTIONS)
+  .record(z.string(), AnswerSchema)
   .refine((answers) => Object.entries(answers).every(([key, answer]) => key === answer.questionId));
 
 /** 解析填答頁暫存的答案；格式不符回傳 null。 */
