@@ -9,6 +9,7 @@ import { cn } from "@daodao/ui/lib/utils";
 import { Link2Icon, PencilIcon, XIcon } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { ResourceDateSelector } from "@/components/practice/shared/resource-date-selector";
+import { toSafeHttpUrl } from "@/utils/safe-url";
 import { RESOURCE_NAME_MAX_LENGTH, type WizardResource } from "./schema";
 import {
   WIZARD_INPUT,
@@ -121,6 +122,8 @@ export const ResourceItem = ({
     }
   };
 
+  // 只有 http(s) 網址才渲染成連結，擋 javascript: 等 scheme（f2e#963）
+  const safeUrl = toSafeHttpUrl(resource.url);
   const isAll = resource.segmentIndexes.length === 0;
   const showAssign = segmentCount > 0 && resource.dayNumber == null;
 
@@ -169,10 +172,10 @@ export const ResourceItem = ({
           </div>
         ) : (
           <>
-            {resource.url ? (
+            {safeUrl ? (
               <>
                 <a
-                  href={resource.url}
+                  href={safeUrl}
                   target="_blank"
                   rel="noopener noreferrer"
                   title={resource.url}
