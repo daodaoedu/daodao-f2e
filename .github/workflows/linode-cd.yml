@@ -848,7 +848,7 @@ jobs:
           DEPLOY_WEBSITE=${{ env.DEPLOY_WEBSITE }}
           DEPLOY_PRODUCT=${{ env.DEPLOY_PRODUCT }}
           APP_ENV=${{ env.APP_ENV }}
-          ssh -o ServerAliveInterval=30 -o ServerAliveCountMax=3 root@$LINODE_INSTANCE_IP << ENDSSH
+          ssh -o StrictHostKeyChecking=yes -o ServerAliveInterval=30 -o ServerAliveCountMax=3 root@$LINODE_INSTANCE_IP << ENDSSH
             set -e
             echo '=== Deployment Verification Started ==='
 
