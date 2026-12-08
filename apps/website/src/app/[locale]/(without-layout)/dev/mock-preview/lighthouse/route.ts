@@ -73,7 +73,7 @@ html.dark-nav .btn-cta{background:var(--primary-lighter);color:var(--bg-dark)}
 .hero-quote .hq-text{margin-top:12px;font-size:var(--s1);line-height:1.7;color:var(--bg-dark);font-weight:500}
 .hero-shapes{position:absolute;inset:0;overflow:hidden;pointer-events:none;z-index:0}
 .hero-shapes img{position:absolute;left:0;top:0;width:100%;height:100%;object-fit:cover;object-position:left top;opacity:.85;pointer-events:none}
-.hero-visual{position:relative;overflow:visible}.frame{background:var(--white);border:1px solid var(--bg-gray);border-radius:20px;box-shadow:0 30px 60px -30px rgba(13,48,54,.28);overflow:hidden;min-width:0}
+.hero-visual{position:relative;overflow:visible;max-width:100%}.frame{background:var(--white);border:1px solid var(--bg-gray);border-radius:20px;box-shadow:0 30px 60px -30px rgba(13,48,54,.28);overflow:hidden;min-width:0;max-width:100%}
 .frame-top{display:flex;align-items:center;gap:10px;padding:14px 32px;border-bottom:1px solid var(--bg-gray)}
 .frame-top .back{font-size:.75rem;color:var(--text-muted)}
 .frame-top strong{font-size:var(--s-1);color:var(--bg-dark)}
@@ -106,8 +106,10 @@ html.dark-nav .btn-cta{background:var(--primary-lighter);color:var(--bg-dark)}
 .hv-s1 img,.hv-s2 img,.hv-s3 img{width:60px;height:60px}
 /* pop-in 結束後接浮動循環（delay = pop delay + pop duration） */
 .hv-teacher{animation:avatarPop .6s 1.6s cubic-bezier(.34,1.56,.64,1) forwards,avFloat 3.2s 2.2s ease-in-out infinite}
-.hv-teacher-bubble{position:absolute;top:50%;right:calc(100% + 14px);transform:translateY(-50%);background:var(--white);border-radius:14px;padding:10px 14px;font-size:.9rem;line-height:1.6;color:var(--text-body);box-shadow:0 4px 16px rgba(0,0,0,.14);white-space:nowrap;opacity:0;animation:bubblePop .4s 2.8s cubic-bezier(.34,1.56,.64,1) forwards}
-.hv-teacher-bubble::after{content:'';position:absolute;top:50%;right:-8px;transform:translateY(-50%);border:8px solid transparent;border-left-color:var(--white);border-right:none}
+/* mobile: 話泡在導師頭像上方，可換行 */
+.hv-avatars{padding-top:110px}
+.hv-teacher-bubble{position:absolute;bottom:calc(100% + 12px);left:0;width:max-content;max-width:min(300px,calc(100vw - 48px));background:var(--white);border-radius:14px;padding:10px 14px;font-size:.85rem;line-height:1.6;color:var(--text-body);box-shadow:0 4px 16px rgba(0,0,0,.14);opacity:0;animation:bubblePop .4s 2.8s cubic-bezier(.34,1.56,.64,1) forwards}
+.hv-teacher-bubble::after{content:'';position:absolute;top:100%;left:32px;border:8px solid transparent;border-top-color:var(--white);border-bottom:none}
 @keyframes bubblePop{from{opacity:0;transform:scale(.7) translateY(6px)}to{opacity:1;transform:scale(1) translateY(0)}}
 .hv-s1{animation:avatarPop .5s 2.2s cubic-bezier(.34,1.56,.64,1) forwards,avFloat 3.6s 2.7s ease-in-out infinite}
 .hv-s2{animation:avatarPop .5s 2.6s cubic-bezier(.34,1.56,.64,1) forwards,avFloat 2.8s 3.1s ease-in-out infinite}
@@ -120,6 +122,8 @@ html.dark-nav .btn-cta{background:var(--primary-lighter);color:var(--bg-dark)}
   .hv-s1{left:-10px;top:-100px}
   .hv-s2{left:60px;top:-70px}
   .hv-s3{left:130px;top:-100px}
+  .hv-teacher-bubble{top:50%;bottom:auto;left:auto;right:calc(100% + 14px);transform:translateY(-50%);width:auto;max-width:none;font-size:.9rem;white-space:nowrap}
+  .hv-teacher-bubble::after{top:50%;left:auto;right:-8px;transform:translateY(-50%);border:8px solid transparent;border-left-color:var(--white);border-right:none}
 }
 section{padding-block:clamp(64px,8vw,112px)}
 .sec-head{display:grid;gap:12px;max-width:46em;margin-bottom:48px}
