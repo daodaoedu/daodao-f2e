@@ -144,26 +144,6 @@ export interface PerQuestionStat {
   };
 }
 
-export interface AIGeneratedQuestion {
-  questionText: string;
-  questionType: QuestionType;
-  options?: QuestionOption[];
-  rationale?: string;
-}
-
-export interface AIGenerateResponse {
-  success: boolean;
-  data: {
-    questions: AIGeneratedQuestion[];
-    sessionId: string;
-    model: string;
-    tokenUsage: { prompt: number; completion: number };
-  };
-  error?: string;
-}
-
-export type { AIGenerateInput } from "../schema";
-
 export interface SurveyQueryParams {
   status?: SurveyStatus;
   page?: number;

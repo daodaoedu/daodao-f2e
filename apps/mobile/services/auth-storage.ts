@@ -21,7 +21,22 @@ export interface IAuthTokens {
   refreshToken: string;
 }
 
-export async function refreshTokens(): Promise<void> {
+let inFlightRefresh: Promise<void> | null = null;
+
+/**
+ * 刷新 token。同時有多個請求拿到 401 時共用同一次刷新（daodao-f2e#783）：
+ * refresh token 會輪替，平行送出多次刷新會讓彼此失效、把使用者登出。
+ */
+export function refreshTokens(): Promise<void> {
+  if (!inFlightRefresh) {
+    inFlightRefresh = performRefresh().finally(() => {
+      inFlightRefresh = null;
+    });
+  }
+  return inFlightRefresh;
+}
+
+async function performRefresh(): Promise<void> {
   const refreshToken = await authStorage.getRefreshToken();
   if (!refreshToken) {
     throw new Error("No refresh token available");

@@ -6,6 +6,7 @@
 import { unstable_cache } from "next/cache";
 import { NextResponse } from "next/server";
 import { getCachedOgImage, type IOgImageCacheData, setCachedOgImage } from "@/lib/og-image-cache";
+import { checkOgFetchAllowed, getClientKey, MAX_OG_TARGET_URL_LENGTH } from "@/lib/og-image-guard";
 import { fetchPublicHtml, UnsafePublicUrlError, validatePublicUrl } from "@/lib/safe-public-fetch";
 
 /**
@@ -148,6 +149,10 @@ export async function GET(request: Request) {
       );
     }
 
+    if (targetUrl.length > MAX_OG_TARGET_URL_LENGTH) {
+      return NextResponse.json({ success: false, error: "URL is too long" }, { status: 414 });
+    }
+
     // 驗證 URL 格式
     let parsedUrl: URL;
     try {
@@ -173,26 +178,35 @@ export async function GET(request: Request) {
       );
     }
 
-    await validatePublicUrl(targetUrl);
-
     // 標準化 URL 用於快取鍵
     const normalizedUrl = normalizeUrl(targetUrl);
+    // 如果不需要強制刷新，先看快取（仍要等下面的位址驗證通過才回傳）
+    const cached = refresh ? undefined : getCachedOgImage(`public-v2:${normalizedUrl}`);
 
-    // 如果不需要強制刷新，先檢查快取
-    if (!refresh) {
-      const cached = getCachedOgImage(`public-v2:${normalizedUrl}`);
-      if (cached) {
-        return NextResponse.json({
-          success: true,
-          data: {
-            ogImageUrl: cached.ogImageUrl,
-            title: cached.title,
-            description: cached.description,
-            cached: true,
-            timestamp: cached.timestamp,
-          },
-        });
+    // 快取沒命中才會查 DNS、對外抓網頁：在任何對外動作之前計次限流（#901）
+    if (!cached) {
+      const retryAfter = checkOgFetchAllowed(getClientKey(request.headers));
+      if (retryAfter > 0) {
+        return NextResponse.json(
+          { success: false, error: "Too many requests" },
+          { status: 429, headers: { "Retry-After": String(retryAfter) } }
+        );
       }
+    }
+
+    await validatePublicUrl(targetUrl);
+
+    if (cached) {
+      return NextResponse.json({
+        success: true,
+        data: {
+          ogImageUrl: cached.ogImageUrl,
+          title: cached.title,
+          description: cached.description,
+          cached: true,
+          timestamp: cached.timestamp,
+        },
+      });
     }
 
     // 爬取並提取 og:image（使用 unstable_cache 進行請求級別去重）
@@ -222,12 +236,10 @@ export async function GET(request: Request) {
     if (error instanceof UnsafePublicUrlError) {
       return NextResponse.json({ success: false, error: error.message }, { status: 400 });
     }
+    // 細節只留在伺服器 log，回給呼叫端的訊息固定（#902）
     console.error("Error processing og:image:", error);
     return NextResponse.json(
-      {
-        success: false,
-        error: error instanceof Error ? error.message : "Internal server error",
-      },
+      { success: false, error: "Failed to retrieve OG image" },
       { status: 500 }
     );
   }
