@@ -266,6 +266,16 @@ jobs:
             echo "${{ secrets.ENV_DEV }}" > .env
           fi
 
+          # Turnstile site key 是公開值，放 repo variables TURNSTILE_SITE_KEY_PROD／_DEV，不塞進 ENV_* secret
+          if [ "$BRANCH" = "main" ]; then
+            TURNSTILE_SITE_KEY="${{ vars.TURNSTILE_SITE_KEY_PROD }}"
+          else
+            TURNSTILE_SITE_KEY="${{ vars.TURNSTILE_SITE_KEY_DEV }}"
+          fi
+          if [ -n "$TURNSTILE_SITE_KEY" ] && ! grep -q '^NEXT_PUBLIC_TURNSTILE_SITE_KEY=' .env; then
+            printf '\nNEXT_PUBLIC_TURNSTILE_SITE_KEY=%s\n' "$TURNSTILE_SITE_KEY" >> .env
+          fi
+
           cp .env apps/website/.env
           cp .env apps/product/.env
 
@@ -451,6 +461,16 @@ jobs:
           else
             echo "Using DEV environment"
             echo "${{ secrets.ENV_DEV }}" > .env
+          fi
+
+          # Turnstile site key 是公開值，放 repo variables TURNSTILE_SITE_KEY_PROD／_DEV，不塞進 ENV_* secret
+          if [ "$BRANCH" = "main" ]; then
+            TURNSTILE_SITE_KEY="${{ vars.TURNSTILE_SITE_KEY_PROD }}"
+          else
+            TURNSTILE_SITE_KEY="${{ vars.TURNSTILE_SITE_KEY_DEV }}"
+          fi
+          if [ -n "$TURNSTILE_SITE_KEY" ] && ! grep -q '^NEXT_PUBLIC_TURNSTILE_SITE_KEY=' .env; then
+            printf '\nNEXT_PUBLIC_TURNSTILE_SITE_KEY=%s\n' "$TURNSTILE_SITE_KEY" >> .env
           fi
 
           cp .env apps/website/.env
