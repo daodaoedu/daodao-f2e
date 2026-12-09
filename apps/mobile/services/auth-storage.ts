@@ -75,6 +75,42 @@ async function performRefresh(): Promise<void> {
   }
 }
 
+const LOGOUT_TIMEOUT = 10000;
+
+/**
+ * 登出：先請 server 作廢這組 refresh token（daodao-server#338），再清掉本機憑證。
+ * server 呼叫是盡力而為：網路失敗、逾時或 server 回錯誤都照樣清除本機狀態，不拋錯。
+ */
+export async function signOutSession(): Promise<void> {
+  try {
+    const [accessToken, refreshToken] = await Promise.all([
+      authStorage.getAccessToken(),
+      authStorage.getRefreshToken(),
+    ]);
+    if (accessToken || refreshToken) {
+      const controller = new AbortController();
+      const timeoutId = setTimeout(() => controller.abort(), LOGOUT_TIMEOUT);
+      try {
+        await fetch(`${API_BASE_URL}/api/v1/auth/logout`, {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+            ...(accessToken ? { Authorization: `Bearer ${accessToken}` } : {}),
+          },
+          body: JSON.stringify(refreshToken ? { refreshToken } : {}),
+          signal: controller.signal,
+        });
+      } finally {
+        clearTimeout(timeoutId);
+      }
+    }
+  } catch {
+    // 盡力而為：server 端作廢失敗不阻擋登出
+  } finally {
+    await authStorage.clearAll();
+  }
+}
+
 export const authStorage = {
   async getAccessToken(): Promise<string | null> {
     return SecureStore.getItemAsync(KEYS.ACCESS_TOKEN);
