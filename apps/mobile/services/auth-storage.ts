@@ -56,8 +56,12 @@ async function performRefresh(): Promise<void> {
     });
 
     if (!response.ok) {
-      await authStorage.clearAll();
-      throw new Error("Token refresh failed");
+      // 只有 server 明確拒絕 refresh token（失效、重用、已登出、帳號停用）才登出；
+      // 503／5xx／429 是暫時性失敗，保留 token 讓之後的請求重試（daodao-server#338）
+      if (response.status === 401 || response.status === 403) {
+        await authStorage.clearAll();
+      }
+      throw new Error(`Token refresh failed: ${response.status}`);
     }
 
     const data = (await response.json()) as Partial<IAuthTokens>;
