@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   classifyVerifyEmailResult,
+  EMAIL_VERIFICATION_PATH,
   readVerificationTokenFromHash,
   urlWithOutcome,
   urlWithoutFragment,
@@ -35,6 +36,26 @@ describe("urlWithoutFragment", () => {
     expect(urlWithoutFragment({ pathname: "/zh-TW/auth/verify-email", search: "?a=1" })).toBe(
       "/zh-TW/auth/verify-email?a=1"
     );
+  });
+});
+
+// 驗證頁網址在 JS 移除 fragment 前帶著 token；分析腳本（GA／PostHog／Clarity）比頁面先執行，
+// 這頁不載入分析腳本，比照組織邀請頁
+describe("EMAIL_VERIFICATION_PATH", () => {
+  it.each([
+    "/auth/verify-email",
+    "/en/auth/verify-email",
+    "/zh-TW/auth/verify-email",
+  ])("matches the verification page %s", (path) => {
+    expect(EMAIL_VERIFICATION_PATH.test(path)).toBe(true);
+  });
+
+  it.each([
+    "/auth/verify-email/pending",
+    "/auth/login",
+    "/other/auth/verify-email",
+  ])("does not match %s", (path) => {
+    expect(EMAIL_VERIFICATION_PATH.test(path)).toBe(false);
   });
 });
 

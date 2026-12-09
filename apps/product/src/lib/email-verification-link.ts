@@ -9,6 +9,12 @@
  * `/auth/verify-email?status=&message=`，頁面仍沿用 query 顯示結果。
  */
 
+/**
+ * 驗證頁路徑（含語系前綴）。頁面載入到 JS 移除 fragment 之間網址帶著 token，
+ * 分析腳本會先執行並讀取網址，所以這頁不載入分析腳本（比照組織邀請頁）。
+ */
+export const EMAIL_VERIFICATION_PATH = /^\/(?:(?:en|zh-TW)\/)?auth\/verify-email$/;
+
 export type VerificationStatus = "success" | "error";
 
 export type VerificationMessage =
