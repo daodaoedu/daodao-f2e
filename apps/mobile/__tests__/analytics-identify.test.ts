@@ -29,6 +29,8 @@ vi.mock("@microsoft/react-native-clarity", () => sdk.clarity);
 const EMAIL = "sentinel-781@example.invalid";
 const NAME = "SentinelName781";
 const USER_ID = "user-internal-781";
+// 模擬呼叫端把整個登入使用者（含 email／姓名）直接丟進 identify 的情況
+const loggedInUser = { id: USER_ID, email: EMAIL, name: NAME };
 
 type AnalyticsModuleType = typeof import("../services/analytics");
 let analyticsService: AnalyticsModuleType["analyticsService"];
@@ -54,7 +56,7 @@ beforeEach(() => {
 
 describe("analyticsService.identify", () => {
   it("does not send email or name to any analytics SDK", () => {
-    analyticsService.identify({ id: USER_ID, email: EMAIL, name: NAME });
+    analyticsService.identify(loggedInUser);
 
     const sent = allArgs(
       sdk.posthog.identify,
@@ -69,7 +71,7 @@ describe("analyticsService.identify", () => {
   });
 
   it("identifies the user by the internal user id in every SDK", () => {
-    analyticsService.identify({ id: USER_ID, email: EMAIL, name: NAME });
+    analyticsService.identify(loggedInUser);
 
     expect(sdk.posthog.identify).toHaveBeenCalledTimes(1);
     expect(sdk.posthog.identify.mock.calls[0][0]).toBe(USER_ID);
@@ -78,7 +80,7 @@ describe("analyticsService.identify", () => {
   });
 
   it("clears the user id in every SDK on logout (reset)", () => {
-    analyticsService.identify({ id: USER_ID, email: EMAIL, name: NAME });
+    analyticsService.identify(loggedInUser);
     analyticsService.reset();
 
     expect(sdk.posthog.reset).toHaveBeenCalledTimes(1);

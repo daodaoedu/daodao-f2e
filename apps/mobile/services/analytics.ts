@@ -53,10 +53,12 @@ const FIREBASE_MAX_VALUE_LENGTH = 100;
 
 let posthogClient: PostHog | null = null;
 
+/**
+ * 交給第三方 analytics 的使用者識別：只允許內部 user id。
+ * email、姓名等個資不得送進 Firebase／PostHog／Clarity（daodao-f2e#781）。
+ */
 export interface IAnalyticsUser {
   id: string;
-  email?: string;
-  name?: string;
 }
 
 type AnalyticsPropertiesType = Record<string, string | number | boolean | undefined>;
@@ -241,24 +243,18 @@ class AnalyticsService {
     if (!this.initialized) return;
 
     try {
-      // PostHog identify
+      // 只送內部 user id；呼叫端即使帶了其他欄位也不轉送（避免個資外流）
+      const userId = user.id;
+
+      // PostHog identify (no person properties)
       if (posthogClient) {
-        const properties: Record<string, string> = {};
-        if (user.email) properties.email = user.email;
-        if (user.name) properties.name = user.name;
-        posthogClient.identify(user.id, properties);
+        posthogClient.identify(userId);
       }
 
       // Firebase Analytics set user ID
       const firebaseAnalytics = this.getFirebaseAnalytics();
       if (firebaseAnalytics) {
-        firebaseAnalytics.setUserId(user.id);
-        if (user.email) {
-          firebaseAnalytics.setUserProperty("email", user.email);
-        }
-        if (user.name) {
-          firebaseAnalytics.setUserProperty("name", user.name);
-        }
+        firebaseAnalytics.setUserId(userId);
       }
 
       // Clarity set custom user ID
