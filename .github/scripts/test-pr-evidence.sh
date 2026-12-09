@@ -75,6 +75,16 @@ code=$(run "$(printf '## Summary\nx\n\n## Test plan\n- [x] ok')"); expect_fail "
 code=$(run "$(printf '## 驗證證據\n- 報告：沒連結\n| J-01 | a | 正常 | i | 201 | ✅ 201 |\n| J-02 | a | 錯誤路徑 | i | 400 | ✅ 400 |\n')")
 expect_fail "缺報告連結" "$code" "沒有驗證報告連結"
 
+# 資安任務的私人報告：只有原文「驗證報告為私人文件」能代替連結，矩陣等其他要求照舊
+PRIVATE=$(printf '%s\n' "$GOOD" | sed 's#^- 驗證報告:.*#- 驗證報告：驗證報告為私人文件，需要請向維護者索取#')
+code=$(run "$PRIVATE"); expect_pass "私人報告標記代替連結" "$code"
+LOOKALIKE=$(printf '%s\n' "$GOOD" | sed 's#^- 驗證報告:.*#- 驗證報告：驗證報告是私人檔案，請找維護者#')
+code=$(run "$LOOKALIKE"); expect_fail "近似私人報告寫法不算" "$code" "沒有驗證報告連結"
+NEITHER=$(printf '%s\n' "$GOOD" | sed 's#^- 驗證報告:.*#- 驗證報告：之後補#')
+code=$(run "$NEITHER"); expect_fail "沒連結也沒標記" "$code" "沒有驗證報告連結"
+PRIVATE_NO_MATRIX=$(printf '## 驗證證據\n- 驗證報告：驗證報告為私人文件，需要請向維護者索取\n')
+code=$(run "$PRIVATE_NO_MATRIX"); expect_fail "私人報告標記不免核心旅程矩陣" "$code" "沒有核心旅程矩陣列"
+
 ONLY_HAPPY=$(printf '%s\n' "$GOOD" | grep -v '錯誤路徑')
 code=$(run "$ONLY_HAPPY"); expect_fail "缺錯誤路徑列" "$code" "缺「錯誤路徑」列"
 
@@ -99,6 +109,8 @@ code=$(CHANGED_FILES='apps/product/src/a.tsx' run "$(printf '%s\n%s\n' "$NA_BODY
 code=$(CHANGED_FILES='apps/product/src/a.tsx' run "$(printf '%s\n![x](https://example.com/a.png)\n' "$NA_BODY")"); expect_fail "外站圖片不算截圖證據" "$code" "沒有驗證報告連結或截圖"
 code=$(CHANGED_FILES='apps/product/src/a.tsx' run "$(printf '%s\n[log](https://github.com/user-attachments/files/123/build.zip)\n' "$NA_BODY")"); expect_fail "user-attachments/files 附件不算截圖" "$code" "沒有驗證報告連結或截圖"
 code=$(CHANGED_FILES='apps/product/src/a.tsx' run "$(printf '%s\n![x](https://github.com.evil.example/user-attachments/assets/abc)\n' "$NA_BODY")"); expect_fail "仿冒 github.com 網域不算截圖" "$code" "沒有驗證報告連結或截圖"
+code=$(CHANGED_FILES='apps/product/src/a.tsx' run "$(printf '%s\n- 驗證報告：驗證報告為私人文件，需要請向維護者索取\n' "$NA_BODY")"); expect_pass "介面檔＋不適用＋私人報告標記" "$code"
+code=$(CHANGED_FILES='apps/product/src/a.tsx' run "$(printf '%s\n- 驗證報告：私人文件，請向維護者索取\n' "$NA_BODY")"); expect_fail "介面檔＋不適用＋近似寫法仍擋" "$code" "沒有驗證報告連結或截圖"
 code=$(CHANGED_FILES_ERROR=1 run "$NA_BODY"); expect_fail "讀不到變更檔＋不適用＋無報告不能靜默放行" "$code" "讀不到 PR 變更檔"
 code=$(CHANGED_FILES_ERROR=1 run "$(printf '%s\n- 驗證報告: [報告](https://docs.google.com/document/d/x/edit)\n' "$NA_BODY")"); expect_pass "讀不到變更檔但有報告連結" "$code"
 code=$(CHANGED_FILES=$'.github/workflows/ci.yml\napps/product/src/__tests__/a.test.tsx' run "$NA_BODY"); expect_pass "非介面檔（CI、測試）＋不適用可免報告" "$code"
