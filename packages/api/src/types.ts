@@ -7260,8 +7260,9 @@ export interface paths {
             cookie?: never;
         };
         /**
-         * 驗證電子郵件（連結點擊）
-         * @description 用於郵件中的點擊連結驗證，驗證後重定向到前端頁面
+         * 驗證電子郵件（舊版連結，相容用）
+         * @deprecated
+         * @description 只供 daodao-server#205 前寄出的驗證信連結使用（token 在 query string）；新驗證信改用前端頁 #token= 搭配 POST。驗證 token 24 小時到期，部署後 24 小時即無有效舊連結。
          */
         get: {
             parameters: {
@@ -7290,7 +7291,7 @@ export interface paths {
         put?: never;
         /**
          * 驗證電子郵件
-         * @description 使用驗證令牌驗證用戶的電子郵件地址
+         * @description 前端驗證頁從驗證信連結的 fragment（#token=）讀出 token 後呼叫。只需 token；data.status 為 verified 或 already_verified。無效或過期 token 回 400。
          */
         post: {
             parameters: {
@@ -47840,10 +47841,9 @@ export interface components {
             confirmPassword: string;
         };
         /**
-         * @description 電子郵件驗證請求資料
+         * @description 電子郵件驗證請求資料（驗證信連結 #token= 的 token）
          * @example {
-         *       "token": "verify_token_123456789",
-         *       "email": "user@example.com"
+         *       "token": "verify_token_123456789"
          *     }
          */
         VerifyEmailRequest: {
@@ -47856,13 +47856,13 @@ export interface components {
             token: string;
             /**
              * Format: email
-             * @description 要驗證的電子郵件地址
+             * @description 已不需要（token 已綁定用戶）；舊呼叫端帶了也會忽略
              * @example verify@example.com
              * @example verify@example.com
              * @example user@company.com
              * @example newuser@gmail.com
              */
-            email: string;
+            email?: string;
         };
         /**
          * @description 重新發送驗證郵件請求資料
@@ -48623,7 +48623,8 @@ export interface components {
          * @example {
          *       "success": true,
          *       "data": {
-         *         "message": "郵件驗證成功"
+         *         "message": "郵件驗證成功",
+         *         "status": "verified"
          *       },
          *       "timestamp": "2024-01-15T10:30:00.000Z"
          *     }
@@ -48666,6 +48667,12 @@ export interface components {
                  * @example 郵件驗證成功
                  */
                 message: string;
+                /**
+                 * @description verified：這次完成驗證；already_verified：之前已驗證（重開連結不算錯誤）
+                 * @example verified
+                 * @enum {string}
+                 */
+                status?: "verified" | "already_verified";
             };
             /**
              * Format: date-time
