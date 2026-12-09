@@ -5,6 +5,7 @@ import {
   learnerCohortFeedResponseSchema,
   lighthouseActivityResponseSchema,
   lighthouseCoachFeedResponseSchema,
+  lighthouseCohortEnrollmentsResponseSchema,
   lighthouseCohortListResponseSchema,
   lighthouseCohortMembersResponseSchema,
   lighthouseDashboardResponseSchema,
@@ -580,6 +581,30 @@ describe("Lighthouse API runtime schemas", () => {
         timestamp,
       }).success
     ).toBe(false);
+  });
+
+  it("keeps the invitation email-mismatch time on the roster and defaults it for older servers (daodao#619)", () => {
+    const base = {
+      id: 9,
+      email: "invited@example.com",
+      userId: 7,
+      nickname: "小島",
+      role: "member",
+      status: "joined",
+      invitedAt: timestamp,
+      joinedAt: timestamp,
+      exitedAt: null,
+      exportOptIn: false,
+    };
+    const roster = lighthouseCohortEnrollmentsResponseSchema.parse({
+      success: true,
+      data: [
+        { ...base, emailMismatchAt: timestamp },
+        { ...base, id: 10 },
+      ],
+      timestamp,
+    });
+    expect(roster.data.map((item) => item.emailMismatchAt)).toEqual([timestamp, null]);
   });
 
   it("whitelists learner and organization-member response fields", () => {
