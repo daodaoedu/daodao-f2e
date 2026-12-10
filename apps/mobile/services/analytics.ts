@@ -53,6 +53,9 @@ const FIREBASE_MAX_VALUE_LENGTH = 100;
 
 let posthogClient: PostHog | null = null;
 
+// 舊版曾送出、現在必須清除的 Firebase user property（個資）
+const LEGACY_PII_USER_PROPERTIES = ["email", "name"] as const;
+
 /**
  * 交給第三方 analytics 的使用者識別：只允許內部 user id。
  * email、姓名等個資不得送進 Firebase／PostHog／Clarity（daodao-f2e#781）。
@@ -239,6 +242,18 @@ class AnalyticsService {
     return sanitized;
   }
 
+  /**
+   * 舊版 App 曾把 email／name 設成 Firebase user property（daodao-f2e#781），
+   * Firebase 會把 user property 存在裝置上並附在之後每個事件，升級後要主動設成 null 才會清掉。
+   */
+  private clearLegacyFirebaseUserProperties(
+    firebaseAnalytics: NonNullable<ReturnType<AnalyticsService["getFirebaseAnalytics"]>>
+  ): void {
+    for (const key of LEGACY_PII_USER_PROPERTIES) {
+      firebaseAnalytics.setUserProperty(key, null);
+    }
+  }
+
   identify(user: IAnalyticsUser): void {
     if (!this.initialized) return;
 
@@ -255,6 +270,7 @@ class AnalyticsService {
       const firebaseAnalytics = this.getFirebaseAnalytics();
       if (firebaseAnalytics) {
         firebaseAnalytics.setUserId(userId);
+        this.clearLegacyFirebaseUserProperties(firebaseAnalytics);
       }
 
       // Clarity set custom user ID
@@ -285,6 +301,7 @@ class AnalyticsService {
       const firebaseAnalytics = this.getFirebaseAnalytics();
       if (firebaseAnalytics) {
         firebaseAnalytics.setUserId(null);
+        this.clearLegacyFirebaseUserProperties(firebaseAnalytics);
       }
 
       // Clarity doesn't have a reset method, but we can clear the custom user ID
