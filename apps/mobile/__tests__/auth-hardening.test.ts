@@ -81,6 +81,27 @@ describe("mobile token refresh dedupe (daodao-f2e#783)", () => {
     expect(store.get("daodao_refresh_token")).toBe("refresh-1");
   });
 
+  // server 暫時無法更新登入狀態（Redis 故障回 503、5xx）時不是 token 失效，不該把使用者登出
+  it("keeps the stored tokens when the server answers refresh with 503", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () => json(503, { message: "暫時無法更新登入狀態，請稍後再試" }))
+    );
+    await expect(refreshTokens()).rejects.toThrow();
+    expect(store.get("daodao_access_token")).toBe("expired-access");
+    expect(store.get("daodao_refresh_token")).toBe("refresh-0");
+  });
+
+  it("signs the user out when the server rejects the refresh token", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () => json(401, { message: "refresh token reused" }))
+    );
+    await expect(refreshTokens()).rejects.toThrow();
+    expect(store.has("daodao_access_token")).toBe(false);
+    expect(store.has("daodao_refresh_token")).toBe(false);
+  });
+
   it("starts a new refresh once the previous one has settled", async () => {
     stubBackend(() => json(200, {}));
     await refreshTokens();
