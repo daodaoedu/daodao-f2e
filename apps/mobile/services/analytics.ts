@@ -259,7 +259,7 @@ class AnalyticsService {
 
       // Clarity set custom user ID
       if (this.clarityInitialized && Clarity) {
-        Clarity.setCustomUserId(user.id);
+        Clarity.setCustomUserId(userId);
       }
 
       if (__DEV__) {
