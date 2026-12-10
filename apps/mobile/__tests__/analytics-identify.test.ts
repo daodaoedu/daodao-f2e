@@ -79,12 +79,23 @@ describe("analyticsService.identify", () => {
     expect(sdk.clarity.setCustomUserId).toHaveBeenCalledWith(USER_ID);
   });
 
+  it("clears email/name user properties persisted by older app versions on login", () => {
+    analyticsService.identify(loggedInUser);
+
+    // 舊版已把 email／name 存成 Firebase user property，SDK 會一直附在之後的事件上，
+    // 升級後必須主動清成 null 才會停止送出
+    expect(sdk.firebase.setUserProperty).toHaveBeenCalledWith("email", null);
+    expect(sdk.firebase.setUserProperty).toHaveBeenCalledWith("name", null);
+  });
+
   it("clears the user id in every SDK on logout (reset)", () => {
     analyticsService.identify(loggedInUser);
     analyticsService.reset();
 
     expect(sdk.posthog.reset).toHaveBeenCalledTimes(1);
     expect(sdk.firebase.setUserId).toHaveBeenLastCalledWith(null);
+    expect(sdk.firebase.setUserProperty).toHaveBeenCalledWith("email", null);
+    expect(sdk.firebase.setUserProperty).toHaveBeenCalledWith("name", null);
     expect(sdk.clarity.setCustomUserId).toHaveBeenLastCalledWith("");
   });
 });
