@@ -9,6 +9,10 @@ BASELINE = "b" * 40
 CONTENT = "c" * 40
 
 
+def live_baseline():
+    return {"frontend_sha": FRONTEND, "content_sha": BASELINE}
+
+
 class ScheduledContentGuardTests(unittest.TestCase):
     def setUp(self):
         spec = importlib.util.spec_from_file_location("scheduled_prod_gate", ROOT/".github/scripts/blog_prod_gate.py")
@@ -18,20 +22,19 @@ class ScheduledContentGuardTests(unittest.TestCase):
             "GITHUB_REPOSITORY": "daodaoedu/daodao-f2e", "GITHUB_EVENT_NAME": "workflow_dispatch",
             "GITHUB_REF": "refs/heads/main", "GITHUB_SHA": FRONTEND,
             "BLOG_PROD_RELEASE_MANAGED": "true", "BLOG_PROD_CONTENT_SHA": CONTENT,
-            "BLOG_PROD_PUBLISHED_CONTENT_SHA": BASELINE,
         }
 
     def test_matching_scheduled_revision_can_enter_existing_gate(self):
         self.environment["BLOG_PROD_EXPECTED_CONTENT_SHA"] = CONTENT
-        self.assertEqual(self.gate.context(self.environment), (FRONTEND, CONTENT, BASELINE))
+        self.assertEqual(self.gate.context(self.environment, live_baseline), (FRONTEND, CONTENT, BASELINE))
 
     def test_settings_changed_after_dispatch_cannot_publish_different_content(self):
         self.environment["BLOG_PROD_EXPECTED_CONTENT_SHA"] = "d"*40
         with self.assertRaises(ValueError):
-            self.gate.context(self.environment)
+            self.gate.context(self.environment, live_baseline)
 
     def test_ordinary_manual_publication_does_not_require_schedule(self):
-        self.assertEqual(self.gate.context(self.environment), (FRONTEND, CONTENT, BASELINE))
+        self.assertEqual(self.gate.context(self.environment, live_baseline), (FRONTEND, CONTENT, BASELINE))
 
     def test_workflow_supplies_the_expected_revision_to_every_gate_check(self):
         import yaml

@@ -140,9 +140,12 @@ class ProductionWorkflowTests(unittest.TestCase):
                 self.assertRegex(action, r"@[a-f0-9]{40}$")
 
     def test_host_receives_trusted_previous_sha_and_explicit_bootstrap_boolean(self):
+        # The previous content comes from the live marker, never a stored
+        # variable that can go stale after a successful publication.
+        self.assertNotIn("BLOG_PROD_PUBLISHED_CONTENT_SHA", self.job["env"])
         self.assertEqual(
-            self.job["env"]["BLOG_PROD_PUBLISHED_CONTENT_SHA"],
-            "${{ vars.BLOG_PROD_PUBLISHED_CONTENT_SHA }}",
+            self.job["env"]["BLOG_PROD_LEGACY_BOOTSTRAP"],
+            "${{ inputs.legacy_bootstrap && 'true' || 'false' }}",
         )
         deploy = self.step(
             "Deploy Website digest and verify public content with rollback"

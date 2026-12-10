@@ -44,7 +44,7 @@ def state(**overrides):
         "changed_files": [], "legacy_cd_idle": True, "now": DUE,
         "ci": {"id": 123, "status": "completed", "conclusion": "success",
                "updated_at": "2026-11-20T00:00:00Z"},
-        "content_pins": {"content": CONTENT, "published": BASELINE},
+        "content_pins": {"content": CONTENT},
         "publication_schedule": json.dumps(SCHEDULE),
         "publication_check": True,
     }
@@ -91,15 +91,27 @@ class ScheduledPublicationTests(unittest.TestCase):
                 active = run(head_sha="d"*40, status=status, conclusion=None)
                 self.assertEqual(sync.decide(state(managed_runs=[active]))["action"], "wait")
 
-    def test_changed_content_or_baseline_pin_requires_review(self):
-        for pins in ({"content": "d"*40, "published": BASELINE},
-                     {"content": CONTENT, "published": "d"*40}):
+    def test_changed_content_pin_requires_review(self):
+        for pins in ({"content": "d"*40}, {"content": ""}, {}):
             with self.subTest(pins=pins):
-                self.assertEqual(sync.decide(state(content_pins=pins))["action"], "alert")
+                decision = sync.decide(state(content_pins=pins))
+                self.assertEqual(decision["action"], "alert")
+                self.assertIn("BLOG_PROD_PUBLICATION_SCHEDULE", decision["reason"])
 
     def test_changed_live_baseline_cannot_be_overwritten_by_a_stale_schedule(self):
         marker = {"frontend_sha": FRONTEND, "content_sha": "d"*40}
-        self.assertEqual(sync.decide(state(marker=marker))["action"], "alert")
+        decision = sync.decide(state(marker=marker))
+        self.assertEqual(decision["action"], "alert")
+        self.assertIn("dddddddd", decision["reason"])
+        self.assertIn("BLOG_PROD_PUBLICATION_SCHEDULE", decision["reason"])
+
+    def test_finished_schedule_left_in_place_is_quiet_on_every_check(self):
+        # Content is live and nobody deleted the schedule: no alert, no dispatch.
+        live = {"frontend_sha": FRONTEND, "content_sha": CONTENT}
+        for check in (True, False):
+            with self.subTest(publication_check=check):
+                decision = sync.decide(state(marker=live, publication_check=check))
+                self.assertEqual(decision["action"], "up-to-date")
 
     def test_invalid_or_ambiguous_schedule_never_dispatches(self):
         invalid = ["{}", "[]", "null", "not json"]
@@ -122,7 +134,7 @@ class ScheduledPublicationTests(unittest.TestCase):
             publication_check=False, head_sha="d"*40,
             marker={"frontend_sha": FRONTEND, "content_sha": CONTENT},
             changed_files=["apps/website/src/page.tsx"],
-            content_pins={"content": CONTENT, "published": CONTENT},
+            content_pins={"content": CONTENT},
         ))
         self.assertEqual(decision["action"], "dispatch")
         self.assertEqual(decision["inputs"], {"ci_run_id": "123", "expected_content_sha": CONTENT})
@@ -131,7 +143,7 @@ class ScheduledPublicationTests(unittest.TestCase):
         decision = sync.decide(state(
             publication_check=False, publication_schedule="", head_sha="d"*40,
             changed_files=["apps/website/src/page.tsx"],
-            content_pins={"content": BASELINE, "published": BASELINE},
+            content_pins={"content": BASELINE},
         ))
         self.assertEqual(decision["inputs"]["expected_content_sha"], BASELINE)
         spec = importlib.util.spec_from_file_location("queued_prod_gate", ROOT/".github/scripts/blog_prod_gate.py")
@@ -142,9 +154,8 @@ class ScheduledPublicationTests(unittest.TestCase):
                 "GITHUB_REPOSITORY": "daodaoedu/daodao-f2e", "GITHUB_EVENT_NAME": "workflow_dispatch",
                 "GITHUB_REF": "refs/heads/main", "GITHUB_SHA": "d"*40,
                 "BLOG_PROD_RELEASE_MANAGED": "true", "BLOG_PROD_CONTENT_SHA": CONTENT,
-                "BLOG_PROD_PUBLISHED_CONTENT_SHA": BASELINE,
                 "BLOG_PROD_EXPECTED_CONTENT_SHA": decision["inputs"]["expected_content_sha"],
-            })
+            }, lambda: {"frontend_sha": FRONTEND, "content_sha": BASELINE})
 
     def test_failed_ci_and_busy_legacy_cd_do_not_publish(self):
         self.assertEqual(sync.decide(state(ci={"id": 1, "status": "completed", "conclusion": "failure"}))["action"], "alert")
@@ -188,7 +199,7 @@ class ScheduledPublicationTests(unittest.TestCase):
     def test_daily_job_with_no_schedule_never_refreshes_the_frontend(self):
         empty = state(publication_schedule="", head_sha="d"*40,
                       changed_files=["apps/website/src/page.tsx"],
-                      content_pins={"content": BASELINE, "published": BASELINE})
+                      content_pins={"content": BASELINE})
         with patch.object(sync, "collect", return_value=empty), \
              patch.object(sync, "dispatch") as dispatch, \
              patch.object(sync.sys, "argv", ["sync", "--channel", "prod", "--scheduled-only"]), \

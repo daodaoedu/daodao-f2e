@@ -41,14 +41,14 @@ jobs:
     env:
       BLOG_PROD_RELEASE_MANAGED: ${{ vars.BLOG_PROD_RELEASE_MANAGED }}
       BLOG_PROD_CONTENT_SHA: ${{ vars.BLOG_PROD_CONTENT_SHA }}
-      BLOG_PROD_PUBLISHED_CONTENT_SHA: ${{ vars.BLOG_PROD_PUBLISHED_CONTENT_SHA }}
+      # The published baseline is read from the live /blog-release.json marker.
+      BLOG_PROD_LEGACY_BOOTSTRAP: ${{ inputs.legacy_bootstrap && 'true' || 'false' }}
       BLOG_PROD_APPROVALS: ${{ vars.BLOG_PROD_APPROVALS }}
       BLOG_PROD_EXPECTED_CONTENT_SHA: ${{ inputs.expected_content_sha }}
       BLOG_PROD_EXPECTED_BASELINE_CONTENT_SHA: ${{ inputs.expected_baseline_content_sha }}
       BLOG_PROD_PUBLICATION_SCHEDULE: ${{ vars.BLOG_PROD_PUBLICATION_SCHEDULE }}
       BLOG_PROD_PUBLICATION_QUEUE: ${{ vars.BLOG_PROD_PUBLICATION_QUEUE }}
       BLOG_PROD_QUEUE_APPROVALS: ${{ vars.BLOG_PROD_QUEUE_APPROVALS }}
-      BLOG_PROD_LEGACY_BOOTSTRAP: ${{ inputs.legacy_bootstrap }}
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4
         with:
