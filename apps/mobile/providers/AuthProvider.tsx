@@ -152,11 +152,7 @@ export function AuthProvider({ children }: AuthProviderProps) {
         if (!isMountedRef.current) return;
 
         // Track login event and identify user
-        analyticsService.identify({
-          id: user.id,
-          email: user.email,
-          name: user.name,
-        });
+        analyticsService.identify({ id: user.id });
         if (loginMethod) {
           analyticsService.trackLogin({ method: loginMethod });
         }

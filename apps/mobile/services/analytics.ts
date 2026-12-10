@@ -53,10 +53,15 @@ const FIREBASE_MAX_VALUE_LENGTH = 100;
 
 let posthogClient: PostHog | null = null;
 
+// 舊版曾送出、現在必須清除的 Firebase user property（個資）
+const LEGACY_PII_USER_PROPERTIES = ["email", "name"] as const;
+
+/**
+ * 交給第三方 analytics 的使用者識別：只允許內部 user id。
+ * email、姓名等個資不得送進 Firebase／PostHog／Clarity（daodao-f2e#781）。
+ */
 export interface IAnalyticsUser {
   id: string;
-  email?: string;
-  name?: string;
 }
 
 type AnalyticsPropertiesType = Record<string, string | number | boolean | undefined>;
@@ -237,33 +242,40 @@ class AnalyticsService {
     return sanitized;
   }
 
+  /**
+   * 舊版 App 曾把 email／name 設成 Firebase user property（daodao-f2e#781），
+   * Firebase 會把 user property 存在裝置上並附在之後每個事件，升級後要主動設成 null 才會清掉。
+   */
+  private clearLegacyFirebaseUserProperties(
+    firebaseAnalytics: NonNullable<ReturnType<AnalyticsService["getFirebaseAnalytics"]>>
+  ): void {
+    for (const key of LEGACY_PII_USER_PROPERTIES) {
+      firebaseAnalytics.setUserProperty(key, null);
+    }
+  }
+
   identify(user: IAnalyticsUser): void {
     if (!this.initialized) return;
 
     try {
-      // PostHog identify
+      // 只送內部 user id；呼叫端即使帶了其他欄位也不轉送（避免個資外流）
+      const userId = user.id;
+
+      // PostHog identify (no person properties)
       if (posthogClient) {
-        const properties: Record<string, string> = {};
-        if (user.email) properties.email = user.email;
-        if (user.name) properties.name = user.name;
-        posthogClient.identify(user.id, properties);
+        posthogClient.identify(userId);
       }
 
       // Firebase Analytics set user ID
       const firebaseAnalytics = this.getFirebaseAnalytics();
       if (firebaseAnalytics) {
-        firebaseAnalytics.setUserId(user.id);
-        if (user.email) {
-          firebaseAnalytics.setUserProperty("email", user.email);
-        }
-        if (user.name) {
-          firebaseAnalytics.setUserProperty("name", user.name);
-        }
+        firebaseAnalytics.setUserId(userId);
+        this.clearLegacyFirebaseUserProperties(firebaseAnalytics);
       }
 
       // Clarity set custom user ID
       if (this.clarityInitialized && Clarity) {
-        Clarity.setCustomUserId(user.id);
+        Clarity.setCustomUserId(userId);
       }
 
       if (__DEV__) {
@@ -289,6 +301,7 @@ class AnalyticsService {
       const firebaseAnalytics = this.getFirebaseAnalytics();
       if (firebaseAnalytics) {
         firebaseAnalytics.setUserId(null);
+        this.clearLegacyFirebaseUserProperties(firebaseAnalytics);
       }
 
       // Clarity doesn't have a reset method, but we can clear the custom user ID
