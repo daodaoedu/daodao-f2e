@@ -17,11 +17,8 @@ describe("spaceHref", () => {
     expect(spaceHref(eventCourse)).toBe("/cohorts/64");
   });
 
-  // #201：組織成員沒有 enrollment，學員頁會把他導回 /mine，所以改連管理端場次頁
-  it("sends an organization member to the lighthouse cohort dashboard", () => {
-    expect(spaceHref({ ...eventCourse, canManage: true })).toBe(
-      "/lighthouse/programs/7/cohorts/64/dashboard"
-    );
+  it("sends a cohort manager to the cohort home with manager context", () => {
+    expect(spaceHref({ ...eventCourse, canManage: true })).toBe("/cohorts/64?programId=7");
   });
 
   it("falls back to the learner page when a manageable card has no programId", () => {
