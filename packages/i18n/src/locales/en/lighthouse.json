@@ -203,6 +203,7 @@
   "template_complete_draft_message": "“{name}” was saved to the library as a draft. Edit it later to finish, then use it in cohort setup.",
   "template_create_another": "Create another",
   "template_view_mine": "View my templates",
+  "nav_helper": "Helper",
   "nav_archive": "Archive",
   "delete": "Delete",
   "saving": "Saving…",

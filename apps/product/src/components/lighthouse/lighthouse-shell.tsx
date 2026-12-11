@@ -12,6 +12,7 @@ import {
   Building2,
   ChevronLeft,
   ChevronRight,
+  CircleHelp,
   LayoutDashboard,
   RadioTower,
 } from "lucide-react";
@@ -160,6 +161,22 @@ function LighthouseShellContent({ children }: LighthouseShellProps) {
                 </li>
               );
             })}
+            <li>
+              <a
+                href="/guide"
+                target="_blank"
+                rel="noopener noreferrer"
+                aria-label={t("nav_helper")}
+                title={isSidebarCollapsed ? t("nav_helper") : undefined}
+                className={cn(
+                  "flex items-center gap-3 rounded-[12px] py-3 text-sm font-medium text-[#5A7B79] transition-colors hover:bg-[#F5FFFD] hover:text-[#0D3036] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-logo-cyan",
+                  isSidebarCollapsed ? "justify-center px-3" : "px-4"
+                )}
+              >
+                <CircleHelp className="size-[18px] shrink-0" aria-hidden="true" />
+                {!isSidebarCollapsed && <span className="truncate">{t("nav_helper")}</span>}
+              </a>
+            </li>
           </ul>
         </nav>
       </aside>
@@ -201,6 +218,16 @@ function LighthouseShellContent({ children }: LighthouseShellProps) {
                 </li>
               );
             })}
+            <li>
+              <a
+                href="/guide"
+                target="_blank"
+                rel="noopener noreferrer"
+                className="block rounded-full bg-[#EDF8F6] px-3.5 py-2 text-sm font-medium text-[#345E5B] focus-visible:outline-2 focus-visible:outline-logo-cyan"
+              >
+                {t("nav_helper")}
+              </a>
+            </li>
           </ul>
         </nav>
       </header>
