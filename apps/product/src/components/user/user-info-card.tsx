@@ -327,7 +327,7 @@ export function UserInfoCard({
 
       {publicEmail && (
         <a
-          href={`mailto:${encodeURIComponent(publicEmail).replace("%40", "@")}`}
+          href={`mailto:${encodeURIComponent(publicEmail).replaceAll("%40", "@")}`}
           className="mb-3 inline-flex max-w-full items-center gap-2 text-xs text-text-dark underline underline-offset-2"
         >
           <Mail aria-hidden="true" className="size-4 shrink-0" />
