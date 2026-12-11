@@ -272,9 +272,8 @@ jobs:
           else
             TURNSTILE_SITE_KEY="${{ vars.TURNSTILE_SITE_KEY_DEV }}"
           fi
-          if [ -n "$TURNSTILE_SITE_KEY" ] && ! grep -q '^NEXT_PUBLIC_TURNSTILE_SITE_KEY=' .env; then
-            printf '\nNEXT_PUBLIC_TURNSTILE_SITE_KEY=%s\n' "$TURNSTILE_SITE_KEY" >> .env
-          fi
+          # 與 managed 發布流程（blog-prod-publish.yml）共用同一支 script
+          TURNSTILE_SITE_KEY="$TURNSTILE_SITE_KEY" sh .github/scripts/append-turnstile-site-key.sh .env
 
           cp .env apps/website/.env
           cp .env apps/product/.env
@@ -471,9 +470,8 @@ jobs:
           else
             TURNSTILE_SITE_KEY="${{ vars.TURNSTILE_SITE_KEY_DEV }}"
           fi
-          if [ -n "$TURNSTILE_SITE_KEY" ] && ! grep -q '^NEXT_PUBLIC_TURNSTILE_SITE_KEY=' .env; then
-            printf '\nNEXT_PUBLIC_TURNSTILE_SITE_KEY=%s\n' "$TURNSTILE_SITE_KEY" >> .env
-          fi
+          # 與 managed 發布流程（blog-prod-publish.yml）共用同一支 script
+          TURNSTILE_SITE_KEY="$TURNSTILE_SITE_KEY" sh .github/scripts/append-turnstile-site-key.sh .env
 
           if [ "$BRANCH" = "dev" ] && [ -n "$LIGHTHOUSE_MCP_DEV_ORIGIN" ]; then
             if [[ ! "$LIGHTHOUSE_MCP_DEV_ORIGIN" =~ ^https://mcp-[a-z0-9-]+-dev\.daodao\.so$ ]]; then
