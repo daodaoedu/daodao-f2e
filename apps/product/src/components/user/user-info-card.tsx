@@ -10,11 +10,11 @@ import {
   useCurrentUser,
   useFollowStatus,
 } from "@daodao/api";
-import FacebookSvg from "@daodao/assets/images/social-icons/facebook-filled.svg";
 import GithubSvg from "@daodao/assets/images/social-icons/github.svg";
 import InstagramSvg from "@daodao/assets/images/social-icons/instagram-filled.svg";
 import LinkedInSvg from "@daodao/assets/images/social-icons/linkedin-filled.svg";
 import ThreadsSvg from "@daodao/assets/images/social-icons/threads-filled.svg";
+import XSvg from "@daodao/assets/images/social-icons/x-filled.svg";
 import { useTranslations } from "@daodao/i18n";
 import { useIsMobile } from "@daodao/shared";
 import { Avatar, AvatarFallback, AvatarImage } from "@daodao/ui/components/avatar";
@@ -39,12 +39,10 @@ import { getUserConnectionStatus, type UserConnectionStatus } from "./connection
  * 社群媒體連結物件
  */
 export interface ISocialLinks {
-  line?: string | null;
-  facebook?: string | null;
   instagram?: string | null;
   threads?: string | null;
+  x?: string | null;
   linkedin?: string | null;
-  discord?: string | null;
   website?: string | null;
   github?: string | null;
 }
@@ -56,11 +54,9 @@ const SOCIAL_PLATFORM_ORDER: SocialPlatformType[] = [
   SocialPlatform.website,
   SocialPlatform.github,
   SocialPlatform.threads,
-  SocialPlatform.facebook,
+  SocialPlatform.x,
   SocialPlatform.instagram,
   SocialPlatform.linkedin,
-  SocialPlatform.line,
-  SocialPlatform.discord,
 ];
 
 /**
@@ -69,7 +65,7 @@ const SOCIAL_PLATFORM_ORDER: SocialPlatformType[] = [
 const PLATFORMS_WITH_ICON: SocialPlatformType[] = [
   SocialPlatform.website,
   SocialPlatform.github,
-  SocialPlatform.facebook,
+  SocialPlatform.x,
   SocialPlatform.instagram,
   SocialPlatform.threads,
   SocialPlatform.linkedin,
@@ -80,12 +76,10 @@ const PLATFORMS_WITH_ICON: SocialPlatformType[] = [
  */
 const getPlatformDisplayName = (platform: SocialPlatformType, websiteLabel: string): string => {
   const displayNames: Record<SocialPlatformType, string> = {
-    [SocialPlatform.line]: "LINE",
-    [SocialPlatform.facebook]: "Facebook",
+    [SocialPlatform.x]: "X",
     [SocialPlatform.instagram]: "Instagram",
     [SocialPlatform.threads]: "Threads",
     [SocialPlatform.linkedin]: "LinkedIn",
-    [SocialPlatform.discord]: "Discord",
     [SocialPlatform.website]: websiteLabel,
     [SocialPlatform.github]: "GitHub",
   };
@@ -98,7 +92,7 @@ const getSocialIcon = (platform: SocialPlatformType) => {
   > = {
     [SocialPlatform.website]: Globe,
     [SocialPlatform.github]: GithubSvg,
-    [SocialPlatform.facebook]: FacebookSvg,
+    [SocialPlatform.x]: XSvg,
     [SocialPlatform.instagram]: InstagramSvg,
     [SocialPlatform.threads]: ThreadsSvg,
     [SocialPlatform.linkedin]: LinkedInSvg,
@@ -110,13 +104,14 @@ const getSocialIcon = (platform: SocialPlatformType) => {
 
 interface UserInfoCardProps {
   name: string;
+  professionalTitle?: string;
   customId?: string;
   location?: string;
   selfIntroduction?: string;
   photoURL?: string;
   socialLinks?: ISocialLinks;
   personalSlogan?: string;
-  connectionsCount?: number;
+  connectionsCount?: number | null;
   followersCount?: number;
   hideConnectionsCount?: boolean;
   recentPracticeCount?: number;
@@ -131,6 +126,7 @@ interface UserInfoCardProps {
  */
 export function UserInfoCard({
   name,
+  professionalTitle,
   customId,
   location,
   selfIntroduction,
@@ -315,6 +311,7 @@ export function UserInfoCard({
 
   // 是否顯示 Connect/Follow 按鈕（用 client-side hook 判斷，避免 SSR cookie 問題）
   const showConnectionButtons = clientIsAuthenticated && !clientIsOwnProfile;
+  const showConnectionsCount = !hideConnectionsCount && typeof connectionsCount === "number";
 
   const moreContent = (
     <>
@@ -413,6 +410,9 @@ export function UserInfoCard({
         <div className="flex-1">
           <div className="mb-3">
             <h2 className="text-[22px] font-medium mb-1 text-bg-dark truncate">{name}</h2>
+            {professionalTitle && (
+              <p className="text-sm text-text-dark mb-1 break-words">{professionalTitle}</p>
+            )}
             {customId && <p className="text-sm text-text-dark/60 mb-1">@{customId}</p>}
             {/* Headline (personalSlogan) - 未填寫時不顯示 */}
             {personalSlogan && <p className="text-sm text-text-dark mb-1">{personalSlogan}</p>}
@@ -425,16 +425,13 @@ export function UserInfoCard({
           </div>
 
           {/* Connections & Followers 數量 */}
-          {(connectionsCount !== undefined || followersCount !== undefined) && (
+          {(showConnectionsCount || followersCount !== undefined) && (
             <div className="flex items-center gap-4 mb-3 text-xs text-text-dark">
-              {connectionsCount !== undefined && (
+              {showConnectionsCount && (
                 <div className="flex items-center gap-1">
                   <Users className="size-3.5" />
                   <span>
-                    <span className="font-medium">
-                      {hideConnectionsCount ? "—" : connectionsCount}
-                    </span>{" "}
-                    Connections
+                    <span className="font-medium">{connectionsCount}</span> Connections
                   </span>
                 </div>
               )}

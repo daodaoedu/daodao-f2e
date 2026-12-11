@@ -1,7 +1,13 @@
 "use client";
 
 import { useTranslations } from "@daodao/i18n";
-import { FormControl, FormField, FormItem } from "@daodao/ui/components/form";
+import {
+  FormControl,
+  FormDescription,
+  FormField,
+  FormItem,
+  FormLabel,
+} from "@daodao/ui/components/form";
 import { cn } from "@daodao/ui/lib/utils";
 import type { UseFormReturn } from "react-hook-form";
 import type { PublicInfoFormValues } from "./schema";
@@ -20,25 +26,27 @@ function Toggle({
   disabled?: boolean;
 }) {
   return (
-    <button
-      type="button"
-      role="switch"
-      aria-checked={checked}
-      disabled={disabled}
-      onClick={() => onCheckedChange(!checked)}
-      className={cn(
-        "relative inline-flex h-6 w-11 shrink-0 rounded-full border-2 border-transparent transition-colors duration-200",
-        disabled ? "cursor-not-allowed opacity-50" : "cursor-pointer",
-        checked ? "bg-logo-cyan" : "bg-[#D4E8E6]"
-      )}
-    >
-      <span
+    <FormControl>
+      <button
+        type="button"
+        role="switch"
+        aria-checked={checked}
+        disabled={disabled}
+        onClick={() => onCheckedChange(!checked)}
         className={cn(
-          "pointer-events-none inline-block h-5 w-5 rounded-full bg-white shadow-sm transition-transform duration-200",
-          checked ? "translate-x-5" : "translate-x-0"
+          "relative inline-flex h-6 w-11 shrink-0 rounded-full border-2 border-transparent transition-colors duration-200",
+          disabled ? "cursor-not-allowed opacity-50" : "cursor-pointer",
+          checked ? "bg-logo-cyan" : "bg-[#D4E8E6]"
         )}
-      />
-    </button>
+      >
+        <span
+          className={cn(
+            "pointer-events-none inline-block h-5 w-5 rounded-full bg-white shadow-sm transition-transform duration-200",
+            checked ? "translate-x-5" : "translate-x-0"
+          )}
+        />
+      </button>
+    </FormControl>
   );
 }
 
@@ -54,16 +62,14 @@ export const PrivacySection = ({ form }: IPrivacySectionProps) => {
           <FormItem>
             <div className="flex items-center gap-3 px-4 py-4">
               <div className="flex-1">
-                <p className="text-sm font-medium text-text-dark">
+                <FormLabel className="text-sm font-medium text-text-dark">
                   {t("public_info_hide_connections")}
-                </p>
-                <p className="text-xs text-[#9FB5B8] mt-0.5 leading-relaxed">
+                </FormLabel>
+                <FormDescription className="text-xs text-[#9FB5B8] mt-0.5 leading-relaxed">
                   {t("public_info_hide_connections_desc")}
-                </p>
+                </FormDescription>
               </div>
-              <FormControl>
-                <Toggle checked={field.value ?? false} onCheckedChange={field.onChange} />
-              </FormControl>
+              <Toggle checked={field.value ?? false} onCheckedChange={field.onChange} />
             </div>
           </FormItem>
         )}

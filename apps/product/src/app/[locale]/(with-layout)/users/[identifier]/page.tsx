@@ -166,6 +166,9 @@ export default async function UserProfilePage({
       {/* 用戶個人資訊卡片 */}
       <UserInfoCard
         name={userData.name || t("unnamed_user")}
+        professionalTitle={
+          profileData?.professionalTitle ?? userData.professionalTitle ?? undefined
+        }
         customId={userData.customId || undefined}
         location={
           (locale === "en" ? userData.locationNameEn : userData.locationNameZh) || undefined

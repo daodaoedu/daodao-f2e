@@ -1,6 +1,12 @@
 "use client";
 
-import { useCities, useCurrentUser, useMutate, useUserMutations } from "@daodao/api";
+import {
+  type UpdateUserFormDataRequest,
+  useCities,
+  useCurrentUser,
+  useMutate,
+  useUserMutations,
+} from "@daodao/api";
 import { useLocale, useTranslations } from "@daodao/i18n";
 import { Button } from "@daodao/ui/components/button";
 import { Form } from "@daodao/ui/components/form";
@@ -41,18 +47,17 @@ export const PublicInfoForm = () => {
     defaultValues: {
       photoURL: "",
       name: "",
+      professionalTitle: "",
       customId: "",
       country: "",
       location: "",
       personalSlogan: "",
       selfIntroduction: "",
       personalUrl: "",
-      facebook: "",
+      x: "",
       instagram: "",
       linkedin: "",
       github: "",
-      discord: "",
-      line: "",
       threads: "",
       hideConnectionsCount: false,
     },
@@ -80,89 +85,28 @@ export const PublicInfoForm = () => {
       form.reset({
         photoURL: user.photoURL || "",
         name: user.name || "",
+        professionalTitle: user.professionalTitle ?? "",
         customId: user.customId || "",
         country: countryCode,
         location: user.location || "",
         personalSlogan: user.personalSlogan || "",
         selfIntroduction: user.selfIntroduction || "",
         personalUrl: contactList?.website || "",
-        facebook: contactList?.facebook || "",
+        x: contactList?.x ?? "",
         instagram: contactList?.instagram || "",
         linkedin: contactList?.linkedin || "",
         github: contactList?.github || "",
-        discord: contactList?.discord || "",
-        line: contactList?.line || "",
         threads: contactList?.threads || "",
-        hideConnectionsCount:
-          (user as { hideConnectionsCount?: boolean }).hideConnectionsCount ?? false,
+        hideConnectionsCount: user.hideConnectionsCount ?? false,
       });
     }
   }, [userData, citiesData, form.reset]);
 
-  const handleSubmit = async (values: PublicInfoFormValues) => {
+  const savePublicInfo = async (updateData: UpdateUserFormDataRequest, photo?: File) => {
     setIsSubmitting(true);
 
     try {
-      // 準備 API 請求資料
-      const updateData: {
-        name?: string;
-        customId?: string;
-        location?: string;
-        personalSlogan?: string;
-        selfIntroduction?: string;
-        hideConnectionsCount?: boolean;
-        contactList?: {
-          facebook?: string;
-          instagram?: string;
-          linkedin?: string;
-          discord?: string;
-          github?: string;
-          website?: string;
-          line?: string;
-          threads?: string;
-        };
-      } = {};
-
-      // 更新基本資訊
-      if (values.name) {
-        updateData.name = values.name;
-      }
-
-      // 更新 customId（如果改變了）
-      const currentCustomId = userData?.data?.customId || "";
-      if (values.customId && values.customId !== currentCustomId) {
-        updateData.customId = values.customId;
-      }
-
-      if (values.location) {
-        updateData.location = values.location;
-      }
-
-      if (values.personalSlogan) {
-        updateData.personalSlogan = values.personalSlogan;
-      }
-
-      if (values.selfIntroduction) {
-        updateData.selfIntroduction = values.selfIntroduction;
-      }
-
-      // 更新隱私設定
-      updateData.hideConnectionsCount = values.hideConnectionsCount ?? false;
-
-      // 更新社群連結（使用空字串以便後端清空欄位）
-      updateData.contactList = {
-        facebook: values.facebook,
-        instagram: values.instagram,
-        linkedin: values.linkedin,
-        discord: values.discord,
-        github: values.github,
-        website: values.personalUrl,
-        line: values.line,
-        threads: values.threads,
-      };
-
-      // 調用 FormData API 更新用戶資訊（包含圖片上傳）
-      await updateCurrentUserWithFormData(updateData, avatarFile || undefined);
+      await updateCurrentUserWithFormData(updateData, photo);
 
       // 刷新用戶資料
       await mutate(["/api/v1/users/me"] as const);
@@ -191,6 +135,7 @@ export const PublicInfoForm = () => {
               // 將錯誤設置到對應的表單欄位
               const formFieldMap: Record<string, keyof PublicInfoFormValues> = {
                 name: "name",
+                professionalTitle: "professionalTitle",
                 photoURL: "photoURL",
                 location: "location",
                 personalSlogan: "personalSlogan",
@@ -225,6 +170,39 @@ export const PublicInfoForm = () => {
     }
   };
 
+  const handleSubmit = (values: PublicInfoFormValues) => {
+    const currentUser = userData?.data;
+    const updateData: UpdateUserFormDataRequest = {
+      name: values.name,
+      location: values.location || undefined,
+      personalSlogan: values.personalSlogan,
+      selfIntroduction: values.selfIntroduction || undefined,
+      hideConnectionsCount: values.hideConnectionsCount ?? false,
+      // 使用空字串清空社群連結
+      contactList: {
+        x: values.x,
+        instagram: values.instagram,
+        linkedin: values.linkedin,
+        github: values.github,
+        website: values.personalUrl,
+        threads: values.threads,
+      },
+    };
+
+    if (values.professionalTitle !== (currentUser?.professionalTitle ?? "")) {
+      updateData.professionalTitle = values.professionalTitle;
+    }
+    if (values.customId && values.customId !== currentUser?.customId) {
+      updateData.customId = values.customId;
+    }
+
+    return savePublicInfo(updateData, avatarFile ?? undefined);
+  };
+
+  const { dirtyFields } = form.formState;
+  const onlyPrivacyChanged =
+    !avatarFile && dirtyFields.hideConnectionsCount && Object.keys(dirtyFields).length === 1;
+
   useNavigationBlockerEffect(form.formState.isDirty);
 
   // 載入中狀態
@@ -247,7 +225,18 @@ export const PublicInfoForm = () => {
 
   return (
     <Form {...form}>
-      <form onSubmit={form.handleSubmit(handleSubmit)} className="space-y-6">
+      <form
+        noValidate={onlyPrivacyChanged}
+        onSubmit={(event) => {
+          if (onlyPrivacyChanged) {
+            event.preventDefault();
+            void savePublicInfo({ hideConnectionsCount: form.getValues("hideConnectionsCount") });
+            return;
+          }
+          void form.handleSubmit(handleSubmit)(event);
+        }}
+        className="space-y-6"
+      >
         <AvatarUploadSection
           form={form}
           avatarFile={avatarFile}

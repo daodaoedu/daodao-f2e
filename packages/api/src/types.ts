@@ -43735,6 +43735,10 @@ export interface paths {
                         professionalField?: string;
                         /** @description 個人標語 */
                         personalSlogan?: string;
+                        /** @description 專業稱謂（傳空字串清空） */
+                        professionalTitle?: string;
+                        /** @description 是否在公開個人檔案隱藏連結數 */
+                        hideConnectionsCount?: boolean;
                         /** @description 資訊來源 */
                         referralSource?: string;
                         /** @description 自訂 ID */
@@ -44911,6 +44915,7 @@ export interface paths {
                                 customId: string | null;
                                 photoURL: string | null;
                                 headline: string | null;
+                                professionalTitle: string | null;
                                 educationStage: string | null;
                                 recentPracticeCount: number;
                                 commonCirclesCount: number | null;
@@ -44922,6 +44927,7 @@ export interface paths {
                                     line: string | null;
                                     facebook: string | null;
                                     threads: string | null;
+                                    x: string | null;
                                     linkedin: string | null;
                                     github: string | null;
                                     website: string | null;
@@ -56003,6 +56009,11 @@ export interface components {
              */
             threads?: string;
             /**
+             * @description X 個人檔案網址（傳空字串清空）
+             * @example https://x.com/john_doe
+             */
+            x?: string | "";
+            /**
              * @description LinkedIn 個人檔案網址或用戶名（傳空字串清空）
              * @example john-doe-123456
              */
@@ -56430,6 +56441,11 @@ export interface components {
              */
             personalSlogan?: string;
             /**
+             * @description 公開顯示的專業稱謂（傳空字串清空）
+             * @example 職涯諮詢師
+             */
+            professionalTitle?: string;
+            /**
              * @description 資訊來源 (如何得知島島阿學)
              * @example instagram
              * @example instagram
@@ -56658,6 +56674,8 @@ export interface components {
                 facebook: string | null;
                 /** @description Threads 帳號 */
                 threads: string | null;
+                /** @description X 個人檔案網址 */
+                x: string | null;
                 /** @description LinkedIn 個人檔案網址或用戶名 */
                 linkedin: string | null;
                 /**
@@ -56699,6 +56717,16 @@ export interface components {
              * @example 終身學習者,熱愛程式設計與教育
              */
             personalSlogan: string | null;
+            /**
+             * @description 公開顯示的專業稱謂
+             * @example 職涯諮詢師
+             */
+            professionalTitle: string | null;
+            /**
+             * @description 是否在公開個人檔案隱藏連結數
+             * @example false
+             */
+            hideConnectionsCount: boolean;
             /**
              * @description 資訊來源
              * @example instagram
