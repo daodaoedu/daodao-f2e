@@ -158,6 +158,7 @@ function normalizeRedirectLocation(request: NextRequest, response: NextResponse)
 }
 
 export default async function middleware(request: NextRequest) {
+  if (request.nextUrl.pathname === "/guide") return NextResponse.next();
   const { pathname } = request.nextUrl;
   if (pathname === "/zh-TW/dev/practice-expectations" && getEnv("NODE_ENV") === "development") {
     return NextResponse.next();
@@ -298,7 +299,7 @@ export default async function middleware(request: NextRequest) {
 
 export const config = {
   // Match all pathnames except for
-  // - … if they start with `/api`, `/trpc`, `/_next` or `/_vercel`
-  // - … the ones containing a dot (e.g. `favicon.ico`)
+  // - . if they start with `/api`, `/trpc`, `/_next` or `/_vercel`
+  // - . the ones containing a dot (e.g. `favicon.ico`)
   matcher: "/((?!api|trpc|_next|_vercel|.*\\..*).*)",
 };
