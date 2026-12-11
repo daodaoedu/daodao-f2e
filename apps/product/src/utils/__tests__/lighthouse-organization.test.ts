@@ -48,6 +48,14 @@ describe("lighthouseOrganizationHref", () => {
       lighthouseOrganizationHref("/lighthouse/programs?edit=64&organizationId=2#cohort-64", 4)
     ).toBe("/lighthouse/o/4/programs?edit=64#cohort-64");
   });
+  it("keeps sample tabs in the current organization", () => {
+    expect(lighthouseOrganizationHref("/lighthouse/sample?view=focus", 4)).toBe(
+      "/lighthouse/o/4/sample?view=focus"
+    );
+    expect(lighthouseOrganizationHref("/en/lighthouse/o/2/sample?view=feed", 4)).toBe(
+      "/en/lighthouse/o/4/sample?view=feed"
+    );
+  });
   it("leaves the organization unspecified until the selection is ready", () => {
     expect(lighthouseOrganizationHref("/lighthouse", undefined)).toBe("/lighthouse");
   });

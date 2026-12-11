@@ -7,8 +7,14 @@ import {
 import { useTranslations } from "@daodao/i18n";
 import { Button } from "@daodao/ui/components/button";
 import { CustomLink } from "@daodao/ui/components/custom-link";
-import { ArrowUpRight, Pencil, RadioTower } from "lucide-react";
+import { ArrowUpRight, Pencil } from "lucide-react";
+import {
+  LighthouseDemoVisibilitySwitch,
+  useLighthouseDemoVisible,
+} from "./lighthouse-demo-visibility";
 import { useLighthouseOrganization } from "./lighthouse-organization-context";
+import { LighthouseOverviewEmpty } from "./lighthouse-overview-empty";
+import { lighthouseSampleHref } from "./lighthouse-sample-paths";
 
 const STATUS_STYLES: Record<LighthouseOrganizationCohortType["status"], string> = {
   published: "text-[#0D7773]",
@@ -87,8 +93,14 @@ function formatOverviewDate(value: string): string {
 export function LighthouseOverview() {
   const { href, organization } = useLighthouseOrganization();
   const t = useTranslations("lighthouse");
-  const organizationId = organization?.id;
-  const { cohorts: allCohorts, isLoading } = useLighthouseOrganizationCohorts(organizationId);
+  const showDemo = useLighthouseDemoVisible();
+  const {
+    cohorts: allCohorts,
+    error,
+    validationError,
+    isLoading,
+  } = useLighthouseOrganizationCohorts(organization?.id);
+  const loadFailed = error || validationError;
   // 封存中的場次改由「封存」頁列出（FR-ARC-04 主要列表需排除封存項目）
   const cohorts = allCohorts?.filter((cohort) => cohort.status !== "archived");
 
@@ -108,17 +120,31 @@ export function LighthouseOverview() {
         </div>
       </header>
       {isLoading && <p className="mt-6 text-sm text-[#5A7B79]">{t("loading")}</p>}
-      {!isLoading && !cohorts?.length && (
-        <div className="mt-6 rounded-3xl border border-dashed border-[#B9DCD8] px-6 py-14 text-center">
-          <RadioTower className="mx-auto size-8 text-[#0D7773]" aria-hidden="true" />
-          <p className="mt-4 font-semibold">{t("overview_empty")}</p>
-        </div>
+      {!isLoading && loadFailed && (
+        <output className="mt-6 block text-sm text-muted-foreground">
+          {t("sample_overview_load_error")}
+        </output>
       )}
-      <div className="mt-8 grid gap-4 lg:grid-cols-2">
-        {cohorts?.map((cohort) => (
-          <CohortCard key={cohort.id} cohort={cohort} />
-        ))}
-      </div>
+      {!isLoading && !loadFailed && cohorts?.length === 0 && (
+        <LighthouseOverviewEmpty showDemo={showDemo} />
+      )}
+      {cohorts && cohorts.length > 0 && (
+        <>
+          <div className="mt-8 grid gap-4 lg:grid-cols-2">
+            {cohorts.map((cohort) => (
+              <CohortCard key={cohort.id} cohort={cohort} />
+            ))}
+          </div>
+          <div className="mt-6 flex flex-wrap items-center justify-end gap-3">
+            {showDemo && (
+              <Button asChild variant="outline" size="sm">
+                <CustomLink href={href(lighthouseSampleHref())}>{t("sample_open")}</CustomLink>
+              </Button>
+            )}
+            <LighthouseDemoVisibilitySwitch />
+          </div>
+        </>
+      )}
     </div>
   );
 }
