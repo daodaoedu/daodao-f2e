@@ -480,6 +480,18 @@ jobs:
           cp .env apps/website/.env
           cp .env apps/product/.env
 
+      - name: Configure dev Lighthouse MCP origin
+        if: env.BRANCH_NAME == 'dev' && vars.LIGHTHOUSE_MCP_DEV_ORIGIN != ''
+        env:
+          LIGHTHOUSE_MCP_DEV_ORIGIN: ${{ vars.LIGHTHOUSE_MCP_DEV_ORIGIN }}
+        run: |
+          if [[ ! "$LIGHTHOUSE_MCP_DEV_ORIGIN" =~ ^https://mcp-[a-z0-9-]+-dev\.daodao\.so$ ]]; then
+            echo "Invalid LIGHTHOUSE_MCP_DEV_ORIGIN" >&2
+            exit 1
+          fi
+          printf '\nNEXT_PUBLIC_LIGHTHOUSE_MCP_ORIGIN=%s\n' "$LIGHTHOUSE_MCP_DEV_ORIGIN" >> .env
+          cp .env apps/product/.env
+
       - name: Install dependencies and build
         run: |
           pnpm install --frozen-lockfile
