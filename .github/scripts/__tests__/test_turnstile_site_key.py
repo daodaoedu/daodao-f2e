@@ -23,8 +23,10 @@ import yaml
 ROOT = Path(__file__).resolve().parents[3]
 SCRIPT = ROOT / ".github/scripts/append-turnstile-site-key.sh"
 WORKFLOWS = ROOT / ".github/workflows"
-PROD_KEY = "0x4AAAAAAAprodKey_-1"
-DEV_KEY = "0x4AAAAAAAdevKey_-2"
+# Obviously fake, low-entropy values (real site keys are public anyway) so secret
+# scanners do not flag the fixtures.
+PROD_KEY = "fake-prod-site-key_1"
+DEV_KEY = "fake-dev-site-key_2"
 
 SPEC = importlib.util.spec_from_file_location(
     "prepare_dev_turnstile",
