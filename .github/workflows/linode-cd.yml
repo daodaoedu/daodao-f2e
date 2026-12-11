@@ -267,13 +267,16 @@ jobs:
           fi
 
           # Turnstile site key 是公開值，放 repo variables TURNSTILE_SITE_KEY_PROD／_DEV，不塞進 ENV_* secret
+          # 非 main 建置的 action-maker 要打 preview worker（worker-dev），正式 worker 的 Origin 白名單不收 dev／feat
           if [ "$BRANCH" = "main" ]; then
             TURNSTILE_SITE_KEY="${{ vars.TURNSTILE_SITE_KEY_PROD }}"
+            WORKER_URL=""
           else
             TURNSTILE_SITE_KEY="${{ vars.TURNSTILE_SITE_KEY_DEV }}"
+            WORKER_URL="https://worker-dev.daodao.so"
           fi
           # 與 managed 發布流程（blog-prod-publish.yml）共用同一支 script
-          TURNSTILE_SITE_KEY="$TURNSTILE_SITE_KEY" sh .github/scripts/append-turnstile-site-key.sh .env
+          TURNSTILE_SITE_KEY="$TURNSTILE_SITE_KEY" WORKER_URL="$WORKER_URL" sh .github/scripts/append-turnstile-site-key.sh .env
 
           cp .env apps/website/.env
           cp .env apps/product/.env
@@ -463,13 +466,16 @@ jobs:
           fi
 
           # Turnstile site key 是公開值，放 repo variables TURNSTILE_SITE_KEY_PROD／_DEV，不塞進 ENV_* secret
+          # 非 main 建置的 action-maker 要打 preview worker（worker-dev），正式 worker 的 Origin 白名單不收 dev／feat
           if [ "$BRANCH" = "main" ]; then
             TURNSTILE_SITE_KEY="${{ vars.TURNSTILE_SITE_KEY_PROD }}"
+            WORKER_URL=""
           else
             TURNSTILE_SITE_KEY="${{ vars.TURNSTILE_SITE_KEY_DEV }}"
+            WORKER_URL="https://worker-dev.daodao.so"
           fi
           # 與 managed 發布流程（blog-prod-publish.yml）共用同一支 script
-          TURNSTILE_SITE_KEY="$TURNSTILE_SITE_KEY" sh .github/scripts/append-turnstile-site-key.sh .env
+          TURNSTILE_SITE_KEY="$TURNSTILE_SITE_KEY" WORKER_URL="$WORKER_URL" sh .github/scripts/append-turnstile-site-key.sh .env
 
           cp .env apps/website/.env
           cp .env apps/product/.env

@@ -20,6 +20,8 @@ PUBLIC_ENV = {
     "NEXT_PUBLIC_WEBSITE_URL": "https://dev.daodao.so",
     "NEXT_PUBLIC_PRODUCT_URL": "https://app-dev.daodao.so",
     "NEXT_PUBLIC_API_URL": "https://server-dev.daodao.so",
+    # action-maker must call the preview worker; the production worker rejects dev Origins.
+    "NEXT_PUBLIC_WORKER_URL": "https://worker-dev.daodao.so",
     "NEXT_PUBLIC_BLOG_SOURCE_CONTEXT_TTL_SECONDS": "2592000",
     "NEXT_PUBLIC_BLOG_SOURCE_CONTEXT_DOMAIN": "daodao.so",
     "NEXT_PUBLIC_BLOG_SOURCE_CONTEXT_COOKIE": "daodao_blog_context_dev",
