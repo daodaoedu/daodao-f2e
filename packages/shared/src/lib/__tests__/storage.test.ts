@@ -14,6 +14,8 @@ const expectedStorageKeys: Record<keyof typeof StorageEnum, string> = {
   RegistrationFlow: "_registrationflow",
   PwaInstallDismissedAt: "_pwainstalldismissedat",
   LighthouseSidebarCollapsed: "_lighthousesidebarcollapsed",
+  LighthouseSampleTemplatesCollapsed: "_lighthousesampletemplatescollapsed",
+  LighthouseDemoHidden: "_lighthousedemohidden",
   ChatPinBannerDismissed: "_chatpinbannerdismissed",
   PracticeExpectationHintSeen: "_practiceexpectationhintseen",
 };

@@ -1,5 +1,6 @@
 import { setRequestLocale } from "@daodao/i18n/server";
 import { LighthouseShell } from "@/components/lighthouse";
+import { LighthouseDemoVisibilityProvider } from "@/components/lighthouse/lighthouse-demo-visibility";
 
 export default async function LighthouseLayout({
   children,
@@ -7,5 +8,9 @@ export default async function LighthouseLayout({
 }: LayoutProps<"/[locale]/lighthouse">) {
   const { locale } = await params;
   setRequestLocale(locale);
-  return <LighthouseShell>{children}</LighthouseShell>;
+  return (
+    <LighthouseShell>
+      <LighthouseDemoVisibilityProvider>{children}</LighthouseDemoVisibilityProvider>
+    </LighthouseShell>
+  );
 }
