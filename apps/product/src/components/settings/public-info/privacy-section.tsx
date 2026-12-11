@@ -7,7 +7,9 @@ import {
   FormField,
   FormItem,
   FormLabel,
+  FormMessage,
 } from "@daodao/ui/components/form";
+import { Input } from "@daodao/ui/components/input";
 import { Switch } from "@daodao/ui/components/switch";
 import type { UseFormReturn } from "react-hook-form";
 import type { PublicInfoFormValues } from "./schema";
@@ -15,6 +17,8 @@ import type { PublicInfoFormValues } from "./schema";
 interface IPrivacySectionProps {
   form: UseFormReturn<PublicInfoFormValues>;
   disabled: boolean;
+  supportsContactEmail: boolean;
+  canUpdateEmailVisibility: boolean;
 }
 
 const privacyFields = [
@@ -30,11 +34,43 @@ const privacyFields = [
   },
 ] as const;
 
-export const PrivacySection = ({ form, disabled }: IPrivacySectionProps) => {
+export const PrivacySection = ({
+  form,
+  disabled,
+  supportsContactEmail,
+  canUpdateEmailVisibility,
+}: IPrivacySectionProps) => {
   const t = useTranslations("app_product");
 
   return (
     <div className="bg-white rounded-xl overflow-hidden divide-y divide-[#E4EAE9]">
+      <FormField
+        control={form.control}
+        name="contactEmail"
+        render={({ field }) => (
+          <FormItem className="px-4 py-4">
+            <FormLabel className="text-sm font-medium text-text-dark">
+              {t("public_info_contact_email_label")}
+            </FormLabel>
+            <FormControl>
+              <Input
+                {...field}
+                type="email"
+                autoComplete="off"
+                disabled={disabled || !supportsContactEmail}
+              />
+            </FormControl>
+            <FormDescription>
+              {t(
+                supportsContactEmail
+                  ? "public_info_contact_email_desc"
+                  : "public_info_contact_email_unavailable"
+              )}
+            </FormDescription>
+            <FormMessage />
+          </FormItem>
+        )}
+      />
       {privacyFields.map(({ name, label, description }) => (
         <FormField
           key={name}
@@ -54,7 +90,7 @@ export const PrivacySection = ({ form, disabled }: IPrivacySectionProps) => {
                     type="button"
                     checked={field.value ?? false}
                     onCheckedChange={field.onChange}
-                    disabled={disabled}
+                    disabled={disabled || (name === "isEmailPublic" && !canUpdateEmailVisibility)}
                     className="data-[state=checked]:bg-logo-cyan data-[state=unchecked]:bg-[#D4E8E6]"
                   />
                 </FormControl>

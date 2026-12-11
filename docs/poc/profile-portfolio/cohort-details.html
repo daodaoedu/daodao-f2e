@@ -1,0 +1,95 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="theme-color" content="#F3FCFC" />
+    <title>Career clarity circle · Dao Dao</title>
+    <style>
+      :root { font-family: "Noto Sans TC", ui-sans-serif, system-ui, sans-serif; color: #295e5c; background: #f3fcfc; font-synthesis: none; text-rendering: optimizeLegibility; --primary: #16b9b3; --dark: #295e5c; --muted: #536166; --line: #e4eae9; --pale: #eef9f9; --white: #fff; --orange: #ffa10e; --orange-pale: #f5f0e9; }
+      * { box-sizing: border-box; }
+      body { margin: 0; min-width: 320px; font-size: 15px; line-height: 1.55; }
+      a { color: inherit; text-decoration: none; }
+      button { font: inherit; }
+      .topbar { height: 64px; display: flex; align-items: center; background: var(--white); border-bottom: 1px solid var(--line); }
+      .topbar-inner { width: min(960px, calc(100% - 48px)); margin: auto; display: flex; align-items: center; justify-content: space-between; gap: 16px; }
+      .brand img { display: block; height: 31px; width: auto; }
+      .language-toggle { height: 32px; padding: 0 12px; border: 1px solid #dbdbdb; border-radius: 999px; background: var(--white); color: var(--dark); cursor: pointer; }
+      main { width: min(960px, calc(100% - 48px)); margin: 34px auto 56px; }
+      .back { display: inline-flex; align-items: center; gap: 8px; color: var(--muted); font-size: 14px; margin-bottom: 18px; }
+      .back:hover { color: var(--primary); }
+      .hero, .card { border: 1px solid var(--line); border-radius: 18px; background: var(--white); box-shadow: 0 1px 3px rgb(0 0 0 / 7%); }
+      .hero { position: relative; overflow: hidden; padding: 34px; background: linear-gradient(120deg, #fff 42%, #eef9f9 100%); }
+      .hero::after { content: ""; position: absolute; width: 300px; height: 170px; right: -40px; bottom: -110px; border-radius: 50%; background: rgb(22 185 179 / 11%); }
+      .eyebrow { color: #718784; font-size: 12px; font-weight: 700; letter-spacing: .5px; }
+      .status { display: inline-flex; align-items: center; gap: 7px; padding: 4px 10px; border-radius: 999px; background: var(--orange-pale); color: #9a6948; font-size: 13px; font-weight: 600; }
+      .status::before { content: ""; width: 7px; height: 7px; border-radius: 50%; background: var(--orange); }
+      .hero-top { display: flex; align-items: center; justify-content: space-between; gap: 14px; }
+      h1 { margin: 18px 0 8px; color: var(--dark); font-size: clamp(27px, 4vw, 36px); line-height: 1.25; letter-spacing: -.5px; }
+      .lead { max-width: 660px; margin: 0; color: var(--muted); font-size: 17px; line-height: 1.65; }
+      .facts { display: flex; gap: 10px; flex-wrap: wrap; margin-top: 23px; }
+      .fact { padding: 7px 11px; border-radius: 9px; background: var(--white); border: 1px solid var(--line); color: #486b68; font-size: 13px; }
+      .date-fact { font-size: 11px; }
+      .content-grid { display: grid; grid-template-columns: minmax(0, 1.5fr) minmax(250px, .8fr); gap: 18px; align-items: start; margin-top: 18px; }
+      .card { padding: 24px; }
+      h2 { margin: 0 0 12px; color: #829793; font-size: 16px; line-height: 1.4; }
+      h3 { margin: 0; color: var(--dark); font-size: 15px; }
+      .card p { margin: 0; color: var(--muted); }
+      .session-list { display: grid; gap: 14px; margin-top: 18px; }
+      .session { display: flex; gap: 12px; align-items: flex-start; padding-top: 14px; border-top: 1px solid #edf2f1; }
+      .week { flex: 0 0 auto; min-width: 72px; padding: 5px 8px; border-radius: 8px; background: var(--pale); color: #487b77; text-align: center; font-size: 12px; font-weight: 700; }
+      .session p { margin-top: 4px; font-size: 13px; }
+      .side-label { display: block; margin: 14px 0 4px; color: #829390; font-size: 12px; }
+      .side-value { color: var(--dark); font-weight: 600; }
+      .date-value { font-size: 13px; }
+      .disabled-cta { width: 100%; height: 40px; margin-top: 20px; border: 0; border-radius: 999px; background: var(--orange); color: #0d3036; opacity: .62; cursor: not-allowed; font-weight: 600; }
+      .note { margin-top: 12px !important; font-size: 12px; }
+      @media (max-width: 700px) { .topbar-inner, main { width: calc(100% - 28px); } main { margin-top: 20px; } .hero, .card { padding: 20px; } .content-grid { grid-template-columns: 1fr; gap: 12px; } .lead { font-size: 15px; } }
+    </style>
+  </head>
+  <body>
+    <header class="topbar"><div class="topbar-inner"><a class="brand" href="./index.html#overview" aria-label="Dao Dao home"><img src="./logo.svg" alt="島島阿學" /></a><button id="language-toggle" class="language-toggle" type="button" aria-label="Switch language to Traditional Chinese">繁中</button></div></header>
+    <main>
+      <a class="back" href="./index.html#overview"><span aria-hidden="true">←</span><span data-en="Back to Alex’s profile" data-zh="返回 Alex 的個人檔案">Back to Alex’s profile</span></a>
+      <section class="hero">
+        <div class="hero-top"><span class="eyebrow" data-en="DEMO COHORT" data-zh="示意共學活動">DEMO COHORT</span><span class="status" data-en="Starting soon" data-zh="即將開始">Starting soon</span></div>
+        <h1 data-en="Career clarity circle" data-zh="職涯方向共學團">Career clarity circle</h1>
+        <p class="lead" data-en="A small-group cohort to explore career transitions through reflection, peer conversation, and practical experiments." data-zh="透過反思、同儕交流與實際嘗試，探索職涯轉換的共學團體。">A small-group cohort to explore career transitions through reflection, peer conversation, and practical experiments.</p>
+        <div class="facts"><span class="fact" data-en="Starts in 5 days" data-zh="5 天後開始">Starts in 5 days</span><span class="fact date-fact" data-en="Nov 20 – Dec 17, 2026" data-zh="2026/11/20–12/17">Nov 20 – Dec 17, 2026</span><span class="fact" data-en="Small group · online" data-zh="線上小團體">Small group · online</span></div>
+      </section>
+      <div class="content-grid">
+        <section class="card">
+          <h2 data-en="What you’ll explore" data-zh="共學內容">What you’ll explore</h2>
+          <p data-en="A guided space for people considering a career shift or wanting more clarity about their next step. Each week combines reflection with a small action to try in real life." data-zh="為正在考慮轉職，或希望更清楚下一步的人，提供有引導的共學空間。每週透過反思，找出一個能在生活中實際嘗試的小行動。">A guided space for people considering a career shift or wanting more clarity about their next step. Each week combines reflection with a small action to try in real life.</p>
+          <div class="session-list">
+            <article class="session"><span class="week" data-en="Week 1" data-zh="第 1 週">Week 1</span><div><h3 data-en="Notice what matters" data-zh="看見在意的事">Notice what matters</h3><p data-en="Surface values, strengths, and questions to explore." data-zh="整理重視的價值、優勢與想探索的問題。">Surface values, strengths, and questions to explore.</p></div></article>
+            <article class="session"><span class="week" data-en="Week 2" data-zh="第 2 週">Week 2</span><div><h3 data-en="Explore possible directions" data-zh="探索可能方向">Explore possible directions</h3><p data-en="Compare options and learn from peer perspectives." data-zh="比較不同選項，從同儕觀點中獲得啟發。">Compare options and learn from peer perspectives.</p></div></article>
+            <article class="session"><span class="week" data-en="Week 3–4" data-zh="第 3–4 週">Week 3–4</span><div><h3 data-en="Try a next step" data-zh="嘗試下一步">Try a next step</h3><p data-en="Choose a small experiment and reflect on what you learn." data-zh="選擇一個小實驗，並回顧過程中的發現。">Choose a small experiment and reflect on what you learn.</p></div></article>
+          </div>
+        </section>
+        <aside class="card">
+          <h2 data-en="Cohort details" data-zh="活動資訊">Cohort details</h2>
+          <span class="side-label" data-en="Facilitator" data-zh="帶領者">Facilitator</span><div class="side-value">Alex Lin</div>
+          <span class="side-label" data-en="Format" data-zh="形式">Format</span><div class="side-value" data-en="Online · small group" data-zh="線上・小團體">Online · small group</div>
+          <span class="side-label" data-en="Start" data-zh="開始時間">Start</span><div class="side-value date-value" data-en="Nov 20, 2026 · demo date" data-zh="2026/11/20・示意日期">Nov 20, 2026 · demo date</div>
+          <span class="side-label" data-en="Group size" data-zh="團體規模">Group size</span><div class="side-value" data-en="Small, guided peer group" data-zh="小型引導式同儕團體">Small, guided peer group</div>
+          <button class="disabled-cta" type="button" disabled aria-disabled="true" data-en="Registration coming soon" data-zh="即將開放報名">Registration coming soon</button>
+          <p class="note" data-en="This is illustrative demo content. Registration isn’t available in this preview." data-zh="此為示意內容，目前預覽版尚未開放報名。">This is illustrative demo content. Registration isn’t available in this preview.</p>
+        </aside>
+      </div>
+    </main>
+    <script>
+      const toggle = document.getElementById("language-toggle");
+      function applyLanguage(language) {
+        const zh = language === "zh-TW";
+        document.documentElement.lang = language;
+        document.querySelectorAll("[data-en][data-zh]").forEach((node) => { node.textContent = zh ? node.dataset.zh : node.dataset.en; });
+        toggle.textContent = zh ? "EN" : "繁中";
+        toggle.setAttribute("aria-label", zh ? "切換為英文" : "Switch language to Traditional Chinese");
+        localStorage.setItem("profile-poc-language", language);
+      }
+      toggle.addEventListener("click", () => applyLanguage(document.documentElement.lang === "zh-TW" ? "en" : "zh-TW"));
+      if (localStorage.getItem("profile-poc-language") === "zh-TW") applyLanguage("zh-TW");
+    </script>
+  </body>
+</html>

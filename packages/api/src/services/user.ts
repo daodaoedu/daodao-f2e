@@ -220,6 +220,7 @@ type UpdateUserResponse =
 export interface UpdateUserFormDataRequest {
   name?: string;
   professionalTitle?: string;
+  contactEmail?: string;
   customId?: string;
   location?: string;
   gender?: string;
@@ -265,6 +266,10 @@ const buildUserFormData = (data: UpdateUserFormDataRequest, photoFile?: File): F
   if (data.name) formData.append("name", data.name);
   if (data.professionalTitle !== undefined) {
     formData.append("professionalTitle", data.professionalTitle);
+  }
+  // An empty string clears the contact email. Omitting the part preserves it.
+  if (data.contactEmail !== undefined) {
+    formData.append("contactEmail", data.contactEmail);
   }
   if (data.customId) formData.append("customId", data.customId);
   if (data.location) formData.append("location", data.location);

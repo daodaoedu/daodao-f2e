@@ -1,0 +1,77 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="theme-color" content="#FFFFFF" />
+    <title>Activity details · Dao Dao</title>
+    <style>
+      :root { font-family: "Noto Sans TC", ui-sans-serif, system-ui, sans-serif; color: #295e5c; background: #f3fcfc; font-synthesis: none; text-rendering: optimizeLegibility; --primary: #16b9b3; --dark: #295e5c; --muted: #536166; --line: #e4eae9; --pale: #eef9f9; --white: #fff; }
+      :root[data-theme="dark"] { color-scheme: dark; color: #dce9e7; background: #0b1315; --primary: #35c8be; --dark: #dce9e7; --muted: #b4c2c2; --line: #304144; --pale: #1b3033; --white: #111b1e; }
+      * { box-sizing: border-box; }
+      body { margin: 0; min-width: 320px; background: inherit; color: inherit; font-size: 15px; line-height: 1.6; }
+      a { color: inherit; text-decoration: none; }
+      .topbar { height: 64px; display: flex; align-items: center; background: var(--white); border-bottom: 1px solid var(--line); }
+      .topbar-inner { width: min(960px, calc(100% - 48px)); margin: auto; display: flex; align-items: center; justify-content: space-between; gap: 16px; }
+      .brand img { display: block; height: 31px; width: auto; }
+      .actions { display: flex; gap: 10px; }
+      .control { min-width: 38px; height: 34px; padding: 0 11px; border: 1px solid var(--line); border-radius: 999px; color: inherit; background: var(--white); cursor: pointer; }
+      main { width: min(960px, calc(100% - 48px)); margin: 34px auto 56px; }
+      .back { display: inline-flex; align-items: center; gap: 8px; margin-bottom: 18px; color: var(--muted); }
+      .back:hover { color: var(--primary); }
+      .card { padding: 32px; border: 1px solid var(--line); border-radius: 18px; background: var(--white); box-shadow: 0 1px 3px rgb(0 0 0 / 7%); }
+      .eyebrow { color: var(--muted); font-size: 12px; font-weight: 700; letter-spacing: .04em; text-transform: uppercase; }
+      h1 { margin: 10px 0; color: var(--dark); font-size: clamp(26px, 4vw, 34px); line-height: 1.25; }
+      .description { color: var(--muted); font-size: 17px; }
+      .meta { display: flex; flex-wrap: wrap; gap: 10px 20px; margin-top: 22px; color: var(--muted); }
+      .meta span { display: inline-flex; align-items: center; gap: 7px; }
+      .meta time { font-size: 13px; }
+      .meta svg { width: 16px; height: 16px; color: #9fb5b8; }
+      :focus-visible { outline: 2px solid var(--primary); outline-offset: 3px; }
+      @media (max-width: 700px) { .topbar-inner, main { width: calc(100% - 32px); } main { margin-top: 22px; } .card { padding: 22px; } }
+    </style>
+  </head>
+  <body>
+    <header class="topbar"><div class="topbar-inner"><a class="brand" href="./index.html#provider-work" aria-label="Dao Dao home"><img src="./logo.svg" alt="島島阿學" /></a><div class="actions"><button id="language-toggle" class="control" type="button" aria-label="Switch language">繁中</button><button id="theme-toggle" class="control" type="button" aria-label="Toggle dark mode">☾</button></div></div></header>
+    <main><a class="back" href="./index.html#provider-work"><span aria-hidden="true">←</span><span data-en="Back to Alex’s profile" data-zh="返回 Alex 的個人檔案">Back to Alex’s profile</span></a>
+      <article class="card"><div class="eyebrow" data-en="Completed activity" data-zh="已完成活動">Completed activity</div><h1 id="activity-title"></h1><p id="activity-description" class="description"></p>
+        <div class="meta"><span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="2"></rect><path d="M16 3v4M8 3v4M3 10h18"></path></svg><time id="activity-period"></time></span><span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"></circle><path d="M2 12h20M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1-4-10z"></path></svg><span data-en="Online" data-zh="線上">Online</span></span></div>
+      </article>
+    </main>
+    <script>
+      const params = new URLSearchParams(location.search);
+      const zh = {
+        "Career clarity conversations": "職涯方向對談", "Career consultation to explore options, surface strengths, and choose a next step.": "透過職涯諮詢探索選項、看見優勢，並選擇下一步。",
+        "Design your next step": "設計你的下一步", "A workshop built around reflection, peer feedback, and small experiments.": "結合反思、同儕回饋與微型嘗試的工作坊。",
+        "Build a learning rhythm": "建立學習節奏", "A learning marathon with daily prompts and weekly check-ins.": "每日引導、每週交流的學習馬拉松。",
+        "Career transition peer circle": "職涯轉換同儕共學圈", "A small group that explored career changes through shared questions and practical experiments.": "透過共同提問與實際嘗試，一起探索職涯轉換的小團體。",
+        "Inclusive facilitation circle": "共融引導共學團", "A peer cohort practicing ways to make group learning more inclusive.": "透過同儕練習，探索如何讓團體共學更具包容性。",
+        "Coaching practice lab": "教練對話實作班", "A hands-on cohort for practicing coaching conversations.": "透過實作練習教練對話。"
+      };
+      const title = params.get("title") || "Completed activity";
+      const description = params.get("description") || "";
+      document.getElementById("activity-title").textContent = title;
+      document.getElementById("activity-description").textContent = description;
+      const start = (params.get("start") || "").replaceAll("-", "/");
+      const end = (params.get("end") || params.get("start") || "").replaceAll("-", "/");
+      document.getElementById("activity-period").textContent = start && end ? `${start}–${end}` : "";
+      document.title = `${title} · Dao Dao`;
+      function applyLanguage(language) {
+        const isZh = language === "zh-TW";
+        document.documentElement.lang = language;
+        document.querySelectorAll("[data-en][data-zh]").forEach((node) => { node.textContent = isZh ? node.dataset.zh : node.dataset.en; });
+        document.getElementById("activity-title").textContent = isZh ? (zh[title] || title) : title;
+        document.getElementById("activity-description").textContent = isZh ? (zh[description] || description) : description;
+        document.getElementById("language-toggle").textContent = isZh ? "EN" : "繁中";
+        localStorage.setItem("profile-poc-language", language);
+      }
+      const language = localStorage.getItem("profile-poc-language") === "zh-TW" ? "zh-TW" : "en";
+      applyLanguage(language);
+      document.getElementById("language-toggle").addEventListener("click", () => applyLanguage(document.documentElement.lang === "zh-TW" ? "en" : "zh-TW"));
+      const themeButton = document.getElementById("theme-toggle");
+      function applyTheme(theme) { const isDark = theme === "dark"; document.documentElement.dataset.theme = isDark ? "dark" : "light"; themeButton.textContent = isDark ? "☀" : "☾"; localStorage.setItem("profile-poc-theme", isDark ? "dark" : "light"); }
+      applyTheme(localStorage.getItem("profile-poc-theme") === "dark" ? "dark" : "light");
+      themeButton.addEventListener("click", () => applyTheme(document.documentElement.dataset.theme === "dark" ? "light" : "dark"));
+    </script>
+  </body>
+</html>

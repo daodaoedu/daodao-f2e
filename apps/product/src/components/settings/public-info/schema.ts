@@ -62,6 +62,13 @@ export const createPublicInfoFormSchema = (t?: TFunction) => {
     github: z.string().url(msg("validation_url_invalid")).optional().or(z.literal("")),
     threads: z.string().url(msg("validation_url_invalid")).optional().or(z.literal("")),
     hideConnectionsCount: z.boolean().optional(),
+    contactEmail: z
+      .string()
+      .trim()
+      .refine(
+        (value) => value === "" || z.string().email().safeParse(value).success,
+        msg("public_info_contact_email_invalid")
+      ),
     isEmailPublic: z.boolean(),
   });
 };

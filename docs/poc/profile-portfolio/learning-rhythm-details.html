@@ -1,0 +1,93 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="theme-color" content="#F3FCFC" />
+    <title>Build a learning rhythm · Dao Dao</title>
+    <style>
+      :root { font-family: "Noto Sans TC", ui-sans-serif, system-ui, sans-serif; color: #295e5c; background: #f3fcfc; font-synthesis: none; text-rendering: optimizeLegibility; --primary: #16b9b3; --dark: #295e5c; --muted: #536166; --line: #e4eae9; --pale: #eef9f9; --white: #fff; --orange: #ffa10e; --orange-pale: #f5f0e9; }
+      * { box-sizing: border-box; }
+      body { margin: 0; min-width: 320px; font-size: 15px; line-height: 1.55; }
+      a { color: inherit; text-decoration: none; }
+      button { font: inherit; }
+      .topbar { height: 64px; display: flex; align-items: center; background: var(--white); border-bottom: 1px solid var(--line); }
+      .topbar-inner { width: min(960px, calc(100% - 48px)); margin: auto; display: flex; align-items: center; justify-content: space-between; gap: 16px; }
+      .brand img { display: block; height: 31px; width: auto; }
+      .language-toggle { height: 32px; padding: 0 12px; border: 1px solid #dbdbdb; border-radius: 999px; background: var(--white); color: var(--dark); cursor: pointer; }
+      main { width: min(960px, calc(100% - 48px)); margin: 34px auto 56px; }
+      .back { display: inline-flex; align-items: center; gap: 8px; color: var(--muted); font-size: 14px; margin-bottom: 18px; }
+      .back:hover { color: var(--primary); }
+      .hero, .card { border: 1px solid var(--line); border-radius: 18px; background: var(--white); box-shadow: 0 1px 3px rgb(0 0 0 / 7%); }
+      .hero { position: relative; overflow: hidden; padding: 34px; background: linear-gradient(120deg, #fff 42%, #eef9f9 100%); }
+      .hero::after { content: ""; position: absolute; width: 300px; height: 170px; right: -40px; bottom: -110px; border-radius: 50%; background: rgb(22 185 179 / 11%); }
+      .eyebrow { color: #718784; font-size: 12px; font-weight: 700; letter-spacing: .5px; }
+      .status { display: inline-flex; align-items: center; gap: 7px; padding: 4px 10px; border-radius: 999px; background: var(--orange-pale); color: #9a6948; font-size: 13px; font-weight: 600; }
+      .status::before { content: ""; width: 7px; height: 7px; border-radius: 50%; background: var(--orange); }
+      .hero-top { display: flex; align-items: center; justify-content: space-between; gap: 14px; }
+      h1 { margin: 18px 0 8px; color: var(--dark); font-size: clamp(27px, 4vw, 36px); line-height: 1.25; letter-spacing: -.5px; }
+      .lead { max-width: 660px; margin: 0; color: var(--muted); font-size: 17px; line-height: 1.65; }
+      .facts { display: flex; gap: 10px; flex-wrap: wrap; margin-top: 23px; }
+      .fact { padding: 7px 11px; border-radius: 9px; background: var(--white); border: 1px solid var(--line); color: #486b68; font-size: 13px; }
+      .date-fact { font-size: 11px; }
+      .content-grid { display: grid; grid-template-columns: minmax(0, 1.5fr) minmax(250px, .8fr); gap: 18px; align-items: start; margin-top: 18px; }
+      .card { padding: 24px; }
+      h2 { margin: 0 0 12px; color: #829793; font-size: 16px; line-height: 1.4; }
+      h3 { margin: 0; color: var(--dark); font-size: 15px; }
+      .card p { margin: 0; color: var(--muted); }
+      .session-list { display: grid; gap: 14px; margin-top: 18px; }
+      .session { display: flex; gap: 12px; align-items: flex-start; padding-top: 14px; border-top: 1px solid #edf2f1; }
+      .week { flex: 0 0 auto; min-width: 72px; padding: 5px 8px; border-radius: 8px; background: var(--pale); color: #487b77; text-align: center; font-size: 12px; font-weight: 700; }
+      .session p { margin-top: 4px; font-size: 13px; }
+      .side-label { display: block; margin: 14px 0 4px; color: #829390; font-size: 12px; }
+      .side-value { color: var(--dark); font-weight: 600; }
+      .date-value { font-size: 13px; }
+      .disabled-cta { width: 100%; height: 40px; margin-top: 20px; border: 0; border-radius: 999px; background: var(--orange); color: #0d3036; opacity: .62; cursor: not-allowed; font-weight: 600; }
+      .note { margin-top: 12px !important; font-size: 12px; }
+      @media (max-width: 700px) { .topbar-inner, main { width: calc(100% - 28px); } main { margin-top: 20px; } .hero, .card { padding: 20px; } .content-grid { grid-template-columns: 1fr; gap: 12px; } .lead { font-size: 15px; } }
+    </style>
+  </head>
+  <body>
+    <header class="topbar"><div class="topbar-inner"><a class="brand" href="./index.html#overview" aria-label="Dao Dao home"><img src="./logo.svg" alt="島島阿學" /></a><button id="language-toggle" class="language-toggle" type="button" aria-label="Switch language to Traditional Chinese">繁中</button></div></header>
+    <main>
+      <a class="back" href="./index.html#overview"><span aria-hidden="true">←</span><span data-en="Back to Alex’s profile" data-zh="返回 Alex 的個人檔案">Back to Alex’s profile</span></a>
+      <section class="hero">
+        <div class="hero-top"><span class="eyebrow" data-en="CURRENT COHORT" data-zh="進行中的共學活動">CURRENT COHORT</span><span class="status" data-en="In progress" data-zh="進行中">In progress</span></div>
+        <h1 data-en="Build a learning rhythm" data-zh="建立學習節奏">Build a learning rhythm</h1>
+        <p class="lead" data-en="A 30-day learning marathon with daily prompts and weekly check-ins." data-zh="為期 30 天的學習馬拉松，每日提供引導，每週交流近況。">A 30-day learning marathon with daily prompts and weekly check-ins.</p>
+        <div class="facts"><span class="fact" data-en="14 of 30 days complete" data-zh="已完成 14/30 天">14 of 30 days complete</span><span class="fact date-fact">2026/11/04–2026/12/03</span><span class="fact" data-en="Online · 30 days" data-zh="線上・30 天">Online · 30 days</span></div>
+      </section>
+      <div class="content-grid">
+        <section class="card">
+          <h2 data-en="Current progress" data-zh="目前進度">Current progress</h2>
+          <p data-en="This learning marathon builds a steady rhythm through daily guidance and weekly check-ins. The profile shows 14 of 30 days completed." data-zh="透過每日引導與每週交流，逐步建立穩定的學習節奏。目前個人檔案顯示已完成 30 天中的 14 天。">This learning marathon builds a steady rhythm through daily guidance and weekly check-ins. The profile shows 14 of 30 days completed.</p>
+          <div class="session-list">
+            <article class="session"><span class="week" data-en="Daily" data-zh="每日">Daily</span><div><h3 data-en="Guided practice" data-zh="引導練習">Guided practice</h3><p data-en="Use a short prompt each day to keep the learning practice moving." data-zh="每天透過簡短引導，持續進行學習練習。">Use a short prompt each day to keep the learning practice moving.</p></div></article>
+            <article class="session"><span class="week" data-en="Weekly" data-zh="每週">Weekly</span><div><h3 data-en="Check in and reflect" data-zh="交流與回顧">Check in and reflect</h3><p data-en="Share progress and reflect on what is helping you maintain the rhythm." data-zh="交流進度，回顧哪些做法有助於維持學習節奏。">Share progress and reflect on what is helping you maintain the rhythm.</p></div></article>
+          </div>
+        </section>
+        <aside class="card">
+          <h2 data-en="Cohort details" data-zh="活動資訊">Cohort details</h2>
+          <span class="side-label" data-en="Facilitator" data-zh="帶領者">Facilitator</span><div class="side-value">Alex Lin</div>
+          <span class="side-label" data-en="Format" data-zh="形式">Format</span><div class="side-value" data-en="Online · learning marathon" data-zh="線上・學習馬拉松">Online · learning marathon</div>
+          <span class="side-label" data-en="Period" data-zh="活動期間">Period</span><div class="side-value date-value">2026/11/04–2026/12/03</div>
+          <span class="side-label" data-en="Progress" data-zh="進度">Progress</span><div class="side-value" data-en="14 of 30 days" data-zh="14/30 天">14 of 30 days</div>
+          <p class="note" data-en="Progress and dates shown here are illustrative demo content." data-zh="此處的進度與日期為示意內容。">Progress and dates shown here are illustrative demo content.</p>
+        </aside>
+      </div>
+    </main>
+    <script>
+      const toggle = document.getElementById("language-toggle");
+      function applyLanguage(language) {
+        const zh = language === "zh-TW";
+        document.documentElement.lang = language;
+        document.querySelectorAll("[data-en][data-zh]").forEach((node) => { node.textContent = zh ? node.dataset.zh : node.dataset.en; });
+        toggle.textContent = zh ? "EN" : "繁中";
+        toggle.setAttribute("aria-label", zh ? "切換為英文" : "Switch language to Traditional Chinese");
+        localStorage.setItem("profile-poc-language", language);
+      }
+      toggle.addEventListener("click", () => applyLanguage(document.documentElement.lang === "zh-TW" ? "en" : "zh-TW"));
+      if (localStorage.getItem("profile-poc-language") === "zh-TW") applyLanguage("zh-TW");
+    </script>
+  </body>
+</html>

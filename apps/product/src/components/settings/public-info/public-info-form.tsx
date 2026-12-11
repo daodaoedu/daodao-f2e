@@ -30,6 +30,10 @@ export const PublicInfoForm = () => {
   const { errorMessage: serverErrorMessage, fieldMessage: serverFieldMessage } =
     useServerErrorMessage();
   const { data: userData, isLoading, error: userError } = useCurrentUser();
+  const contactEmail =
+    userData?.data && "contactEmail" in userData.data ? userData.data.contactEmail : undefined;
+  const supportsContactEmail = contactEmail === null || typeof contactEmail === "string";
+  const canUpdateEmailVisibility = supportsContactEmail || userData?.data?.isEmailPublic === true;
   const { updateCurrentUserWithFormData } = useUserMutations();
   const mutate = useMutate();
   const [isSubmitting, setIsSubmitting] = useState(false);
@@ -60,6 +64,7 @@ export const PublicInfoForm = () => {
       github: "",
       threads: "",
       hideConnectionsCount: false,
+      contactEmail: "",
       isEmailPublic: false,
     },
   });
@@ -99,16 +104,29 @@ export const PublicInfoForm = () => {
         github: contactList?.github || "",
         threads: contactList?.threads || "",
         hideConnectionsCount: user.hideConnectionsCount ?? false,
+        contactEmail: typeof contactEmail === "string" ? contactEmail : "",
         isEmailPublic: user.isEmailPublic ?? false,
       });
     }
-  }, [userData, citiesData, form.reset, isCitiesLoading]);
+  }, [userData, citiesData, contactEmail, form.reset, isCitiesLoading]);
 
   const savePublicInfo = async (updateData: UpdateUserFormDataRequest, photo?: File) => {
     setIsSubmitting(true);
 
     try {
-      await updateCurrentUserWithFormData(updateData, photo);
+      const response = await updateCurrentUserWithFormData(updateData, photo);
+      if (updateData.contactEmail !== undefined) {
+        const saved = response.data;
+        if (
+          !saved ||
+          !("contactEmail" in saved) ||
+          (saved.contactEmail ?? "") !== updateData.contactEmail
+        ) {
+          form.setError("contactEmail", { type: "server", message: t("update_failed_retry") });
+          toast.error(t("update_failed_retry"));
+          return;
+        }
+      }
 
       // 刷新用戶資料
       await mutate(["/api/v1/users/me"] as const);
@@ -116,7 +134,10 @@ export const PublicInfoForm = () => {
 
       // 成功
       toast.success(t("public_info_updated"));
-      form.reset(form.getValues()); // 重置 dirty 狀態
+      form.reset({
+        ...form.getValues(),
+        ...(updateData.contactEmail !== undefined && { contactEmail: updateData.contactEmail }),
+      });
       setAvatarFile(null); // 清除頭像檔案
     } catch (error) {
       console.error("Failed to update user:", error);
@@ -138,6 +159,7 @@ export const PublicInfoForm = () => {
               const formFieldMap: Record<string, keyof PublicInfoFormValues> = {
                 name: "name",
                 professionalTitle: "professionalTitle",
+                contactEmail: "contactEmail",
                 photoURL: "photoURL",
                 location: "location",
                 personalSlogan: "personalSlogan",
@@ -191,7 +213,10 @@ export const PublicInfoForm = () => {
       },
     };
 
-    if (form.getFieldState("isEmailPublic").isDirty) {
+    if (supportsContactEmail && form.getFieldState("contactEmail").isDirty) {
+      updateData.contactEmail = values.contactEmail;
+    }
+    if (canUpdateEmailVisibility && form.getFieldState("isEmailPublic").isDirty) {
       updateData.isEmailPublic = values.isEmailPublic;
     }
     if (values.professionalTitle !== (currentUser?.professionalTitle ?? "")) {
@@ -206,10 +231,29 @@ export const PublicInfoForm = () => {
 
   const { dirtyFields } = form.formState;
   const changedFields = Object.keys(dirtyFields);
-  const onlyPrivacyChanged =
+  const onlyContactOrPrivacyChanged =
     !avatarFile &&
     changedFields.length > 0 &&
-    changedFields.every((field) => field === "hideConnectionsCount" || field === "isEmailPublic");
+    changedFields.every(
+      (field) =>
+        field === "hideConnectionsCount" || field === "isEmailPublic" || field === "contactEmail"
+    );
+
+  const saveContactAndPrivacy = async () => {
+    const contactEmailChanged = supportsContactEmail && dirtyFields.contactEmail;
+    if (contactEmailChanged && !(await form.trigger("contactEmail", { shouldFocus: true }))) return;
+
+    await savePublicInfo({
+      hideConnectionsCount: dirtyFields.hideConnectionsCount
+        ? form.getValues("hideConnectionsCount")
+        : undefined,
+      contactEmail: contactEmailChanged ? form.getValues("contactEmail").trim() : undefined,
+      isEmailPublic:
+        canUpdateEmailVisibility && dirtyFields.isEmailPublic
+          ? form.getValues("isEmailPublic")
+          : undefined,
+    });
+  };
 
   useNavigationBlockerEffect(form.formState.isDirty);
 
@@ -234,18 +278,11 @@ export const PublicInfoForm = () => {
   return (
     <Form {...form}>
       <form
-        noValidate={onlyPrivacyChanged}
+        noValidate
         onSubmit={(event) => {
-          if (onlyPrivacyChanged) {
+          if (onlyContactOrPrivacyChanged) {
             event.preventDefault();
-            void savePublicInfo({
-              hideConnectionsCount: dirtyFields.hideConnectionsCount
-                ? form.getValues("hideConnectionsCount")
-                : undefined,
-              isEmailPublic: dirtyFields.isEmailPublic
-                ? form.getValues("isEmailPublic")
-                : undefined,
-            });
+            void saveContactAndPrivacy();
             return;
           }
           void form.handleSubmit(handleSubmit)(event);
@@ -264,7 +301,12 @@ export const PublicInfoForm = () => {
 
         <SocialLinksSection form={form} />
 
-        <PrivacySection form={form} disabled={isSubmitting} />
+        <PrivacySection
+          form={form}
+          disabled={isSubmitting}
+          supportsContactEmail={supportsContactEmail}
+          canUpdateEmailVisibility={canUpdateEmailVisibility}
+        />
 
         {/* 儲存按鈕 */}
         <footer className="fixed bottom-20 left-0 right-0 z-20 flex justify-center gap-6 border-t border-light-gray bg-very-light-gray p-6 md:bottom-0">
