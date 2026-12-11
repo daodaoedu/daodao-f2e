@@ -23,7 +23,7 @@ import { CustomLink } from "@daodao/ui/components/custom-link";
 import MarkdownRenderer from "@daodao/ui/components/markdown-renderer";
 import { toast } from "@daodao/ui/components/sonner";
 import { useDialog } from "@daodao/ui/hooks/use-dialog";
-import { Globe, MapPin, Pencil, Users } from "lucide-react";
+import { Globe, Mail, MapPin, Pencil, Users } from "lucide-react";
 import type React from "react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import useSWR from "swr";
@@ -105,6 +105,7 @@ const getSocialIcon = (platform: SocialPlatformType) => {
 interface UserInfoCardProps {
   name: string;
   professionalTitle?: string;
+  publicEmail?: string | null;
   customId?: string;
   location?: string;
   selfIntroduction?: string;
@@ -127,6 +128,7 @@ interface UserInfoCardProps {
 export function UserInfoCard({
   name,
   professionalTitle,
+  publicEmail,
   customId,
   location,
   selfIntroduction,
@@ -321,6 +323,16 @@ export function UserInfoCard({
           source={selfIntroduction}
           className="text-xs text-text-dark mb-4 md:mb-3 prose prose-xs max-w-none"
         />
+      )}
+
+      {publicEmail && (
+        <a
+          href={`mailto:${encodeURIComponent(publicEmail).replace("%40", "@")}`}
+          className="mb-3 inline-flex max-w-full items-center gap-2 text-xs text-text-dark underline underline-offset-2"
+        >
+          <Mail aria-hidden="true" className="size-4 shrink-0" />
+          <span className="break-all">{publicEmail}</span>
+        </a>
       )}
 
       {/* 社群媒體連結 */}

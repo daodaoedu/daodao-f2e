@@ -163,6 +163,8 @@
   "public_info_line_placeholder": "Enter LINE ID",
   "public_info_hide_connections": "Hide connection count",
   "public_info_hide_connections_desc": "When enabled, others will not see your connection count when viewing your profile",
+  "public_info_show_email": "Show my email publicly",
+  "public_info_show_email_desc": "When you turn this on and save, anyone who views your profile can see your account email address.",
   "public_info_updated": "Public profile settings updated",
   "public_info_load_failed": "Failed to load user data, please try again later",
   "account_birthday": "Birthday",

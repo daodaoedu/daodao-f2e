@@ -19,6 +19,7 @@ export interface UserProfileData {
   id: string;
   name: string | null;
   professionalTitle?: string | null;
+  publicEmail?: string | null;
   photoURL: string | null;
   customId: string | null;
   location: string | null;
@@ -228,6 +229,7 @@ export interface UpdateUserFormDataRequest {
   isOpenLocation?: boolean;
   isOpenProfile?: boolean;
   hideConnectionsCount?: boolean;
+  isEmailPublic?: boolean;
   isSubscribeEmail?: boolean;
   tagList?: string[];
   roleList?: string[];
@@ -280,6 +282,9 @@ const buildUserFormData = (data: UpdateUserFormDataRequest, photoFile?: File): F
   }
   if (data.hideConnectionsCount !== undefined) {
     formData.append("hideConnectionsCount", String(data.hideConnectionsCount));
+  }
+  if (data.isEmailPublic !== undefined) {
+    formData.append("isEmailPublic", String(data.isEmailPublic));
   }
   if (data.isSubscribeEmail !== undefined) {
     formData.append("isSubscribeEmail", String(data.isSubscribeEmail));

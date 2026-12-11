@@ -43743,6 +43743,8 @@ export interface paths {
                         referralSource?: string;
                         /** @description 自訂 ID */
                         customId?: string;
+                        /** @description 是否公開個人檔案的電子郵件 */
+                        isEmailPublic?: boolean;
                     };
                     "application/json": components["schemas"]["UpdateUserRequest"];
                 };
@@ -44932,6 +44934,8 @@ export interface paths {
                                     github: string | null;
                                     website: string | null;
                                 };
+                                /** @description 使用者同意公開的電子郵件 */
+                                publicEmail: string | null;
                             };
                             timestamp: string;
                         };
@@ -56467,6 +56471,11 @@ export interface components {
              * @example john_doe
              */
             customId?: string;
+            /**
+             * @description 是否公開個人檔案的電子郵件
+             * @example false
+             */
+            isEmailPublic?: boolean;
         };
         /** @description 格式化的用戶資料 */
         FormattedUserResponse: {
@@ -56800,6 +56809,11 @@ export interface components {
              * @example 2024-01-20T14:25:00.000Z
              */
             updatedDate: string;
+            /**
+             * @description 是否公開個人檔案的電子郵件
+             * @example false
+             */
+            isEmailPublic: boolean;
         };
         /** @description 提交許願 */
         CreateWish: {

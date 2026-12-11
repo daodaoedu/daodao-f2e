@@ -60,6 +60,7 @@ export const PublicInfoForm = () => {
       github: "",
       threads: "",
       hideConnectionsCount: false,
+      isEmailPublic: false,
     },
   });
 
@@ -98,9 +99,10 @@ export const PublicInfoForm = () => {
         github: contactList?.github || "",
         threads: contactList?.threads || "",
         hideConnectionsCount: user.hideConnectionsCount ?? false,
+        isEmailPublic: user.isEmailPublic ?? false,
       });
     }
-  }, [userData, citiesData, form.reset]);
+  }, [userData, citiesData, form.reset, isCitiesLoading]);
 
   const savePublicInfo = async (updateData: UpdateUserFormDataRequest, photo?: File) => {
     setIsSubmitting(true);
@@ -189,6 +191,9 @@ export const PublicInfoForm = () => {
       },
     };
 
+    if (form.getFieldState("isEmailPublic").isDirty) {
+      updateData.isEmailPublic = values.isEmailPublic;
+    }
     if (values.professionalTitle !== (currentUser?.professionalTitle ?? "")) {
       updateData.professionalTitle = values.professionalTitle;
     }
@@ -200,8 +205,11 @@ export const PublicInfoForm = () => {
   };
 
   const { dirtyFields } = form.formState;
+  const changedFields = Object.keys(dirtyFields);
   const onlyPrivacyChanged =
-    !avatarFile && dirtyFields.hideConnectionsCount && Object.keys(dirtyFields).length === 1;
+    !avatarFile &&
+    changedFields.length > 0 &&
+    changedFields.every((field) => field === "hideConnectionsCount" || field === "isEmailPublic");
 
   useNavigationBlockerEffect(form.formState.isDirty);
 
@@ -230,7 +238,14 @@ export const PublicInfoForm = () => {
         onSubmit={(event) => {
           if (onlyPrivacyChanged) {
             event.preventDefault();
-            void savePublicInfo({ hideConnectionsCount: form.getValues("hideConnectionsCount") });
+            void savePublicInfo({
+              hideConnectionsCount: dirtyFields.hideConnectionsCount
+                ? form.getValues("hideConnectionsCount")
+                : undefined,
+              isEmailPublic: dirtyFields.isEmailPublic
+                ? form.getValues("isEmailPublic")
+                : undefined,
+            });
             return;
           }
           void form.handleSubmit(handleSubmit)(event);
@@ -249,7 +264,7 @@ export const PublicInfoForm = () => {
 
         <SocialLinksSection form={form} />
 
-        <PrivacySection form={form} />
+        <PrivacySection form={form} disabled={isSubmitting} />
 
         {/* 儲存按鈕 */}
         <footer className="fixed bottom-20 left-0 right-0 z-20 flex justify-center gap-6 border-t border-light-gray bg-very-light-gray p-6 md:bottom-0">

@@ -177,6 +177,7 @@ export default async function UserProfilePage({
         photoURL={userData.photoURL || undefined}
         socialLinks={contactList || undefined}
         personalSlogan={personalSlogan}
+        publicEmail={profileData?.publicEmail}
         connectionsCount={connectionsCount}
         followersCount={followersCount}
         hideConnectionsCount={hideConnectionsCount}

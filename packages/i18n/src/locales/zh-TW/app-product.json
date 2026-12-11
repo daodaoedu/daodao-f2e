@@ -163,6 +163,8 @@
   "public_info_line_placeholder": "請輸入 LINE ID",
   "public_info_hide_connections": "隱藏連結數",
   "public_info_hide_connections_desc": "開啟後，其他人瀏覽你的個人檔案時將看不到你的連結數量",
+  "public_info_show_email": "公開我的電子郵件",
+  "public_info_show_email_desc": "開啟並儲存後，瀏覽你個人檔案的人都可以看到你的帳號電子郵件。",
   "public_info_updated": "公開資訊設定已更新",
   "public_info_load_failed": "載入用戶資料失敗，請稍後再試",
   "account_birthday": "生日",

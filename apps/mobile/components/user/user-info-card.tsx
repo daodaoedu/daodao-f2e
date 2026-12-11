@@ -3,7 +3,7 @@ import GithubSvg from "@daodao/assets/images/social-icons/github.svg";
 import InstagramSvg from "@daodao/assets/images/social-icons/instagram-filled.svg";
 import LinkedInSvg from "@daodao/assets/images/social-icons/linkedin-filled.svg";
 import ThreadsSvg from "@daodao/assets/images/social-icons/threads-filled.svg";
-import { Globe, MapPin, Pencil, Users } from "@tamagui/lucide-icons";
+import { Globe, Mail, MapPin, Pencil, Users } from "@tamagui/lucide-icons";
 import { Linking, Pressable } from "react-native";
 import { Avatar, Card, Text, XStack, YStack } from "tamagui";
 import { colors } from "@/generated/design-tokens";
@@ -101,6 +101,7 @@ interface UserInfoCardProps {
   photoURL?: string | null;
   personalSlogan?: string | null;
   contactList?: IContactList | null;
+  publicEmail?: string | null;
   followersCount?: number;
   connectionsCount?: number;
   hideConnectionsCount?: boolean;
@@ -117,6 +118,7 @@ export function UserInfoCard({
   photoURL,
   personalSlogan,
   contactList,
+  publicEmail,
   followersCount,
   connectionsCount,
   hideConnectionsCount,
@@ -256,6 +258,15 @@ export function UserInfoCard({
         <Text fontSize={12} color={colors.text.dark} marginTop={16}>
           {selfIntroduction}
         </Text>
+      ) : null}
+
+      {publicEmail ? (
+        <XStack alignItems="center" gap={8} marginTop={16}>
+          <Mail size={14} color={colors.text.dark} aria-hidden />
+          <Text flex={1} fontSize={12} color={colors.text.dark} selectable>
+            {publicEmail}
+          </Text>
+        </XStack>
       ) : null}
 
       {/* 社群媒體連結 — 有圖示的 */}
