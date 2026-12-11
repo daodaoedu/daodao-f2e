@@ -15,6 +15,7 @@ import {
   type IAuthTokens,
   type IStoredUser,
   refreshTokens,
+  signOutSession,
 } from "@/services/auth-storage";
 
 interface IAuthState {
@@ -151,11 +152,7 @@ export function AuthProvider({ children }: AuthProviderProps) {
         if (!isMountedRef.current) return;
 
         // Track login event and identify user
-        analyticsService.identify({
-          id: user.id,
-          email: user.email,
-          name: user.name,
-        });
+        analyticsService.identify({ id: user.id });
         if (loginMethod) {
           analyticsService.trackLogin({ method: loginMethod });
         }
@@ -177,7 +174,8 @@ export function AuthProvider({ children }: AuthProviderProps) {
 
   const signOut = useCallback(async () => {
     try {
-      await authStorage.clearAll();
+      // 先讓 server 作廢 refresh token（盡力而為），一定會清掉本機憑證
+      await signOutSession();
 
       // Reset analytics user
       analyticsService.reset();

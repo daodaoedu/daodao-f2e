@@ -16,6 +16,7 @@ import { usePathname, useRouter } from "next/navigation";
 import { PwaInstallPrompt } from "@/components/pwa/install-prompt";
 import { RegisterServiceWorker } from "@/components/pwa/register-sw";
 import { TrackingRefCapture } from "@/components/tracking-ref-capture";
+import { EMAIL_VERIFICATION_PATH } from "@/lib/email-verification-link";
 import { ORGANIZATION_INVITATION_PATH } from "@/lib/organization-invitation-token";
 
 const anonymousPro = Anonymous_Pro({
@@ -44,7 +45,10 @@ function GlobalProvider({
   hasSessionCookie = null,
 }: GlobalProviderProps) {
   const router = useRouter();
-  const isInvitationPage = ORGANIZATION_INVITATION_PATH.test(usePathname());
+  const pathname = usePathname();
+  // 網址帶 token 的頁面不載入分析腳本：組織邀請（?token=）、Email 驗證（#token=，daodao-server#205）
+  const isTokenPage =
+    ORGANIZATION_INVITATION_PATH.test(pathname) || EMAIL_VERIFICATION_PATH.test(pathname);
 
   return (
     <html
@@ -57,7 +61,7 @@ function GlobalProvider({
       <body className={anonymousPro.variable}>
         <TrackingRefCapture />
         <RegisterServiceWorker />
-        {!isInvitationPage && <AnalyticsScripts />}
+        {!isTokenPage && <AnalyticsScripts />}
         <NextIntlClientProvider messages={messages} locale={locale} timeZone="Asia/Taipei">
           <SessionHintProvider hasSessionCookie={hasSessionCookie}>
             <DeviceProvider initialDevice={initialDevice}>

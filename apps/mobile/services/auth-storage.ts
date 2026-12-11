@@ -21,7 +21,22 @@ export interface IAuthTokens {
   refreshToken: string;
 }
 
-export async function refreshTokens(): Promise<void> {
+let inFlightRefresh: Promise<void> | null = null;
+
+/**
+ * 刷新 token。同時有多個請求拿到 401 時共用同一次刷新（daodao-f2e#783）：
+ * refresh token 會輪替，平行送出多次刷新會讓彼此失效、把使用者登出。
+ */
+export function refreshTokens(): Promise<void> {
+  if (!inFlightRefresh) {
+    inFlightRefresh = performRefresh().finally(() => {
+      inFlightRefresh = null;
+    });
+  }
+  return inFlightRefresh;
+}
+
+async function performRefresh(): Promise<void> {
   const refreshToken = await authStorage.getRefreshToken();
   if (!refreshToken) {
     throw new Error("No refresh token available");
@@ -41,8 +56,12 @@ export async function refreshTokens(): Promise<void> {
     });
 
     if (!response.ok) {
-      await authStorage.clearAll();
-      throw new Error("Token refresh failed");
+      // 只有 server 明確拒絕 refresh token（失效、重用、已登出、帳號停用）才登出；
+      // 503／5xx／429 是暫時性失敗，保留 token 讓之後的請求重試（daodao-server#338）
+      if (response.status === 401 || response.status === 403) {
+        await authStorage.clearAll();
+      }
+      throw new Error(`Token refresh failed: ${response.status}`);
     }
 
     const data = (await response.json()) as Partial<IAuthTokens>;
@@ -57,6 +76,42 @@ export async function refreshTokens(): Promise<void> {
     });
   } finally {
     clearTimeout(timeoutId);
+  }
+}
+
+const LOGOUT_TIMEOUT = 10000;
+
+/**
+ * 登出：先請 server 作廢這組 refresh token（daodao-server#338），再清掉本機憑證。
+ * server 呼叫是盡力而為：網路失敗、逾時或 server 回錯誤都照樣清除本機狀態，不拋錯。
+ */
+export async function signOutSession(): Promise<void> {
+  try {
+    const [accessToken, refreshToken] = await Promise.all([
+      authStorage.getAccessToken(),
+      authStorage.getRefreshToken(),
+    ]);
+    if (accessToken || refreshToken) {
+      const controller = new AbortController();
+      const timeoutId = setTimeout(() => controller.abort(), LOGOUT_TIMEOUT);
+      try {
+        await fetch(`${API_BASE_URL}/api/v1/auth/logout`, {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+            ...(accessToken ? { Authorization: `Bearer ${accessToken}` } : {}),
+          },
+          body: JSON.stringify(refreshToken ? { refreshToken } : {}),
+          signal: controller.signal,
+        });
+      } finally {
+        clearTimeout(timeoutId);
+      }
+    }
+  } catch {
+    // 盡力而為：server 端作廢失敗不阻擋登出
+  } finally {
+    await authStorage.clearAll();
   }
 }
 

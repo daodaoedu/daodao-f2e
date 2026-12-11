@@ -9,10 +9,19 @@ describe("toSafeHttpUrl", () => {
     expect(toSafeHttpUrl(url)).toBe(url);
   });
 
+  it("trims surrounding whitespace from an http(s) link", () => {
+    expect(toSafeHttpUrl("  https://example.com/a \n")).toBe("https://example.com/a");
+  });
+
   it.each([
     "javascript:alert(1)",
+    "JAVASCRIPT:alert(1)",
     " JavaScript:alert(1)",
+    "\n\tjavascript:alert(1)",
+    "\u0000javascript:alert(1)",
+    "\u001fjavascript:alert(1)",
     "java\tscript:alert(1)",
+    "java\nscript:alert(1)",
     "data:text/html;base64,PHNjcmlwdD4=",
     "vbscript:msgbox(1)",
     "//evil.example.com",
