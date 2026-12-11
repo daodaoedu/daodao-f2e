@@ -893,6 +893,8 @@
     "personalWebsite": "個人網站",
     "hideConnectionsTitle": "隱藏連結數量",
     "hideConnectionsDescription": "開啟後，其他人將看不到你的連結夥伴數量",
+    "showEmailTitle": "公開我的電子郵件",
+    "showEmailDescription": "開啟並儲存後，瀏覽你個人檔案的人都可以看到你的帳號電子郵件。",
     "validationRequired": "此為必填欄位",
     "validationUrl": "請輸入有效的網址",
     "validationCustomIdMin": "ID 最少需要 3 個字符",

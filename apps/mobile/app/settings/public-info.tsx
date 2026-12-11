@@ -160,6 +160,7 @@ export default function PublicInfoSettingsScreen() {
   const [personalSlogan, setPersonalSlogan] = useState("");
   const [selfIntroduction, setSelfIntroduction] = useState("");
   const [hideConnectionsCount, setHideConnectionsCount] = useState(false);
+  const [isEmailPublic, setIsEmailPublic] = useState(false);
 
   const [facebook, setFacebook] = useState("");
   const [instagram, setInstagram] = useState("");
@@ -225,6 +226,7 @@ export default function PublicInfoSettingsScreen() {
       personalSlogan: (u.personalSlogan as string) || "",
       selfIntroduction: (u.selfIntroduction as string) || "",
       hideConnectionsCount: (u.hideConnectionsCount as boolean) ?? false,
+      isEmailPublic: user.isEmailPublic ?? false,
       facebook: contactList.facebook || "",
       instagram: contactList.instagram || "",
       linkedin: contactList.linkedin || "",
@@ -245,6 +247,7 @@ export default function PublicInfoSettingsScreen() {
       personalSlogan,
       selfIntroduction,
       hideConnectionsCount,
+      isEmailPublic,
       facebook,
       instagram,
       linkedin,
@@ -262,6 +265,7 @@ export default function PublicInfoSettingsScreen() {
       github,
       hideConnectionsCount,
       instagram,
+      isEmailPublic,
       line,
       linkedin,
       location,
@@ -273,9 +277,12 @@ export default function PublicInfoSettingsScreen() {
     ]
   );
 
-  const isDirty =
-    Boolean(selectedPhotoUri) ||
-    (initialSnapshot ? JSON.stringify(initialSnapshot) !== JSON.stringify(currentSnapshot) : false);
+  const changedFields = initialSnapshot
+    ? (Object.keys(currentSnapshot) as Array<keyof typeof currentSnapshot>).filter(
+        (key) => currentSnapshot[key] !== initialSnapshot[key]
+      )
+    : [];
+  const isDirty = Boolean(selectedPhotoUri) || changedFields.length > 0;
 
   useEffect(() => {
     if (user && (!userLocation || !isSelectedLocationLoading)) {
@@ -288,6 +295,7 @@ export default function PublicInfoSettingsScreen() {
       setPersonalSlogan((u.personalSlogan as string) || "");
       setSelfIntroduction((u.selfIntroduction as string) || "");
       setHideConnectionsCount((u.hideConnectionsCount as boolean) ?? false);
+      setIsEmailPublic(user.isEmailPublic ?? false);
       setFacebook(contactList.facebook || "");
       setInstagram(contactList.instagram || "");
       setLinkedin(contactList.linkedin || "");
@@ -353,8 +361,12 @@ export default function PublicInfoSettingsScreen() {
   };
 
   const handleSave = async () => {
+    const onlyPrivacyChanged =
+      !selectedPhotoFile &&
+      changedFields.length > 0 &&
+      changedFields.every((field) => field === "hideConnectionsCount" || field === "isEmailPublic");
     setFieldErrors({});
-    if (!name.trim()) {
+    if (!onlyPrivacyChanged && !name.trim()) {
       setFieldErrors({ name: t("nameRequired") });
       Alert.alert(t("errorTitle"), t("nameRequired"));
       return;
@@ -370,6 +382,7 @@ export default function PublicInfoSettingsScreen() {
         personalSlogan,
         selfIntroduction,
         hideConnectionsCount,
+        ...(changedFields.includes("isEmailPublic") ? { isEmailPublic } : {}),
         contactList: {
           facebook,
           instagram,
@@ -396,7 +409,14 @@ export default function PublicInfoSettingsScreen() {
         );
       }
 
-      const response = await updateCurrentUser(jsonUpdate);
+      const response = await updateCurrentUser(
+        onlyPrivacyChanged
+          ? {
+              ...(changedFields.includes("hideConnectionsCount") ? { hideConnectionsCount } : {}),
+              ...(changedFields.includes("isEmailPublic") ? { isEmailPublic } : {}),
+            }
+          : jsonUpdate
+      );
       if (response.error) {
         throw response.error;
       }
@@ -708,6 +728,26 @@ export default function PublicInfoSettingsScreen() {
                   checked={hideConnectionsCount}
                   onCheckedChange={setHideConnectionsCount}
                   backgroundColor={hideConnectionsCount ? colors.primary.base : colors.basic[300]}
+                >
+                  <Switch.Thumb />
+                </Switch>
+              </XStack>
+              <XStack alignItems="center" justifyContent="space-between" gap="$3" marginTop="$4">
+                <YStack flex={1} gap="$1">
+                  <Text fontSize={15} color="$color">
+                    {t("showEmailTitle")}
+                  </Text>
+                  <Text fontSize={12} color="$color" opacity={0.5}>
+                    {t("showEmailDescription")}
+                  </Text>
+                </YStack>
+                <Switch
+                  checked={isEmailPublic}
+                  onCheckedChange={setIsEmailPublic}
+                  disabled={isSubmitting}
+                  accessibilityLabel={t("showEmailTitle")}
+                  accessibilityHint={t("showEmailDescription")}
+                  backgroundColor={isEmailPublic ? colors.primary.base : colors.basic[300]}
                 >
                   <Switch.Thumb />
                 </Switch>

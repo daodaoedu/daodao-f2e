@@ -582,6 +582,7 @@ export default function UserProfileRoute() {
                 photoURL={profile.photoURL}
                 personalSlogan={profile.personalSlogan}
                 contactList={profile.contactList}
+                publicEmail={profileCountsRes?.data.publicEmail}
               />
 
               <Card
