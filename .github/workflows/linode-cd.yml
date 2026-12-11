@@ -451,6 +451,8 @@ jobs:
             ${{ runner.os }}-nextjs-product-
 
       - name: Create environment files
+        env:
+          LIGHTHOUSE_MCP_DEV_ORIGIN: ${{ vars.LIGHTHOUSE_MCP_DEV_ORIGIN }}
         run: |
           BRANCH="${{ env.BRANCH_NAME }}"
           echo "Creating environment files for branch: $BRANCH"
@@ -471,6 +473,14 @@ jobs:
           fi
           if [ -n "$TURNSTILE_SITE_KEY" ] && ! grep -q '^NEXT_PUBLIC_TURNSTILE_SITE_KEY=' .env; then
             printf '\nNEXT_PUBLIC_TURNSTILE_SITE_KEY=%s\n' "$TURNSTILE_SITE_KEY" >> .env
+          fi
+
+          if [ "$BRANCH" = "dev" ] && [ -n "$LIGHTHOUSE_MCP_DEV_ORIGIN" ]; then
+            if [[ ! "$LIGHTHOUSE_MCP_DEV_ORIGIN" =~ ^https://mcp-[a-z0-9-]+-dev\.daodao\.so$ ]]; then
+              echo "Invalid LIGHTHOUSE_MCP_DEV_ORIGIN" >&2
+              exit 1
+            fi
+            printf '\nNEXT_PUBLIC_LIGHTHOUSE_MCP_ORIGIN=%s\n' "$LIGHTHOUSE_MCP_DEV_ORIGIN" >> .env
           fi
 
           cp .env apps/website/.env
