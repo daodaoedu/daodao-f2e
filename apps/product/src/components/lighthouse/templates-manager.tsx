@@ -22,12 +22,12 @@ import { cn } from "@daodao/ui/lib/utils";
 import { BookOpenText, Plus, Search, X } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
 import { templateMatches } from "@/utils/template-library";
+import { CohortResourceDialog } from "./cohort-resource-dialog";
+import { getFallbackResourceBindings } from "./fallback-resource-bindings";
 import {
   useLighthouseOrganization,
   useLighthouseOrganizationGuard,
 } from "./lighthouse-organization-context";
-import { CohortResourceDialog } from "./cohort-resource-dialog";
-import { getFallbackResourceBindings } from "./fallback-resource-bindings";
 import { LIGHTHOUSE_SCOPE } from "./lighthouse-scope";
 import { TemplateCard } from "./template-card";
 import { TemplateEditorDialog, type TemplateSaveKind } from "./template-editor-dialog";
@@ -39,7 +39,7 @@ type CompleteState = { template: LighthouseTemplate; kind: TemplateSaveKind } | 
  * 模板庫（FRD frd-templates-org-archive.md §3.1）：列表 + 搜尋 + 數量、建立／編輯 wizard、完成視窗。
  * 排序沿後端（最後更新在前）；搜尋在前端做（模板量小、即時回應）。
  */
-export function TemplatesManager() {
+export function TemplatesManager({ sampleTemplates }: { sampleTemplates?: React.ReactNode }) {
   const t = useTranslations("lighthouse");
   const { organization } = useLighthouseOrganization();
   const templatesQuery = useLighthouseTemplates(organization?.id);
@@ -161,6 +161,7 @@ export function TemplatesManager() {
           {t("template_create")}
         </Button>
       </header>
+      {sampleTemplates}
 
       <div className="mt-8 flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
         <div className="relative w-full sm:max-w-[520px]">

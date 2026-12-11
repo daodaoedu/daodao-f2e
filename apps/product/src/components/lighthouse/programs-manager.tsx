@@ -96,6 +96,8 @@ import { DEFAULT_COHORT_TIMEZONE, TIME_ZONE_OPTIONS } from "@/utils/timezones";
 import { ConfirmDialog } from "./confirm-dialog";
 import { CopyCohortCheckInLink } from "./copy-cohort-check-in-link";
 import { JoinCode, useCohortShareUrl } from "./join-code";
+import { LighthouseSampleProgram } from "./lighthouse-demo-preview";
+import { LighthouseWorkspaceDemo } from "./lighthouse-demo-visibility";
 import {
   useLighthouseOrganization,
   useLighthouseOrganizationGuard,
@@ -2276,9 +2278,16 @@ interface ProgramPanelProps {
     description: string | null;
   };
   refreshPrograms: () => Promise<unknown>;
+  cohortCreationRequested: boolean;
+  onCohortRequestClose: () => void;
 }
 
-function ProgramPanel({ program, refreshPrograms }: ProgramPanelProps) {
+function ProgramPanel({
+  program,
+  refreshPrograms,
+  cohortCreationRequested,
+  onCohortRequestClose,
+}: ProgramPanelProps) {
   const t = useTranslations("lighthouse");
   const { organization } = useLighthouseOrganization();
   const currentOrganization = organization?.id === program.organizationId ? organization : null;
@@ -2303,7 +2312,12 @@ function ProgramPanel({ program, refreshPrograms }: ProgramPanelProps) {
   const templatesQuery = useLighthouseTemplates(program.organizationId);
   const templates = templatesQuery.data?.data;
   const [editing, setEditing] = useState(false);
-  const [creatingCohort, setCreatingCohort] = useState(false);
+  const [isCreatingCohort, setIsCreatingCohort] = useState(false);
+  const creatingCohort = isCreatingCohort || cohortCreationRequested;
+  function closeCohortForm() {
+    setIsCreatingCohort(false);
+    if (cohortCreationRequested) onCohortRequestClose();
+  }
   const [busy, setBusy] = useState(false);
   const programFormRef = useRef<HTMLFormElement>(null);
   const programSnapshotRef = useRef<string | null>(null);
@@ -2460,7 +2474,7 @@ function ProgramPanel({ program, refreshPrograms }: ProgramPanelProps) {
       setBusy(false);
       await mutate();
       setNewlyCreatedCohortId(response.data.data.id);
-      setCreatingCohort(false);
+      closeCohortForm();
       return true;
     },
     [program.id, mutate, t, serverErrorMessage]
@@ -2596,7 +2610,7 @@ function ProgramPanel({ program, refreshPrograms }: ProgramPanelProps) {
         <div className="flex items-center justify-between gap-4">
           <h3 className="font-semibold">{t("cohorts_title")}</h3>
           {!creatingCohort && (
-            <Button size="sm" onClick={() => setCreatingCohort(true)}>
+            <Button size="sm" onClick={() => setIsCreatingCohort(true)}>
               <Plus className="size-4" />
               {t("cohort_create")}
             </Button>
@@ -2612,7 +2626,7 @@ function ProgramPanel({ program, refreshPrograms }: ProgramPanelProps) {
               previewSource={previewSource}
               templates={templates}
               onSubmit={handleCohortCreate}
-              onClose={() => setCreatingCohort(false)}
+              onClose={closeCohortForm}
               busy={busy}
             />
           </div>
@@ -2645,32 +2659,65 @@ function ProgramPanel({ program, refreshPrograms }: ProgramPanelProps) {
   );
 }
 
-export function ProgramsManager() {
+type CreationIntent = "series" | "cohort";
+
+export function ProgramsManager({
+  initialCreate = null,
+}: {
+  initialCreate?: CreationIntent | null;
+}) {
   const t = useTranslations("lighthouse");
   const { organization } = useLighthouseOrganization();
   const { programs, isLoading, mutate } = useLighthousePrograms(organization?.id);
-  const [creating, setCreating] = useState(false);
+  const [creationIntent, setCreationIntent] = useState<CreationIntent | null>(initialCreate);
+  const [requestedCohortProgramId, setRequestedCohortProgramId] = useState<number | null>(null);
   const [busy, setBusy] = useState(false);
+  const firstSeriesForCohort = creationIntent === "cohort" && programs?.length === 0;
+  const creating = creationIntent === "series" || firstSeriesForCohort;
   useLighthouseOrganizationGuard(creating, busy);
   // AC-04：新建立的系列排最上方（與場次一致依 createdAt 新到舊，重整後仍成立）
   const visiblePrograms = programs?.slice().sort(newestFirst);
 
+  function requestCohortCreation(programId: number) {
+    setRequestedCohortProgramId(programId);
+    setCreationIntent(null);
+  }
+
+  function startCohortCreation() {
+    const [firstProgram, secondProgram] = visiblePrograms ?? [];
+    if (firstProgram && !secondProgram) {
+      requestCohortCreation(firstProgram.id);
+      return;
+    }
+    setCreationIntent("cohort");
+  }
+
   async function handleCreate(formData: FormData) {
-    if (!organization) return;
+    if (!organization || busy) return;
     setBusy(true);
     const response = await createLighthouseProgram({
       organizationId: organization.id,
       name: String(formData.get("name") ?? "").trim(),
       description: String(formData.get("description") ?? "").trim() || null,
     });
-    setBusy(false);
-    if (response.error) {
+    if (response.error || !response.data) {
+      setBusy(false);
       toast.error(t("program_create_failed"));
       return;
     }
-    await mutate();
-    setCreating(false);
+    if (firstSeriesForCohort) {
+      requestCohortCreation(response.data.data.id);
+    } else {
+      setCreationIntent(null);
+    }
     toast.success(t("program_created"));
+    try {
+      await mutate();
+    } catch {
+      toast.error(t("workspace_programs_refresh_failed"));
+    } finally {
+      setBusy(false);
+    }
   }
 
   return (
@@ -2685,10 +2732,25 @@ export function ProgramsManager() {
           </h1>
           <p className="mt-3 max-w-2xl text-[#5A7B79]">{t("programs_description")}</p>
         </div>
-        <Button onClick={() => setCreating((value) => !value)}>
-          {creating ? <X className="size-4" /> : <Plus className="size-4" />}
-          {creating ? t("close") : t("program_create")}
-        </Button>
+        <div className="flex flex-wrap gap-2">
+          <Button
+            disabled={busy || !organization || requestedCohortProgramId !== null}
+            onClick={() => setCreationIntent("series")}
+          >
+            <Plus className="size-4" aria-hidden="true" />
+            {t("demo_create_program")}
+          </Button>
+          <Button
+            variant="outline"
+            disabled={
+              busy || !organization || !programs || creating || requestedCohortProgramId !== null
+            }
+            onClick={startCohortCreation}
+          >
+            <Plus className="size-4" aria-hidden="true" />
+            {t("demo_open_cohort")}
+          </Button>
+        </div>
       </header>
 
       {creating && (
@@ -2700,14 +2762,60 @@ export function ProgramsManager() {
             <RadioTower className="size-5 text-[#0D7773]" />
             <h2 className="text-lg font-semibold">{t("program_create")}</h2>
           </div>
-          <Input name="name" required placeholder={t("program_name")} />
+          {firstSeriesForCohort && (
+            <p className="text-sm text-muted-foreground">
+              {t("workspace_first_series_for_cohort")}
+            </p>
+          )}
+          <Input
+            name="name"
+            required
+            placeholder={t("program_name")}
+            aria-label={t("program_name")}
+          />
           <Textarea name="description" placeholder={t("program_description")} />
-          <div>
+          <div className="flex flex-wrap gap-2">
             <Button type="submit" disabled={busy || !organization}>
               {t("create")}
             </Button>
+            <Button
+              type="button"
+              variant="ghost"
+              disabled={busy}
+              onClick={() => setCreationIntent(null)}
+            >
+              {t("cancel")}
+            </Button>
           </div>
         </form>
+      )}
+
+      {creationIntent === "cohort" && visiblePrograms && visiblePrograms.length > 0 && (
+        <section
+          className="mt-8 rounded-3xl border border-primary-lighter bg-white p-6"
+          aria-labelledby="choose-cohort-series"
+        >
+          <h2 id="choose-cohort-series" className="text-lg font-semibold">
+            {t("workspace_choose_cohort_series")}
+          </h2>
+          <ul className="mt-4 flex flex-wrap gap-2">
+            {visiblePrograms.map((program) => (
+              <li key={program.id}>
+                <Button variant="outline" onClick={() => requestCohortCreation(program.id)}>
+                  {program.name}
+                </Button>
+              </li>
+            ))}
+          </ul>
+          <Button
+            type="button"
+            variant="ghost"
+            className="mt-3"
+            onClick={() => setCreationIntent(null)}
+          >
+            {t("cancel")}
+          </Button>
+        </section>
       )}
 
       <div className="mt-8 grid gap-5">
@@ -2720,9 +2828,18 @@ export function ProgramsManager() {
           </div>
         )}
         {visiblePrograms?.map((program) => (
-          <ProgramPanel key={program.id} program={program} refreshPrograms={() => mutate()} />
+          <ProgramPanel
+            key={program.id}
+            program={program}
+            refreshPrograms={() => mutate()}
+            cohortCreationRequested={requestedCohortProgramId === program.id}
+            onCohortRequestClose={() => setRequestedCohortProgramId(null)}
+          />
         ))}
       </div>
+      <LighthouseWorkspaceDemo>
+        <LighthouseSampleProgram />
+      </LighthouseWorkspaceDemo>
     </div>
   );
 }
