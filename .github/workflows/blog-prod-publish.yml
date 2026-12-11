@@ -101,9 +101,12 @@ jobs:
       - name: Build approved website only
         env:
           ENV_PROD: ${{ secrets.ENV_PROD }}
+          # 公開值；與 linode-cd.yml 共用同一支 script，避免 managed 路徑再漏掉 action-maker 的 Turnstile
+          TURNSTILE_SITE_KEY: ${{ vars.TURNSTILE_SITE_KEY_PROD }}
         run: |
           umask 077
           printf '%s\n' "$ENV_PROD" > .env
+          sh .github/scripts/append-turnstile-site-key.sh .env
           cp .env apps/website/.env
           unset ENV_PROD BLOG_PROD_APPROVALS BLOG_PROD_QUEUE_APPROVALS
           pnpm --filter @daodao/config generate:env
