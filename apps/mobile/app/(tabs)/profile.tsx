@@ -251,7 +251,7 @@ export default function ProfileScreen() {
                   photoURL={profile?.photoURL ?? user?.photoURL}
                   personalSlogan={profile?.personalSlogan ?? user?.personalSlogan}
                   contactList={profile?.contactList ?? user?.contactList}
-                  connectionsCount={profile?.connectionsCount}
+                  connectionsCount={profile?.connectionsCount ?? undefined}
                   followersCount={profile?.followersCount}
                   hideConnectionsCount={profile?.hideConnectionsCount}
                   recentPracticeCount={profile?.recentPracticeCount}
