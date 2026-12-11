@@ -158,6 +158,7 @@ function normalizeRedirectLocation(request: NextRequest, response: NextResponse)
 }
 
 export default async function middleware(request: NextRequest) {
+  if (request.nextUrl.pathname === "/guide") return NextResponse.next();
   const { pathname } = request.nextUrl;
   if (pathname === "/zh-TW/dev/practice-expectations" && getEnv("NODE_ENV") === "development") {
     return NextResponse.next();
