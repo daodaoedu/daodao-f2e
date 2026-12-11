@@ -133,6 +133,7 @@ export function UserInfoCard({
   // 將 contactList 轉成有值的 social links 陣列
   const socialLinks = contactList
     ? SOCIAL_DISPLAY_ORDER.filter((p) => {
+        if (!editable && (p === "facebook" || p === "discord" || p === "line")) return false;
         const val = contactList[p as keyof IContactList];
         return val != null && val !== "";
       }).map((p) => ({
