@@ -22,13 +22,17 @@ import {
   formatActivityDate,
   formatActivityTime,
 } from "./cohort-activity-badge";
-import { CohortActivityDetailDialog } from "./cohort-activity-detail-dialog";
+import {
+  type ActivitySelection,
+  CohortActivityDetailDialog,
+} from "./cohort-activity-detail-dialog";
 import { CohortErrorState } from "./cohort-error-state";
 import { practiceGroupOptionLabels } from "./focus-comment-logic";
 
 interface CohortActivityProps {
   programId: number;
   cohortId: number;
+  initialCheckinId?: string;
 }
 
 const PAGE_SIZE = 50;
@@ -39,7 +43,7 @@ const ROW_GRID = "grid-cols-[minmax(120px,0.8fr)_86px_96px_116px_minmax(280px,1.
  * 四張統計卡與列表共用同一組篩選（期間／類型／實踐／關鍵字／只看有文字），列表依日期分段、同日由晚到早。
  * 篩選皆帶進 SWR key，切換條件時不會殘留上一組結果（FR-ACT-08）。
  */
-export function CohortActivity({ programId, cohortId }: CohortActivityProps) {
+export function CohortActivity({ programId, cohortId, initialCheckinId }: CohortActivityProps) {
   const t = useTranslations("lighthouse");
   const [range, setRange] = useState<{ from?: string; to?: string }>({});
   const [type, setType] = useState<LighthouseActivityType | "">("");
@@ -48,7 +52,9 @@ export function CohortActivity({ programId, cohortId }: CohortActivityProps) {
   const [debouncedKeyword, setDebouncedKeyword] = useState("");
   const [hasText, setHasText] = useState(false);
   const [offset, setOffset] = useState(0);
-  const [detail, setDetail] = useState<LighthouseActivityItem | null>(null);
+  const [detail, setDetail] = useState<ActivitySelection | null>(
+    initialCheckinId ? { type: "checkin", id: initialCheckinId } : null
+  );
   const [nameColumnWidth, setNameColumnWidth] = useState(120);
 
   useEffect(() => {
@@ -99,13 +105,25 @@ export function CohortActivity({ programId, cohortId }: CohortActivityProps) {
     return groups;
   }, [data?.items, timezone]);
 
+  const detailDialog = (
+    <CohortActivityDetailDialog
+      programId={programId}
+      cohortId={cohortId}
+      item={detail}
+      timezone={timezone}
+      onClose={() => setDetail(null)}
+    />
+  );
   if (feed.error || feed.validationError)
     return (
-      <CohortErrorState
-        message={t("load_failed")}
-        retryLabel={t("retry")}
-        onRetry={() => void feed.mutate()}
-      />
+      <>
+        <CohortErrorState
+          message={t("load_failed")}
+          retryLabel={t("retry")}
+          onRetry={() => void feed.mutate()}
+        />
+        {detailDialog}
+      </>
     );
 
   const stats = data?.stats;
@@ -452,13 +470,7 @@ export function CohortActivity({ programId, cohortId }: CohortActivityProps) {
         )}
       </section>
 
-      <CohortActivityDetailDialog
-        programId={programId}
-        cohortId={cohortId}
-        item={detail}
-        timezone={timezone}
-        onClose={() => setDetail(null)}
-      />
+      {detailDialog}
     </div>
   );
 }
