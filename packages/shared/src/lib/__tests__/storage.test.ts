@@ -2,6 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { getStorage, getStorageKey, getStorageScopes, StorageEnum } from "../storage";
 
 const expectedStorageKeys: Record<keyof typeof StorageEnum, string> = {
+  CalendarIntegrationPoc: "_calendarintegrationpoc",
   Quiz: "_quiz",
   UserInfo: "_userinfo",
   Whitelist: "_whitelist",

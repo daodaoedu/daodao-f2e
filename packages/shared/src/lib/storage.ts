@@ -3,6 +3,8 @@
 type StorageType = "localStorage" | "sessionStorage";
 
 export enum StorageEnum {
+  /** Synthetic Google Calendar POC state, separate from real account data. */
+  CalendarIntegrationPoc = "CalendarIntegrationPoc",
   /** 用於存儲使用者做島島測試的 sessionStorage */
   Quiz = "Quiz",
   /** 用於存儲使用者資訊的 localStorage（非敏感資料） */
@@ -43,6 +45,7 @@ export enum StorageEnum {
 }
 
 const mapStorageKeyToStorageType: Record<StorageEnum, StorageType> = {
+  CalendarIntegrationPoc: "localStorage",
   Quiz: "sessionStorage",
   UserInfo: "localStorage",
   Whitelist: "localStorage",
