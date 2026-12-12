@@ -37,6 +37,9 @@ export const MobileSidebar = ({ identifier }: SidebarProps) => {
   const initial = displayName.charAt(0).toUpperCase();
 
   const isHomePage = pathname === "/" || pathname === "/en" || pathname === "/zh-TW";
+  const isCheckInDetailPage = /^(?:\/(?:en|zh-TW))?\/practices\/[^/]+\/check-ins\/[^/]+\/?$/.test(
+    pathname
+  );
   // Practice detail lets the logo scroll away so it never covers the page content.
   const isPracticeDetailPage = isPracticeDetailPath(pathname);
 
@@ -90,7 +93,11 @@ export const MobileSidebar = ({ identifier }: SidebarProps) => {
     <>
       <div
         ref={logoRef}
-        className={cn("top-5 left-5 z-20", isPracticeDetailPage ? "absolute" : "fixed")}
+        className={cn(
+          "left-5 z-20",
+          isCheckInDetailPage ? "top-0.5" : "top-5",
+          isPracticeDetailPage ? "absolute" : "fixed"
+        )}
       >
         <CustomLink href="/" aria-label={t("back_to_website")}>
           <Image src={favicon256Png.src} alt="daodao logo" width={40} height={40} />
