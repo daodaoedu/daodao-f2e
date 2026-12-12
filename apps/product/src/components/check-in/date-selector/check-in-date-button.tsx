@@ -1,6 +1,6 @@
 "use client";
 
-import { useTranslations } from "@daodao/i18n";
+import { useLocale, useTranslations } from "@daodao/i18n";
 import { Button } from "@daodao/ui/components/button";
 import { cn } from "@daodao/ui/lib/utils";
 import { format, parseISO } from "date-fns";
@@ -12,6 +12,7 @@ interface ICheckInDateButtonProps {
   activeCheckInId: string;
   /** 目前打卡的日期（yyyy-MM-dd），用於同日多筆打卡時正確高亮 */
   activeDate?: string;
+  showMonth?: boolean;
   onSelect: (checkInId: string) => void;
   className?: string;
 }
@@ -30,10 +31,12 @@ export const CheckInDateButton = ({
   checkIns,
   activeCheckInId,
   activeDate,
+  showMonth = false,
   onSelect,
   className,
 }: ICheckInDateButtonProps) => {
   const t = useTranslations("check_in");
+  const locale = useLocale();
   const hasCheckIn = item.hasCheckIn ?? !!checkIns[item.id];
   // 優先使用日期比對（支援同日多筆打卡切換時仍正確高亮），否則降級為 ID 比對
   const isActive =
@@ -52,9 +55,10 @@ export const CheckInDateButton = ({
         }
       }}
       variant="white"
+      size="icon"
       disabled={!hasCheckIn}
       className={cn(
-        "relative size-12 shrink-0 overflow-hidden",
+        "relative size-11 shrink-0 overflow-hidden",
         // 所有按鈕都是白色底（避免背景透出）
         "bg-white",
         // 當前選擇：橘色邊框
@@ -78,7 +82,14 @@ export const CheckInDateButton = ({
           : t("date_no_record", { date: item.date })
       }
     >
-      <span className="relative z-10 text-base font-semibold">{format(date, "d")}</span>
+      <span className="relative z-10 flex flex-col items-center gap-0.5 text-sm font-semibold leading-none">
+        {showMonth && (
+          <span className="text-[9px] leading-none text-bg-dark">
+            {new Intl.DateTimeFormat(locale, { month: "short" }).format(date)}
+          </span>
+        )}
+        {format(date, "d")}
+      </span>
     </Button>
   );
 };

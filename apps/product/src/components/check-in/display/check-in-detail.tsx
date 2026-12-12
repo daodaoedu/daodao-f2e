@@ -32,6 +32,7 @@ import { enUS, zhTW } from "date-fns/locale";
 import { ArrowLeft, Ellipsis, Pencil, Share2 } from "lucide-react";
 import * as React from "react";
 import { useCallback, useTransition } from "react";
+import { createPortal } from "react-dom";
 import {
   CommentSection,
   type IComment,
@@ -57,6 +58,7 @@ export { isApiCommentNode } from "./api-comment-node";
 
 interface ICheckInDetailProps {
   checkInData: ICheckInDisplayData;
+  headerActionsContainer?: HTMLDivElement | null;
   cohortName?: string;
   organizationName?: string;
   /** 編輯完成回調 */
@@ -287,6 +289,7 @@ export function CheckInCommentSheetContent({
 
 export const CheckInDetail = ({
   checkInData,
+  headerActionsContainer,
   cohortName,
   organizationName,
   onEditComplete,
@@ -477,59 +480,58 @@ export const CheckInDetail = ({
     </div>
   );
 
+  const actionsMenu = (
+    <DropdownMenu>
+      <DropdownMenuTrigger asChild>
+        <Button
+          variant="ghost"
+          size="icon"
+          aria-label={t("more_options")}
+          className="size-9 rounded-full bg-primary-darker/60 text-white hover:bg-primary-darker/80 hover:text-white"
+        >
+          <Ellipsis className="size-5" />
+        </Button>
+      </DropdownMenuTrigger>
+      <DropdownMenuContent align="end">
+        {isOwner ? (
+          <>
+            {onEditComplete && (
+              <DropdownMenuItem onClick={openEditCheckInSheet} className="gap-2 text-text-dark">
+                <Pencil className="size-4 shrink-0" />
+                {t("edit_check_in")}
+              </DropdownMenuItem>
+            )}
+            <DropdownMenuItem onClick={handleOpenBrowseActivity} className="gap-2 text-text-dark">
+              <ChartColumnIncreasingSvg className="size-4 shrink-0" />
+              {t("browse_activity")}
+            </DropdownMenuItem>
+          </>
+        ) : (
+          <>
+            <DropdownMenuItem
+              onClick={() => window.open("https://tally.so/r/BzGQy4", "_blank")}
+              className="gap-2 text-text-dark"
+            >
+              <FlagOutlineSvg className="size-4 shrink-0" />
+              {t("report")}
+            </DropdownMenuItem>
+            <DropdownMenuItem onClick={handleOpenBrowseActivity} className="gap-2 text-text-dark">
+              <ChartColumnIncreasingSvg className="size-4 shrink-0" />
+              {t("browse_activity")}
+            </DropdownMenuItem>
+          </>
+        )}
+      </DropdownMenuContent>
+    </DropdownMenu>
+  );
+
   return (
     <div className="max-w-[350px] mx-auto">
-      {/* 三點選單 */}
-      <div className="flex justify-end mb-2">
-        <DropdownMenu>
-          <DropdownMenuTrigger asChild>
-            <Button
-              variant="ghost"
-              size="icon"
-              aria-label={t("more_options")}
-              className="size-9 rounded-full bg-primary-darker/60 text-white hover:bg-primary-darker/80 hover:text-white"
-            >
-              <Ellipsis className="size-5" />
-            </Button>
-          </DropdownMenuTrigger>
-          <DropdownMenuContent align="end">
-            {isOwner ? (
-              <>
-                {onEditComplete && (
-                  <DropdownMenuItem onClick={openEditCheckInSheet} className="gap-2 text-text-dark">
-                    <Pencil className="size-4 shrink-0" />
-                    {t("edit_check_in")}
-                  </DropdownMenuItem>
-                )}
-                <DropdownMenuItem
-                  onClick={handleOpenBrowseActivity}
-                  className="gap-2 text-text-dark"
-                >
-                  <ChartColumnIncreasingSvg className="size-4 shrink-0" />
-                  {t("browse_activity")}
-                </DropdownMenuItem>
-              </>
-            ) : (
-              <>
-                <DropdownMenuItem
-                  onClick={() => window.open("https://tally.so/r/BzGQy4", "_blank")}
-                  className="gap-2 text-text-dark"
-                >
-                  <FlagOutlineSvg className="size-4 shrink-0" />
-                  {t("report")}
-                </DropdownMenuItem>
-                <DropdownMenuItem
-                  onClick={handleOpenBrowseActivity}
-                  className="gap-2 text-text-dark"
-                >
-                  <ChartColumnIncreasingSvg className="size-4 shrink-0" />
-                  {t("browse_activity")}
-                </DropdownMenuItem>
-              </>
-            )}
-          </DropdownMenuContent>
-        </DropdownMenu>
-      </div>
+      {headerActionsContainer ? (
+        createPortal(actionsMenu, headerActionsContainer)
+      ) : (
+        <div className="mb-2 flex justify-end">{actionsMenu}</div>
+      )}
 
       <CheckInCard
         taskTitle={practiceTitle}

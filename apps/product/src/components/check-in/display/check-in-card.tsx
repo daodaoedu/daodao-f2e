@@ -111,7 +111,10 @@ export const CheckInCard = ({
         )}
       >
         {/* 筆記本裝訂線（頂部） */}
-        <NotebookHoleSvg className="absolute -top-7 left-0" />
+        <NotebookHoleSvg
+          aria-hidden="true"
+          className="pointer-events-none absolute bottom-full left-0 h-auto w-full translate-y-[43%]"
+        />
 
         {/* 可滾動內容區 + 底部漸層遮罩 */}
         <div className="relative">
@@ -151,10 +154,9 @@ export const CheckInCard = ({
               style={{
                 backgroundImage:
                   "linear-gradient(to bottom, transparent 0px, transparent 38px, #99ECFF 38px, #99ECFF 39px)",
-                backgroundSize: "280px 39px",
+                backgroundSize: "calc(100% - 30px) 39px",
                 backgroundRepeat: "repeat-y",
-                backgroundPositionX: "15px",
-                backgroundPositionY: "-10px",
+                backgroundPosition: "center -10px",
               }}
             >
               <div className="relative space-y-0 pl-[22px]">
@@ -162,7 +164,7 @@ export const CheckInCard = ({
                 {isBlankContent(content) && showEmptyHint ? (
                   <p className="text-light-gray text-sm italic">{t("empty_content_hint")}</p>
                 ) : (
-                  <p className="text-text-dark font-medium leading-[39px] whitespace-pre-wrap wrap-break-word">
+                  <p className="text-text-dark font-medium leading-[39px] whitespace-pre-wrap wrap-break-word max-sm:pr-[22px]">
                     <CheckInDescriptionText content={content} linkify />
                   </p>
                 )}
