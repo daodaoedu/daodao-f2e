@@ -43,7 +43,7 @@ export function LighthouseMcpConsent({ transactionId, access, callback, apiOrigi
     }
   };
 
-  const approve = async () => {
+  const approve = async (granted: LighthouseMcpAccess) => {
     if (
       !transactionId ||
       !callback ||
@@ -58,7 +58,7 @@ export function LighthouseMcpConsent({ transactionId, access, callback, apiOrigi
     setPending(true);
     setFailed(false);
     try {
-      const code = await requestLighthouseMcpCode(apiOrigin, transactionId, access);
+      const code = await requestLighthouseMcpCode(apiOrigin, transactionId, granted);
       if (code) {
         callbackForm({ transactionId, code });
         return;
@@ -116,13 +116,24 @@ export function LighthouseMcpConsent({ transactionId, access, callback, apiOrigi
                 </Link>
               </Button>
             ) : (
-              <Button
-                onClick={() => void approve()}
-                variant="orange"
-                disabled={pending || isLoading}
-              >
-                {pending ? t("pending") : access === "manage" ? t("approveManage") : t("approve")}
-              </Button>
+              <>
+                <Button
+                  onClick={() => void approve(access)}
+                  variant="orange"
+                  disabled={pending || isLoading}
+                >
+                  {pending ? t("pending") : access === "manage" ? t("approveManage") : t("approve")}
+                </Button>
+                {access === "manage" && (
+                  <Button
+                    onClick={() => void approve("read")}
+                    variant="outline"
+                    disabled={pending || isLoading}
+                  >
+                    {t("approveReadOnly")}
+                  </Button>
+                )}
+              </>
             )}
             <Button onClick={deny} variant="outline" disabled={pending || isLoading}>
               {t("deny")}
