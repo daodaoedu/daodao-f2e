@@ -4,7 +4,15 @@ import { useSettingsCompletion } from "@daodao/api";
 import { ArrowRightOutlineSvg } from "@daodao/assets";
 import { useTranslations } from "@daodao/i18n";
 import { CustomLink } from "@daodao/ui/components/custom-link";
-import { AlertCircle, Bell, LibraryBig, LogOut, Settings, SquareUser } from "lucide-react";
+import {
+  AlertCircle,
+  Bell,
+  CalendarDays,
+  LibraryBig,
+  LogOut,
+  Settings,
+  SquareUser,
+} from "lucide-react";
 import { useLogoutDialog } from "@/hooks/use-logout-dialog";
 
 type SettingsItem = {
@@ -42,6 +50,12 @@ const settingsItems: SettingsItem[] = [
     labelKey: "settings_notifications",
     icon: Bell,
     href: "/settings/notifications",
+  },
+  {
+    id: "calendar",
+    labelKey: "settings_calendar_integration",
+    icon: CalendarDays,
+    href: "/settings/calendar",
   },
 ];
 
