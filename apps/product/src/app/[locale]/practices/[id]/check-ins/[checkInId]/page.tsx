@@ -16,7 +16,7 @@ import { useParams, useSearchParams } from "@daodao/i18n/navigation";
 import { Button } from "@daodao/ui/components/button";
 import { toast } from "@daodao/ui/components/sonner";
 import { addDays, format, isValid, parse } from "date-fns";
-import { useEffect, useMemo } from "react";
+import { useEffect, useMemo, useState } from "react";
 import {
   CheckInButton,
   CheckInDateSelector,
@@ -82,6 +82,7 @@ const generateFullDateRange = (
 
 export default function CheckInDetailPage() {
   const t = useTranslations("practice");
+  const [headerActionsContainer, setHeaderActionsContainer] = useState<HTMLDivElement | null>(null);
   const cohortT = useTranslations("cohort");
   const params = useParams();
   const searchParams = useSearchParams();
@@ -369,7 +370,7 @@ export default function CheckInDetailPage() {
     <WithLayoutFrame className="bg-logo-cyan">
       <div className="relative w-full min-h-screen z-10 overflow-hidden overflow-y-auto bg-logo-cyan">
         <Deco4Svg className="absolute top-0 right-0 -z-10" width={270} height={484} />
-        {/* 日期選擇器（mobile 版本整合標題列） */}
+        {/* 日期選擇器包含各螢幕尺寸的共用標題列 */}
         <CheckInDateSelector
           checkInDates={fullCheckInDates}
           checkIns={checkInsRecord}
@@ -379,18 +380,12 @@ export default function CheckInDetailPage() {
           checkInCount={checkInRecordCount}
           title={t("checkin_title")}
           closeActionTo={practiceDetailPath}
+          headerActionsRef={setHeaderActionsContainer}
         />
-        {/* Desktop 版本的標題列 */}
-        <div className="hidden md:block">
-          <PageHeader
-            title={t("checkin_title")}
-            variant="light"
-            rightActionTo={practiceDetailPath}
-          />
-        </div>
-        <main className="max-w-[448px] mx-auto pt-[150px] md:pt-10 px-5 pb-52">
+        <main className="max-w-[448px] mx-auto pt-[134px] px-5 pb-52">
           <CheckInDetail
             checkInData={checkInData}
+            headerActionsContainer={headerActionsContainer}
             cohortName={cohortNameFromView ?? practiceCohortName}
             organizationName={organizationNameFromView ?? practiceOrganizationName}
             onEditComplete={canEditCheckIn ? handleEditComplete : undefined}
