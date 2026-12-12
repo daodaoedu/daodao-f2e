@@ -5,15 +5,16 @@ import { useLocale, useTranslations } from "@daodao/i18n";
 import { getPathname, Link } from "@daodao/i18n/navigation";
 import { Button } from "@daodao/ui/components/button";
 import { useRef, useState } from "react";
-import { requestLighthouseMcpCode } from "@/lib/lighthouse-mcp-consent";
+import { type LighthouseMcpAccess, requestLighthouseMcpCode } from "@/lib/lighthouse-mcp-consent";
 
 interface Props {
   transactionId: string | null;
+  access: LighthouseMcpAccess;
   callback: string | null;
   apiOrigin: string | null;
 }
 
-export function LighthouseMcpConsent({ transactionId, callback, apiOrigin }: Props) {
+export function LighthouseMcpConsent({ transactionId, access, callback, apiOrigin }: Props) {
   const t = useTranslations("auth.lighthouseMcp");
   const locale = useLocale();
   const { user, isAuthenticated, isLoading, authCheckUnavailable, refreshAuth } = useAuth();
@@ -42,7 +43,7 @@ export function LighthouseMcpConsent({ transactionId, callback, apiOrigin }: Pro
     }
   };
 
-  const approve = async () => {
+  const approve = async (granted: LighthouseMcpAccess) => {
     if (
       !transactionId ||
       !callback ||
@@ -57,7 +58,7 @@ export function LighthouseMcpConsent({ transactionId, callback, apiOrigin }: Pro
     setPending(true);
     setFailed(false);
     try {
-      const code = await requestLighthouseMcpCode(apiOrigin, transactionId);
+      const code = await requestLighthouseMcpCode(apiOrigin, transactionId, granted);
       if (code) {
         callbackForm({ transactionId, code });
         return;
@@ -79,7 +80,13 @@ export function LighthouseMcpConsent({ transactionId, callback, apiOrigin }: Pro
 
   const loginDestination = getPathname({
     locale,
-    href: { pathname: "/auth/lighthouse-mcp", query: { transactionId: transactionId ?? "" } },
+    href: {
+      pathname: "/auth/lighthouse-mcp",
+      query: {
+        transactionId: transactionId ?? "",
+        ...(access === "manage" ? { access } : {}),
+      },
+    },
   });
 
   return (
@@ -87,7 +94,8 @@ export function LighthouseMcpConsent({ transactionId, callback, apiOrigin }: Pro
       <h1 className="text-2xl font-semibold text-text-dark">{t("title")}</h1>
       {transactionId && callback && apiOrigin ? (
         <>
-          <p className="text-text-gray">{t("scope")}</p>
+          <p className="text-text-gray">{access === "manage" ? t("scopeRead") : t("scope")}</p>
+          {access === "manage" && <p className="text-text-dark">{t("scopeManage")}</p>}
           {isAuthenticated && user && (
             <p className="break-words text-sm text-text-dark">
               {t("account", { name: user.name || user.email || t("accountFallback") })}
@@ -108,13 +116,24 @@ export function LighthouseMcpConsent({ transactionId, callback, apiOrigin }: Pro
                 </Link>
               </Button>
             ) : (
-              <Button
-                onClick={() => void approve()}
-                variant="orange"
-                disabled={pending || isLoading}
-              >
-                {pending ? t("pending") : t("approve")}
-              </Button>
+              <>
+                <Button
+                  onClick={() => void approve(access)}
+                  variant="orange"
+                  disabled={pending || isLoading}
+                >
+                  {pending ? t("pending") : access === "manage" ? t("approveManage") : t("approve")}
+                </Button>
+                {access === "manage" && (
+                  <Button
+                    onClick={() => void approve("read")}
+                    variant="outline"
+                    disabled={pending || isLoading}
+                  >
+                    {t("approveReadOnly")}
+                  </Button>
+                )}
+              </>
             )}
             <Button onClick={deny} variant="outline" disabled={pending || isLoading}>
               {t("deny")}

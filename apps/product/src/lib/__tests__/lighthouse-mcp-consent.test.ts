@@ -2,6 +2,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import {
   getLighthouseMcpCallback,
   isLighthouseMcpTransaction,
+  parseLighthouseMcpAccess,
   requestLighthouseMcpCode,
   revokeLighthouseMcpAccess,
 } from "../lighthouse-mcp-consent";
@@ -52,6 +53,29 @@ describe("Lighthouse MCP consent", () => {
       cache: "no-store",
       body: JSON.stringify({ transactionId }),
     });
+  });
+
+  it("treats only an explicit manage request as management access", () => {
+    expect(parseLighthouseMcpAccess("manage")).toBe("manage");
+    for (const value of [undefined, "read", "MANAGE", ["manage"], "manage "]) {
+      expect(parseLighthouseMcpAccess(value)).toBe("read");
+    }
+  });
+
+  it("asks the server for management scope only when management was requested", async () => {
+    const request = vi
+      .fn()
+      .mockImplementation(async () => Response.json({ success: true, data: { code } }));
+    vi.stubGlobal("fetch", request);
+
+    expect(await requestLighthouseMcpCode("https://api.example", transactionId, "manage")).toBe(
+      code
+    );
+    expect(await requestLighthouseMcpCode("https://api.example", transactionId, "read")).toBe(code);
+    expect(request.mock.calls.map(([, init]) => JSON.parse(init.body))).toEqual([
+      { transactionId, scopes: ["checkins:read", "lighthouse:manage"] },
+      { transactionId },
+    ]);
   });
 
   it.each([
