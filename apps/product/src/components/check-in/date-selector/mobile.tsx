@@ -21,15 +21,18 @@ export const MobileCheckInDateSelector = ({
   checkInCount,
   title,
   closeActionTo,
+  headerActionsRef,
 }: ICheckInDateSelectorProps) => {
   const t = useTranslations("check_in");
   const locale = useLocale();
   const router = useSafeRouter();
   const prefersReducedMotion = useMediaQuery("(prefers-reduced-motion: reduce)");
-  const [hasDateOverflow, setHasDateOverflow] = useState(false);
 
   const cohortViewQuery = useCohortViewQuery();
   const [isVisible, setIsVisible] = useState(true);
+  const [canScrollEarlier, setCanScrollEarlier] = useState(false);
+  const [canScrollLater, setCanScrollLater] = useState(false);
+  const hasDateOverflow = canScrollEarlier || canScrollLater;
   const [visibleMonthLabel, setVisibleMonthLabel] = useState(() => {
     const date =
       checkInDates.find((item) => item.date === activeDate)?.date ?? checkInDates[0]?.date;
@@ -48,9 +51,13 @@ export const MobileCheckInDateSelector = ({
   const dragStartX = useRef(0);
   const dragScrollLeft = useRef(0);
 
-  const updateVisibleMonthLabel = useCallback(() => {
+  const updateDateStrip = useCallback(() => {
     const container = scrollContainerRef.current;
     if (!container) return;
+
+    const scrollLimit = container.scrollWidth - container.clientWidth;
+    setCanScrollEarlier(container.scrollLeft > 1);
+    setCanScrollLater(container.scrollLeft < scrollLimit - 1);
 
     const containerRect = container.getBoundingClientRect();
     const dateItems = Array.from(container.querySelectorAll<HTMLElement>("[data-check-in-date]"));
@@ -75,19 +82,16 @@ export const MobileCheckInDateSelector = ({
     );
   }, [locale]);
 
-  // The date count alone cannot determine whether the strip fits on a narrow screen.
   useLayoutEffect(() => {
     const container = scrollContainerRef.current;
     if (!container) return;
-    const updateOverflow = () =>
-      setHasDateOverflow(container.scrollWidth > container.clientWidth + 1);
-    updateOverflow();
-    const observer = new ResizeObserver(updateOverflow);
+
+    updateDateStrip();
+    const observer = new ResizeObserver(updateDateStrip);
     observer.observe(container);
-    const list = container.firstElementChild;
-    if (list) observer.observe(list);
+    if (container.firstElementChild) observer.observe(container.firstElementChild);
     return () => observer.disconnect();
-  }, []);
+  }, [updateDateStrip]);
 
   // 處理滾動時隱藏/顯示面板
   useEffect(() => {
@@ -137,8 +141,8 @@ export const MobileCheckInDateSelector = ({
     if (activeButton) {
       activeButton.scrollIntoView({ behavior: "instant", inline: "center", block: "nearest" });
     }
-    requestAnimationFrame(updateVisibleMonthLabel);
-  }, [activeDate, checkInDates, updateVisibleMonthLabel]);
+    requestAnimationFrame(updateDateStrip);
+  }, [activeDate, checkInDates, updateDateStrip]);
 
   // 滑鼠拖曳：按下
   const handleMouseDown = useCallback((e: React.MouseEvent) => {
@@ -220,8 +224,9 @@ export const MobileCheckInDateSelector = ({
     <nav
       ref={navRef}
       className={cn(
-        "fixed top-0 left-0 right-0 z-30 transition-[left,transform] duration-300 ease-in-out md:left-[calc(50%_+_var(--sidebar-center-offset))] md:right-auto md:w-[720px] md:max-w-[calc(100vw-40px)] md:-translate-x-1/2",
-        !isVisible && "-translate-y-full"
+        "fixed top-0 left-0 right-0 z-30 transition-[left,transform] duration-300 ease-in-out md:left-[calc(50%_+_var(--sidebar-center-offset))] md:right-auto md:w-[720px] md:max-w-[calc(100%_-_var(--sidebar-center-offset)*2_-_40px)] md:-translate-x-1/2",
+        !isVisible &&
+          "-translate-y-full has-[:focus-visible]:translate-y-0 has-[:focus-visible]:duration-0"
       )}
       onMouseDown={handleMouseDown}
       onMouseMove={handleMouseMove}
@@ -230,34 +235,37 @@ export const MobileCheckInDateSelector = ({
       onClickCapture={handleClickCapture}
     >
       {/* 標題列 */}
-      <div className="relative flex h-11 items-center justify-center px-4">
+      <div className="relative flex h-11 items-center gap-1 pr-2 pl-16 md:justify-center md:px-4">
         {/* 中間標題，日期提示箭頭分置標題左右 */}
         {title && (
-          <div className="flex items-center justify-center gap-2">
+          <div className="flex min-w-0 flex-1 items-center justify-center gap-0.5 md:flex-none md:gap-2">
             {hasDateOverflow && (
               <Button
                 type="button"
                 variant="ghost"
                 size="icon"
                 aria-label={t("date_scroll_left")}
+                disabled={!canScrollEarlier}
                 onClick={() => scrollDates(-1)}
                 animation="none"
-                className="size-7 text-bg-dark/60 hover:bg-bg-dark/5"
+                className="size-6 shrink-0 text-bg-dark/60 hover:bg-bg-dark/5 md:size-7"
               >
                 <ChevronLeft className="size-4" aria-hidden="true" />
               </Button>
             )}
-            <h1
-              className="text-lg font-medium text-bg-dark"
-              aria-describedby={hasDateOverflow ? "date-scroll-hint" : undefined}
-            >
-              {title}
-            </h1>
-            {checkInCount !== undefined && (
-              <span className="rounded-md bg-white/45 px-1.5 py-0.5 text-[10px] font-semibold leading-3 text-bg-dark/75">
-                {checkInCount}
-              </span>
-            )}
+            <div className="flex min-w-0 items-center gap-2 px-1 py-0.5 md:px-2">
+              <h1
+                className="min-w-0 text-balance text-center text-base font-medium leading-tight text-white md:text-lg md:leading-7"
+                aria-describedby={hasDateOverflow ? "date-scroll-hint" : undefined}
+              >
+                {title}
+              </h1>
+              {checkInCount !== undefined && (
+                <span className="shrink-0 rounded-md bg-bg-dark/60 px-1 py-0.5 text-[10px] font-semibold leading-3 text-white">
+                  {checkInCount}
+                </span>
+              )}
+            </div>
             {hasDateOverflow && (
               <>
                 <Button
@@ -265,9 +273,10 @@ export const MobileCheckInDateSelector = ({
                   variant="ghost"
                   size="icon"
                   aria-label={t("date_scroll_right")}
+                  disabled={!canScrollLater}
                   onClick={() => scrollDates(1)}
                   animation="none"
-                  className="size-7 text-bg-dark/60 hover:bg-bg-dark/5"
+                  className="size-6 shrink-0 text-bg-dark/60 hover:bg-bg-dark/5 md:size-7"
                 >
                   <ChevronRight className="size-4" aria-hidden="true" />
                 </Button>
@@ -279,43 +288,45 @@ export const MobileCheckInDateSelector = ({
           </div>
         )}
 
-        {/* 右側關閉按鈕 */}
-        <Button
-          variant="ghost"
-          size="icon"
-          onClick={handleClose}
-          aria-label={t("close")}
-          animation="none"
-          className="absolute right-3 top-1/2 size-9 -translate-y-1/2 rounded-full bg-white/45 text-bg-dark/60 hover:bg-white/70"
-        >
-          <X className="size-5" />
-        </Button>
+        <div className="z-10 ml-auto flex shrink-0 items-center gap-1 md:absolute md:right-3 md:top-1/2 md:ml-0 md:-translate-y-1/2 md:gap-2">
+          {headerActionsRef && <div ref={headerActionsRef} />}
+          <Button
+            variant="ghost"
+            size="icon"
+            onClick={handleClose}
+            aria-label={t("close")}
+            animation="none"
+            className="size-9 rounded-full bg-white/45 text-bg-dark/60 hover:bg-white/70"
+          >
+            <X className="size-5" />
+          </Button>
+        </div>
       </div>
 
       {/* 日期選擇器 */}
       <div className="relative mx-2 mt-1 rounded-3xl border border-white/50 bg-[#E9FEFFB2]/65 shadow-sm backdrop-blur-lg md:mx-0">
-        <p className="pointer-events-none absolute left-4 top-2 z-10 h-3 whitespace-nowrap text-[10px] font-medium text-bg-dark/75">
+        <p className="pointer-events-none absolute left-14 top-1 z-10 whitespace-nowrap text-[10px] font-medium leading-3 text-bg-dark/75 md:left-4">
           {visibleMonthLabel}
         </p>
         <div
           ref={scrollContainerRef}
           className="overflow-x-auto overscroll-x-contain scrollbar-hide px-4"
-          onScroll={updateVisibleMonthLabel}
+          onScroll={updateDateStrip}
         >
-          <ol className="mx-auto flex w-fit items-center justify-center gap-3 pb-3 pt-3 pr-48">
-            {checkInDates.map((item) => {
+          <ol className="mx-auto flex w-fit items-center justify-center gap-2 pt-5 pb-2">
+            {checkInDates.map((item, index) => {
+              const previousDate = checkInDates[index - 1];
+              const startsNewMonth =
+                previousDate !== undefined &&
+                item.date.slice(0, 7) !== previousDate.date.slice(0, 7);
               return (
-                <li
-                  key={item.id}
-                  data-check-in-date={item.date}
-                  className="flex shrink-0 flex-col items-center gap-1"
-                >
-                  <p className="h-3" aria-hidden="true" />
+                <li key={item.id} data-check-in-date={item.date} className="flex shrink-0">
                   <CheckInDateButton
                     item={item}
                     checkIns={checkIns}
                     activeCheckInId={activeCheckInId}
                     activeDate={activeDate}
+                    showMonth={startsNewMonth}
                     onSelect={handleDateSelect}
                   />
                 </li>
