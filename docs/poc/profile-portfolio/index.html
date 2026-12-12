@@ -1,0 +1,727 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="theme-color" content="#FFFFFF" />
+    <title>Alex Lin · Dao Dao profile concept</title>
+    <style>
+      :root {
+        --primary-palest: #F3FCFC; --primary-pale: #EEF9F9; --primary-lightest: #DEF5F5; --primary-lighter: #89DAD7; --primary-base: #16B9B3;
+        --text-dark: #295E5C; --basic-200: #DBDBDB; --basic-400: #536166; --gray-mid: #9FB5B8; --gray-light: #E4EAE9; --very-light-gray: #F4F6F6; --bg-dark: #0D3036;
+        --success: #86C84A; --white: #FFFFFF; --surface: #FFFFFF; --logo-orange: #FFA10E; --logo-yellow: #F9E41E; --mascot-aqua: #98ECFF; --danger: #C65353;
+        --island-d-bg: #E9F3F5; --island-d-text: #48809A; --island-a-bg: #F5F0E9; --island-a-text: #9A6948; --island-a-accent: #FFA10B;
+        --island-o-bg: #E9F5EE; --island-o-text: #489A95; --island-c-bg: #F5F4E9; --island-c-text: #9D8242; --island-c-accent: #F9E41C;
+        --radius-sm: 6px; --radius-md: 10px; --radius-lg: 14px; --radius-xl: 20px;
+        font-family: "Noto Sans TC", ui-sans-serif, system-ui, sans-serif, "Apple Color Emoji", "Segoe UI Emoji", "Segoe UI Symbol", "Noto Color Emoji";
+        color-scheme: light; color: var(--text-dark); background: var(--surface); font-synthesis: none; text-rendering: optimizeLegibility;
+      }
+      :root[data-theme="dark"] {
+        color-scheme: dark;
+        --primary-palest: #152326; --primary-pale: #1B3033; --primary-lightest: #244447; --primary-lighter: #528F8E; --primary-base: #35C8BE;
+        --text-dark: #DCE9E7; --basic-200: #45575A; --basic-400: #B4C2C2; --gray-mid: #84999B; --gray-light: #304144; --very-light-gray: #202D30; --bg-dark: #071316;
+        --surface: #111B1E; --island-d-bg: #20333B; --island-d-text: #91C7D8; --island-a-bg: #3A3028; --island-a-text: #E0B995;
+        --island-o-bg: #203830; --island-o-text: #8BC9BC; --island-c-bg: #393622; --island-c-text: #D9C775;
+      }
+      :root[data-theme="dark"] body { background: #0B1315; }
+      * { box-sizing: border-box; }
+      body { margin: 0; min-width: 320px; background: var(--surface); font-size: 16px; line-height: 1.7; }
+      button, a { font: inherit; }
+      button { cursor: pointer; }
+      a { color: inherit; text-decoration: none; }
+      p { margin: 0; }
+      h1, h2, h3 { margin: 0; font-weight: 700; line-height: 1.3; color: var(--text-dark); }
+      :focus-visible { outline: 2px solid var(--primary-lighter); outline-offset: 2px; }
+      .services-dialog { width: min(560px, calc(100% - 32px)); max-height: 85dvh; border: 1px solid var(--gray-light); border-radius: 16px; padding: 24px; background: var(--surface); color: var(--text-dark); }
+      .services-dialog::backdrop { background: rgb(0 0 0 / .55); }
+      .service-row { border: 0; padding: 12px 0; display: grid; gap: 8px; border-bottom: 1px solid var(--gray-light); }
+      .service-row label { display: grid; gap: 4px; }
+      .service-row input, .service-row textarea { width: 100%; font: inherit; padding: 8px; border: 1px solid var(--gray-light); border-radius: 8px; background: var(--surface); color: var(--text-dark); }
+      .services-dialog-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 16px; }
+      .visually-hidden { position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }
+      [hidden] { display: none !important; }
+
+      /* Top bar */
+      .topbar { position: sticky; top: 0; z-index: 10; height: 64px; background: rgb(255 255 255 / 88%); backdrop-filter: blur(10px); border-bottom: 1px solid var(--gray-light); display: flex; align-items: center; }
+      :root[data-theme="dark"] .topbar, :root[data-theme="dark"] .section-tabs, :root[data-theme="dark"] .ask-bar { background: rgb(11 19 21 / 90%); }
+      .topbar-inner { width: min(1080px, calc(100% - 64px)); margin: auto; display: flex; align-items: center; gap: 40px; }
+      .brand img { display: block; height: 32px; width: auto; }
+      .topbar-spacer { flex: 1; }
+      .language-toggle { height: 32px; padding: 0 12px; border: 1px solid var(--basic-200); border-radius: 9999px; background: var(--surface); color: var(--text-dark); font-size: 14px; line-height: 1; }
+      .language-toggle:hover { border-color: var(--primary-base); color: var(--primary-base); }
+      .header-actions { display: flex; align-items: center; gap: 12px; }
+      .theme-toggle { width: 32px; height: 32px; display: grid; place-items: center; padding: 0; border: 1px solid var(--basic-200); border-radius: 50%; background: var(--surface); color: var(--text-dark); }
+      .theme-toggle:hover { border-color: var(--primary-base); color: var(--primary-base); }
+      .theme-toggle svg { width: 16px; height: 16px; }
+      .theme-icon-sun { display: none; }
+      :root[data-theme="dark"] .theme-icon-moon { display: none; }
+      :root[data-theme="dark"] .theme-icon-sun { display: block; }
+
+      /* Visitor preview banner */
+      .preview-banner { width: min(1200px, calc(100% - 48px)); margin: 16px auto -24px; padding: 10px 12px 10px 16px; display: flex; align-items: center; justify-content: space-between; gap: 12px; border: 1px solid var(--primary-lighter); border-radius: var(--radius-md); background: var(--primary-pale); font-size: 14px; }
+      body.visitor-preview .edit-link, body.visitor-preview #preview-profile, body.visitor-preview #copy-profile-link, body.visitor-preview #profile-share-url, body.visitor-preview .portfolio-help { display: none !important; }
+
+      /* Page grid: one reading column plus a sticky rail on wide screens */
+      .page { width: min(1080px, calc(100% - 64px)); margin: 0 auto; display: grid; grid-template-columns: minmax(0, 700px); justify-content: center; column-gap: 64px; padding-bottom: 120px; scroll-margin-top: 64px; }
+      @media (min-width: 1024px) { .page { grid-template-columns: minmax(0, 3fr) minmax(240px, 1fr); justify-content: normal; column-gap: 48px; padding-bottom: 80px; } }
+
+      /* Hero */
+      .hero { position: relative; padding: 32px 0 40px; }
+      .avatar { width: 120px; height: 120px; border-radius: 50%; display: grid; place-items: center; background: linear-gradient(145deg, var(--mascot-aqua), var(--primary-base)); color: var(--white); font-size: 44px; font-weight: 700; }
+      .name-line { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; margin-top: 24px; }
+      h1 { font-size: 28px; letter-spacing: -.5px; }
+      .role-icon { width: 32px; height: 32px; display: inline-grid; place-items: center; border-radius: 50%; background: var(--island-o-bg); color: var(--island-o-text); }
+      .role-icon svg { width: 18px; height: 18px; }
+      .profile-identity { padding: 4px 10px; border-radius: 9999px; background: var(--island-o-bg); color: var(--island-o-text); font-size: 12px; font-weight: 600; line-height: 1.4; }
+      .hero-meta { display: flex; align-items: center; gap: 8px 16px; flex-wrap: wrap; margin-top: 6px; color: var(--basic-400); font-size: 12px; }
+      .hero-meta svg { width: 15px; height: 15px; color: var(--gray-mid); vertical-align: -2px; margin-right: 4px; }
+      .hero-meta > span { white-space: nowrap; }
+      .connection-count strong { color: var(--text-dark); font-weight: 700; }
+      .intro { margin-top: 20px; max-width: 600px; font-size: 14px; line-height: 1.7; }
+      .provider-footprint { display: flex; align-items: center; flex-wrap: wrap; gap: 6px 18px; margin-top: 16px; padding-left: 12px; border-left: 2px solid var(--primary-lighter); }
+      .provider-footprint-stats { display: flex; flex-wrap: wrap; gap: 6px 18px; }
+      .provider-footprint-stat { display: inline-flex; align-items: baseline; gap: 5px; color: var(--basic-400); font-size: 12px; }
+      .provider-footprint-stat strong { color: var(--text-dark); font-size: 17px; font-weight: 700; line-height: 1; }
+      .hero-actions { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin-top: 28px; }
+      .profile-share-url { flex: 1 1 100%; min-width: 0; padding: 8px 12px; border: 1px solid var(--gray-light); border-radius: var(--radius-xl); background: var(--surface); color: var(--text-dark); font: inherit; }
+      .social-links { display: flex; gap: 4px; margin-left: 4px; }
+      .social-icon { width: 36px; height: 36px; display: inline-grid; place-items: center; border: 0; border-radius: 50%; background: transparent; color: var(--basic-400); padding: 0; }
+      .social-icon:hover { background: var(--very-light-gray); color: var(--primary-base); }
+      .social-icon svg { width: 17px; height: 17px; }
+
+      /* Buttons: design-system pill, 40px, body-md */
+      .btn { position: relative; display: inline-flex; align-items: center; justify-content: center; gap: 8px; height: 40px; padding: 0 20px; border: 1px solid var(--primary-base); border-radius: 9999px; background: var(--surface); color: var(--text-dark); font-size: 15px; line-height: 1; white-space: nowrap; transition: color .15s, background-color .15s, box-shadow .15s, transform .15s; }
+      .btn:hover { background: var(--primary-base); color: var(--white); }
+      .btn svg { width: 16px; height: 16px; flex: 0 0 auto; }
+      .btn-ghost { border-color: transparent; color: var(--basic-400); padding: 0 12px; }
+      .btn-ghost:hover { background: var(--very-light-gray); color: var(--text-dark); }
+      .hero-action-icon { min-inline-size: 44px; min-block-size: 44px; padding: 0; color: var(--text-dark); }
+      .hero-action-icon svg { width: 18px; height: 18px; }
+      .hero-action-icon:focus-visible { outline-color: var(--text-dark); }
+      .hero-action-icon::after { content: attr(aria-label); position: absolute; inset-block-end: 100%; inset-inline-start: 0; z-index: 6; visibility: hidden; padding: 6px 8px; border-radius: var(--radius-xl); background: var(--text-dark); color: var(--surface); font-size: 12px; line-height: 1.2; }
+      .hero-action-icon:is(:hover, :focus-visible)::after { visibility: visible; }
+      .btn-orange { border-color: transparent; background: var(--logo-orange); color: var(--bg-dark); font-weight: 500; box-shadow: 0 8px 20px rgb(255 161 14 / 25%); }
+      .btn-orange:hover { background: rgb(255 161 14 / 90%); color: var(--bg-dark); transform: translateY(-1px); }
+      .btn-orange:disabled { background: var(--very-light-gray); color: var(--gray-mid); box-shadow: none; cursor: not-allowed; transform: none; }
+      .btn-sm { height: 36px; padding: 0 16px; font-size: 14px; }
+
+      /* Edit cues: text links beside section headings (owner view) */
+      .edit-link { display: inline-flex; margin-left: auto; align-items: center; gap: 6px; height: 32px; padding: 0 12px; border: 0; border-radius: 9999px; background: transparent; color: var(--basic-400); font-size: 14px; line-height: 1; white-space: nowrap; }
+      .edit-link svg { width: 14px; height: 14px; }
+      .edit-link:hover { background: var(--very-light-gray); color: var(--text-dark); }
+      .hero-edit-link { position: absolute; inset-block-start: 16px; inset-inline-end: 12px; z-index: 2; min-inline-size: 44px; min-block-size: 44px; justify-content: center; margin: 0; padding: 0; border: 1px solid var(--gray-light); background: var(--surface); color: var(--text-dark); }
+      .hero-edit-link svg { width: 18px; height: 18px; }
+      .hero-edit-link:focus-visible { outline: 2px solid var(--text-dark); outline-offset: 2px; }
+
+      /* Section tabs: sticky under the top bar */
+      .section-tabs { position: sticky; top: 64px; z-index: 5; display: flex; gap: 4px; margin: 0 0 8px; background: rgb(255 255 255 / 92%); backdrop-filter: blur(10px); border-bottom: 1px solid var(--gray-light); }
+      .tab { padding: 14px 12px 10px; border: 0; border-bottom: 3px solid transparent; margin-bottom: -1px; background: none; color: var(--basic-400); font-size: 15px; line-height: 1; white-space: nowrap; transition: color .15s, border-color .15s; }
+      .tab:hover { color: var(--text-dark); }
+      .tab.active { color: var(--primary-base); border-bottom-color: var(--primary-base); }
+
+      /* Sections: open, divided by space and one hairline */
+      .section { padding: 48px 0; border-bottom: 1px solid var(--gray-light); scroll-margin-top: 120px; }
+      .section:last-of-type { border-bottom: 0; }
+      .section-head { display: flex; align-items: center; gap: 8px; }
+      h2 { font-size: 20px; letter-spacing: -.3px; }
+      .lead { margin-top: 8px; color: var(--basic-400); font-size: 16px; }
+      .about-paragraph { margin-top: 20px; font-size: 16px; line-height: 1.8; max-width: 640px; }
+
+      /* Now: current and upcoming cohorts, the only surfaces in the reading column */
+      .now { margin-top: 28px; display: grid; gap: 12px; scroll-margin-top: 120px; }
+      .now-head { display: flex; align-items: center; gap: 8px; }
+      .now-head h3 { font-size: 20px; font-weight: 700; letter-spacing: -.3px; text-transform: none; color: var(--text-dark); }
+      .cohort-card { display: block; color: inherit; text-decoration: none; padding: 20px 24px; border: 1px solid var(--gray-light); border-radius: var(--radius-lg); background: var(--primary-palest); }
+      .cohort-card.upcoming { background: var(--surface); cursor: pointer; transition: border-color .15s, background-color .15s; }
+      .cohort-card.in-progress-link { cursor: pointer; transition: border-color .15s, background-color .15s; }
+      .cohort-card.in-progress-link:hover { border-color: var(--primary-lighter); background: var(--surface); }
+      .cohort-card.in-progress-link::after { content: "→"; display: block; margin-top: 8px; color: var(--gray-mid); text-align: right; font-size: 20px; line-height: 1; }
+      .cohort-card.upcoming:hover { border-color: var(--primary-lighter); background: var(--primary-palest); }
+      .cohort-topline { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+      .cohort-period { display: inline-flex; align-items: center; gap: 6px; color: var(--basic-400); font-size: 11px; white-space: nowrap; }
+      .cohort-period svg { width: 14px; height: 14px; color: var(--gray-mid); flex: 0 0 auto; }
+      .cohort-title { margin-top: 10px; font-size: 16px; }
+      .cohort-description { margin-top: 4px; color: var(--basic-400); font-size: 14px; }
+      .cohort-meta { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-top: 14px; color: var(--basic-400); font-size: 13px; }
+      .cohort-track { display: block; width: 100%; appearance: none; border: 0; height: 6px; margin-top: 8px; overflow: hidden; border-radius: 9999px; background: var(--gray-light); }
+      .cohort-track::-webkit-progress-bar { border-radius: inherit; background: var(--gray-light); }
+      .cohort-track::-webkit-progress-value { border-radius: inherit; background: var(--primary-base); }
+      .cohort-track::-moz-progress-bar { border-radius: inherit; background: var(--primary-base); }
+      .cohort-action-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-top: 14px; }
+      .cohort-action-row .cohort-meta { margin-top: 0; }
+      .cohort-card-arrow { color: var(--gray-mid); font-size: 20px; line-height: 1; transition: transform .15s; }
+      .cohort-card.upcoming:hover .cohort-card-arrow { transform: translateX(3px); }
+
+      /* Badges and format dots */
+      .status, .cohort-status { display: inline-flex; align-items: center; gap: 6px; padding: 2px 10px; border-radius: 9999px; background: var(--very-light-gray); color: var(--basic-400); font-size: 12px; line-height: 1.6; white-space: nowrap; }
+      .status.in-progress, .cohort-status { background: var(--primary-pale); color: var(--text-dark); }
+      .status.in-progress::before, .cohort-status::before { content: ""; width: 6px; height: 6px; border-radius: 50%; background: var(--success); }
+      .cohort-card.upcoming .cohort-status { background: var(--island-a-bg); color: var(--island-a-text); }
+      .cohort-card.upcoming .cohort-status::before { background: var(--island-a-accent); }
+      .fmt { display: inline-flex; align-items: center; gap: 8px; color: var(--basic-400); font-size: 13px; white-space: nowrap; }
+      #offers .fmt { font-weight: 600; }
+      .fmt::before { content: ""; width: 8px; height: 8px; border-radius: 50%; flex: 0 0 auto; }
+      .fmt-1on1::before { background: var(--island-d-text); }
+      .fmt-weekend::before { background: var(--island-a-accent); }
+      .fmt-30d::before { background: var(--primary-base); }
+      .fmt-group::before { background: var(--island-c-accent); box-shadow: inset 0 0 0 1px rgb(157 130 66 / 35%); }
+
+      /* Lists: rows on hairlines with a gentle highlight on hover */
+      .rows { margin-top: 20px; }
+      .row { display: grid; grid-template-columns: 44px minmax(0, 1fr) auto; align-items: center; gap: 16px; padding: 16px 12px; margin: 0 -12px; border-radius: var(--radius-md); border-top: 1px solid var(--gray-light); transition: background-color .15s; }
+      .activity-item { grid-template-columns: 44px minmax(0, 1fr); align-items: start; }
+      .activity-topline { grid-column: 1 / -1; display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 4px; }
+      .activity-item .activity-topline .status { grid-column: auto; justify-self: start; }
+      .activity-period { display: inline-flex; align-items: center; gap: 6px; color: var(--basic-400); font-size: 11px; white-space: nowrap; }
+      .activity-period svg { width: 14px; height: 14px; color: var(--gray-mid); flex: 0 0 auto; }
+      .row:first-child { border-top: 0; }
+      .row:hover { background: var(--primary-palest); }
+      .row h3 { font-size: 16px; font-weight: 600; }
+      .row p { margin-top: 2px; color: var(--basic-400); font-size: 14px; }
+      .row-mark { width: 44px; height: 44px; display: grid; place-items: center; border-radius: 50%; background: var(--primary-pale); }
+      .row-mark svg { width: 20px; height: 20px; }
+      [data-kind="personal"] .row-mark { color: var(--island-c-text); }
+      [data-kind="challenge"] .row-mark { color: var(--island-d-text); }
+      [data-kind="cohort"] .row-mark { color: var(--island-o-text); }
+      .filter-row { min-width: 0; padding: 0; border: 0; margin: 0; display: flex; gap: 8px; flex-wrap: wrap; margin-top: 20px; }
+      .filter { height: 32px; padding: 0 12px; border: 1px solid var(--basic-200); border-radius: 9999px; background: var(--surface); color: var(--text-dark); font-size: 14px; line-height: 1; }
+      .filter:hover { border-color: var(--primary-base); color: var(--primary-base); }
+      .filter.active { border-color: var(--primary-base); background: var(--primary-pale); color: var(--text-dark); }
+
+      /* Past activities: list with dates, editable (remove / add back) */
+      .portfolio-item { position: relative; grid-template-columns: minmax(0, 1fr) auto; align-items: start; }
+      .portfolio-item-copy { min-width: 0; }
+      .portfolio-card-link { position: absolute; inset: 0; z-index: 1; border-radius: inherit; }
+      .portfolio-card-link:focus-visible { outline: 2px solid var(--primary-base); outline-offset: 2px; }
+      .portfolio-meta { display: grid; justify-items: end; align-content: start; gap: 4px; margin-top: 0; color: var(--basic-400); font-size: 13px; }
+      .portfolio-meta-row { display: inline-flex; align-items: center; gap: 6px; }
+      .portfolio-meta time { font-size: 11px; }
+      .portfolio-meta-row svg { width: 14px; height: 14px; color: var(--gray-mid); }
+      .portfolio-help { position: relative; width: 20px; height: 20px; display: inline-grid; place-items: center; padding: 0; border: 0; border-radius: 50%; background: transparent; color: var(--gray-mid); }
+      .portfolio-help:hover, .portfolio-help:focus { color: var(--primary-base); }
+      .portfolio-info-icon { width: 16px; height: 16px; display: inline-grid; place-items: center; border: 1px solid currentColor; border-radius: 50%; font-family: Arial, sans-serif; font-size: 10px; font-weight: 700; line-height: 1; }
+      .portfolio-tooltip { position: absolute; z-index: 5; top: calc(100% + 8px); left: 0; width: max-content; max-width: min(280px, calc(100vw - 48px)); padding: 8px 12px; border-radius: var(--radius-sm); background: var(--bg-dark); color: var(--white); font-size: 12px; line-height: 1.5; text-align: left; opacity: 0; visibility: hidden; transition: opacity .15s; }
+      .portfolio-help.is-open .portfolio-tooltip { opacity: 1; visibility: visible; }
+
+      /* Ways to learn together */
+      .offers { margin-top: 20px; display: grid; }
+      .offer { display: grid; grid-template-columns: 120px minmax(0, 1fr); gap: 4px 20px; align-items: baseline; padding: 14px 0; border-top: 1px solid var(--gray-light); }
+      .offer:first-child { border-top: 0; }
+      .offer p { color: var(--basic-400); font-size: 14px; }
+
+      /* Contact: sticky card on wide screens, bottom bar on narrow */
+      .contact-actions { display: flex; align-items: center; gap: 10px; }
+      .contact-actions .btn { flex: 1; min-width: 0; }
+      .contact-actions:has(input) { flex-wrap: wrap; }
+      .contact-actions input { flex-basis: 100%; min-width: 0; }
+      .copy-email-button { width: 40px; height: 40px; flex: 0 0 auto; display: grid; place-items: center; padding: 0; border: 1px solid var(--basic-200); border-radius: 50%; background: var(--surface); color: var(--basic-400); transition: color .15s, border-color .15s; }
+      .copy-email-button:is(:enabled, .copy-email-settings):hover { border-color: var(--primary-base); color: var(--primary-base); }
+      .copy-email-control { display: inline-flex; flex: 0 0 auto; }
+      body.visitor-preview .copy-email-control[title] { cursor: not-allowed; }
+      .copy-email-control > .copy-email-settings { display: none; }
+      body:not(.visitor-preview) .copy-email-control:has(> button:disabled) > .copy-email-settings { display: grid; }
+      body:not(.visitor-preview) .copy-email-control > button:disabled { display: none; }
+      .copy-email-button:disabled { background: var(--very-light-gray); color: var(--gray-mid); pointer-events: none; }
+      .copy-email-button svg { width: 17px; height: 17px; }
+      .rail { display: none; }
+      @media (min-width: 1024px) {
+        .rail { display: block; }
+        .rail-inner { position: sticky; top: 120px; margin-top: 180px; padding: 24px; border: 1px solid var(--gray-light); border-radius: var(--radius-lg); background: var(--surface); }
+        .rail .section { padding: 0 0 20px; margin-bottom: 20px; border-bottom: 1px solid var(--gray-light); }
+        .rail h2 { font-size: 18px; }
+        .rail .lead { margin-top: 6px; font-size: 13px; }
+        .rail .offers { margin-top: 12px; }
+        .rail .offer { grid-template-columns: 1fr; gap: 0; padding: 10px 0; }
+        .rail .offer p { font-size: 13px; }
+        .rail .fmt { font-size: 12px; }
+      }
+      .ask-bar { position: fixed; left: 0; right: 0; bottom: 0; z-index: 10; display: flex; align-items: center; justify-content: center; gap: 16px; padding: 12px 16px calc(12px + env(safe-area-inset-bottom)); background: rgb(255 255 255 / 92%); backdrop-filter: blur(10px); border-top: 1px solid var(--gray-light); }
+      .ask-bar .contact-actions { width: min(100%, 600px); }
+      @media (max-width: 700px) { .ask-bar .contact-actions { max-width: none; } }
+      @media (min-width: 1024px) { .ask-bar { display: none; } }
+
+      .toast { position: fixed; z-index: 30; bottom: 88px; left: 50%; transform: translate(-50%, 20px); opacity: 0; pointer-events: none; background: var(--bg-dark); color: var(--white); padding: 12px 16px; border-radius: var(--radius-md); font-size: 14px; transition: opacity .2s ease, transform .2s ease; }
+      @media (min-width: 1024px) { .toast { bottom: 24px; } }
+      .toast.show { opacity: 1; transform: translate(-50%, 0); }
+
+      @media (max-width: 700px) {
+        .topbar { height: 56px; }
+        .topbar-inner, .page, .preview-banner { width: calc(100% - 40px); }
+        .page { scroll-margin-top: 56px; }
+        .preview-banner { margin-top: 12px; }
+        .brand img { height: 28px; }
+        .hero { padding: 24px 0 28px; }
+        .avatar { width: 88px; height: 88px; font-size: 32px; }
+        h1 { font-size: 24px; }
+        .intro { font-size: 14px; }
+        .section-tabs { top: 56px; overflow: visible; flex-wrap: wrap; }
+        .tab { padding-right: 8px; padding-left: 8px; font-size: 14px; }
+        .section { padding: 32px 0; scroll-margin-top: 104px; }
+        .now { scroll-margin-top: 104px; }
+        h2, .now-head h3 { font-size: 18px; }
+        .cohort-card { padding: 16px 18px; }
+        .cohort-topline { flex-wrap: wrap; }
+        .offer { grid-template-columns: 1fr; gap: 2px; }
+        .row { grid-template-columns: 40px minmax(0, 1fr); }
+        .row .status { grid-column: 2; justify-self: start; }
+        .row-mark { width: 40px; height: 40px; }
+        .portfolio-item { grid-template-columns: minmax(0, 1fr); }
+        .portfolio-meta { display: flex; flex-wrap: wrap; justify-items: start; margin-top: 8px; }
+      }
+    </style>
+  </head>
+  <body>
+    <header class="topbar">
+      <div class="topbar-inner">
+        <a class="brand" href="#top" aria-label="Dao Dao home"><img src="logo.svg" alt="" width="144" height="32" /></a>
+        <div class="topbar-spacer"></div>
+        <div class="header-actions">
+          <button class="language-toggle" id="language-toggle" type="button" aria-label="Switch language to Traditional Chinese">繁中</button>
+          <button class="theme-toggle" id="theme-toggle" type="button" aria-label="Switch to dark mode"><svg class="theme-icon-moon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20.5 14.2A8.5 8.5 0 0 1 9.8 3.5 8.5 8.5 0 1 0 20.5 14.2Z"></path></svg><svg class="theme-icon-sun" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="4"></circle><path d="M12 2v2m0 16v2M4.93 4.93l1.42 1.42m11.3 11.3 1.42 1.42M2 12h2m16 0h2M4.93 19.07l1.42-1.42m11.3-11.3 1.42-1.42"></path></svg></button>
+        </div>
+      </div>
+    </header>
+
+    <output class="preview-banner" id="visitor-preview-banner" hidden>
+      <span>You're viewing your profile as a signed-out visitor.</span>
+      <button class="btn btn-sm" id="exit-preview" type="button">Exit preview</button>
+    </output>
+
+    <main class="page" id="top">
+      <div class="column">
+        <section class="hero" aria-labelledby="profile-name">
+          <a class="edit-link hero-edit-link" id="edit-profile" href="https://app.daodao.so/en/settings/public-info" aria-label="Edit profile"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m15 5 4 4M4 20l4-.8L19 8a2.8 2.8 0 0 0-4-4L4 15z"></path></svg></a>
+          <div class="avatar" aria-hidden="true">A</div>
+          <div class="name-line"><h1 id="profile-name">Alex Lin</h1><span class="role-icon" title="Lighthouse partner"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" role="img" aria-label="Lighthouse partner"><path d="M16.051 12.616a1 1 0 0 1 1.909.024l.737 1.452a1 1 0 0 0 .737.535l1.634.256a1 1 0 0 1 .588 1.806l-1.172 1.168a1 1 0 0 0-.282.866l.259 1.613a1 1 0 0 1-1.541 1.134l-1.465-.75a1 1 0 0 0-.912 0l-1.465.75a1 1 0 0 1-1.539-1.133l.258-1.613a1 1 0 0 0-.282-.867l-1.156-1.152a1 1 0 0 1 .572-1.822l1.633-.256a1 1 0 0 0 .737-.535zM2 21a8 8 0 0 1 6.778-7.905m.149-.21a5 5 0 1 1 6.061-4.535"/></svg></span><span class="profile-identity">Career consultant</span></div>
+          <div class="hero-meta"><span>@portfolio-demo</span><span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><path d="M20 10c0 5-8 12-8 12S4 15 4 10a8 8 0 1 1 16 0Z"></path><circle cx="12" cy="10" r="2.5"></circle></svg>Copenhagen, Denmark</span><span class="connection-count"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"></path><circle cx="9" cy="7" r="4"></circle><path d="M22 21v-2a4 4 0 0 0-3-3.87"></path><path d="M16 3.13a4 4 0 0 1 0 7.75"></path></svg><strong>0</strong> connections</span></div>
+          <p class="intro">Curious about how people learn and change. I bring my own experiments into the room, and help others find a next step that feels possible.</p>
+          <div class="provider-footprint" aria-label="Provider activity">
+            <div class="provider-footprint-stats">
+              <span class="provider-footprint-stat"><strong id="provider-session-count">4</strong><span>sessions</span></span>
+              <span class="provider-footprint-stat"><strong id="provider-people-count"></strong><span>people</span></span>
+            </div>
+          </div>
+          <div class="hero-actions">
+            <button class="btn btn-ghost hero-action-icon" id="preview-profile" type="button" aria-label="Preview profile as a visitor" aria-controls="visitor-preview-banner"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 12s3.6-6 10-6 10 6 10 6-3.6 6-10 6-10-6-10-6Z"></path><circle cx="12" cy="12" r="2.5"></circle></svg></button>
+            <button class="btn btn-ghost hero-action-icon" id="copy-profile-link" type="button" aria-label="Copy profile link"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 13a4 4 0 0 0 6 .4l3-3a4 4 0 0 0-5.7-5.7l-1.7 1.7m.4 5.6a4 4 0 0 0-6-.4l-3 3a4 4 0 0 0 5.7 5.7l1.7-1.7"></path></svg></button>
+            <div class="social-links" aria-label="Social media links">
+              <button class="social-icon" type="button" data-social="Website" aria-label="Website profile"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"></circle><path d="M2 12h20M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"></path></svg></button>
+              <button class="social-icon" type="button" data-social="LinkedIn" aria-label="LinkedIn profile" title="LinkedIn"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M5.2 3.4a2.1 2.1 0 1 1 0 4.2 2.1 2.1 0 0 1 0-4.2ZM3.4 9h3.7v11.6H3.4V9Zm6 0H13v1.6h.1c.5-.9 1.7-1.9 3.5-1.9 3.8 0 4.5 2.5 4.5 5.7v6.2h-3.7v-5.5c0-1.3 0-3-1.9-3s-2.2 1.4-2.2 2.9v5.6H9.4V9Z"/></svg></button>
+              <button class="social-icon" type="button" data-social="Instagram" aria-label="Instagram profile" title="Instagram"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="5"/><circle cx="12" cy="12" r="4"/><circle cx="17.6" cy="6.7" r=".8" fill="currentColor" stroke="none"/></svg></button>
+                <button class="social-icon" type="button" data-social="Threads" aria-label="Threads profile"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M19.3 10.2c-.5-4-2.9-6.2-7-6.2-4.6 0-7.4 3-7.4 8s2.5 8 6.9 8c3.4 0 5.4-1.7 5.4-4.4 0-2.1-1.6-3.5-4.2-3.5h-2c-1.2 0-1.9.5-1.9 1.5 0 1 .8 1.6 1.9 1.6 2 0 3.1-1.4 3.1-3.5 0-2.4-1.5-4-3.8-4-2.2 0-3.7 1.6-3.7 4"/></svg></button>
+              <button class="social-icon" type="button" data-social="X" aria-label="X profile"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M18.9 1.15h3.68l-8.04 9.19L24 22.85h-7.41l-5.8-7.58-6.64 7.58H.48l8.6-9.83L0 1.15h7.59l5.24 6.93L18.9 1.15Zm-1.29 19.49h2.04L6.49 3.24H4.3l13.32 17.4Z"></path></svg></button>
+                <button class="social-icon" type="button" data-social="GitHub" aria-label="GitHub profile"><svg viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.18-.01-.78-.01-1.42-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82a7.65 7.65 0 0 1 4 0c1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.013 8.013 0 0 0 16 8c0-4.42-3.58-8-8-8Z"/></svg></button>
+            </div>
+            <input class="profile-share-url" id="profile-share-url" type="url" aria-label="Profile link" readonly hidden>
+          </div>
+        </section>
+
+        <nav class="section-tabs" aria-label="Profile sections">
+          <a class="tab active" href="#overview">Overview</a>
+          <a class="tab" href="#happening">Current</a>
+          <a class="tab tab-offers" href="#offers">Services</a>
+          <a class="tab" href="#provider-work">Past</a>
+          <a class="tab" href="#learning">Participation</a>
+        </nav>
+
+        <section class="section" id="overview" aria-labelledby="about-title">
+          <div class="section-head"><h2 id="about-title">A little about me</h2><button class="edit-link" type="button" data-edit="about" aria-label="Edit about section"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m15 5 4 4M4 20l4-.8L19 8a2.8 2.8 0 0 0-4-4L4 15z"></path></svg></button></div>
+          <p class="about-paragraph">I'm curious about how people learn and change. I create space to reflect, connect ideas to real life, and choose a small next step. My own learning is still in progress, and I bring that openness into mentoring, coaching, and peer learning.</p>
+          <div class="now" id="happening" aria-labelledby="happening-title">
+            <div class="now-head"><h3 id="happening-title">Current programmes</h3></div>
+            <a class="cohort-card in-progress-link" href="./learning-rhythm-details.html" aria-label="See details for Build a learning rhythm">
+              <div class="cohort-topline"><span class="cohort-status">In progress</span><span class="cohort-period"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="2"></rect><path d="M16 3v4M8 3v4M3 10h18"></path></svg><time datetime="2026-11-04/2026-12-03">2026/11/04–2026/12/03</time></span></div>
+              <h3 class="cohort-title">Build a learning rhythm</h3>
+              <p class="cohort-description">A 30-day learning marathon with daily prompts and weekly check-ins.</p>
+              <div class="cohort-meta"><span>14/30 days</span><span>30 days</span></div>
+              <progress class="cohort-track" value="14" max="30" aria-label="Cohort progress: 14 of 30 days">14/30</progress>
+            </a><a class="cohort-card upcoming" href="./cohort-details.html" aria-label="See details for Career clarity circle">
+              <div class="cohort-topline"><span class="cohort-status">Starting soon</span><span class="cohort-period"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="2"></rect><path d="M16 3v4M8 3v4M3 10h18"></path></svg><time datetime="2026-11-20/2026-12-17">2026/11/20–2026/12/17</time></span></div>
+              <h3 class="cohort-title">Career clarity circle</h3>
+              <p class="cohort-description">A small-group cohort to explore career transitions through reflection and peer conversation.</p>
+              <div class="cohort-action-row"><div class="cohort-meta"><span>Starts in 5 days</span></div><span class="cohort-card-arrow" aria-hidden="true">→</span></div>
+            </a>
+          </div>
+        </section>
+
+        <section class="section" id="provider-work" aria-labelledby="portfolio-title">
+          <div class="section-head">
+            <h2 id="portfolio-title">Past Programmes</h2>
+            <button class="portfolio-help" type="button" aria-label="About past activities" aria-describedby="portfolio-help-text" aria-controls="portfolio-help-text" aria-expanded="false"><span class="portfolio-info-icon" aria-hidden="true">i</span><span class="portfolio-tooltip" id="portfolio-help-text" role="tooltip">Only sessions published to an activity page are listed automatically</span></button>
+          </div>
+          <p class="lead">Past programmes can appear here with the cohort format, dates, and a short description of the learning experience.</p>
+          <div class="rows" id="portfolio-list">
+              <article class="row portfolio-item"><div class="portfolio-item-copy"><h3>Career clarity conversations</h3><p>Career consultation to explore options, surface strengths, and choose a next step.</p></div><div class="portfolio-meta"><span class="portfolio-meta-row"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="2"></rect><path d="M16 3v4M8 3v4M3 10h18"></path></svg><time datetime="2026-09-12/2026-09-12">2026/09/12–2026/09/12</time></span><span class="portfolio-meta-row"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"></circle><path d="M2 12h20M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"></path></svg>Online</span></div></article>
+              <article class="row portfolio-item"><div class="portfolio-item-copy"><h3>Design your next step</h3><p>A workshop built around reflection, peer feedback, and small experiments.</p></div><div class="portfolio-meta"><span class="portfolio-meta-row"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="2"></rect><path d="M16 3v4M8 3v4M3 10h18"></path></svg><time datetime="2026-10-10/2026-10-11">2026/10/10–2026/10/11</time></span><span class="portfolio-meta-row"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"></circle><path d="M2 12h20M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1 4-10 15.3 15.3 0 0 1-4-10z"></path></svg>Online</span></div></article>
+              <article class="row portfolio-item"><div class="portfolio-item-copy"><h3>Build a learning rhythm</h3><p>A learning marathon with daily prompts and weekly check-ins.</p></div><div class="portfolio-meta"><span class="portfolio-meta-row"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="2"></rect><path d="M16 3v4M8 3v4M3 10h18"></path></svg><time datetime="2026-07-01/2026-07-30">2026/07/01–2026/07/30</time></span><span class="portfolio-meta-row"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"></circle><path d="M2 12h20M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"></path></svg>Online</span></div></article>
+              <article class="row portfolio-item"><div class="portfolio-item-copy"><h3>Career transition peer circle</h3><p>A small group that explored career changes through shared questions and practical experiments.</p></div><div class="portfolio-meta"><span class="portfolio-meta-row"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="2"></rect><path d="M16 3v4M8 3v4M3 10h18"></path></svg><time datetime="2026-08-05/2026-08-26">2026/08/05–2026/08/26</time></span><span class="portfolio-meta-row"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"></circle><path d="M2 12h20M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"></path></svg>Online</span></div></article>
+          </div>
+        </section>
+
+        <section class="section" id="offers" aria-labelledby="offers-title">
+          <div class="section-head"><h2 id="offers-title">Ways to learn together</h2><button class="edit-link" type="button" data-edit="offers" aria-label="Edit what I offer"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m15 5 4 4M4 20l4-.8L19 8a2.8 2.8 0 0 0-4-4L4 15z"></path></svg></button></div>
+          <div class="offers">
+            <article class="offer"><span class="fmt fmt-1on1">Career consultation</span><div><p>Explore a transition and choose a next step.</p></div></article>
+            <article class="offer"><span class="fmt fmt-weekend">Reading group</span><div><p>Practice, reflect, and exchange ideas together.</p></div></article>
+            <article class="offer"><span class="fmt fmt-30d">Learning marathon</span><div><p>Build a learning rhythm with prompts and check-ins.</p></div></article>
+            <article class="offer"><span class="fmt fmt-group">Resume workshop</span><div><p>Learn through shared questions and experiments.</p></div></article>
+          </div>
+        </section>
+
+        <section class="section" id="learning" aria-labelledby="learning-title">
+          <div class="section-head"><h2 id="learning-title">My participation</h2><button class="edit-link" type="button" data-edit="learning" aria-label="Edit my learning"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m15 5 4 4M4 20l4-.8L19 8a2.8 2.8 0 0 0-4-4L4 15z"></path></svg></button></div>
+          <fieldset class="filter-row" aria-label="Filter learning practices">
+            <button class="filter active" data-filter="all" aria-pressed="true">All <span>(3)</span></button>
+            <button class="filter" data-filter="in-progress" aria-pressed="false">In progress <span>(1)</span></button>
+            <button class="filter" data-filter="completed" aria-pressed="false">Completed <span>(2)</span></button>
+          </fieldset>
+          <div class="rows" id="practice-list">
+            <article class="row activity-item" data-kind="personal" data-status="in-progress"><div class="activity-topline"><span class="status in-progress">In progress</span><span class="activity-period"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="2"></rect><path d="M16 3v4M8 3v4M3 10h18"></path></svg><time datetime="2026-11-04/2026-11-24">2026/11/04–2026/11/24</time></span></div><div class="row-mark"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" role="img" aria-label="Personal practice"><circle cx="12" cy="8" r="4"></circle><path d="M5 21a7 7 0 0 1 14 0"></path></svg></div><div><h3>21 天晨間閱讀</h3><p>每天早上讀 20 分鐘，讀完寫下一句想帶走的話</p></div></article>
+            <article class="row activity-item" data-kind="challenge" data-status="completed"><div class="activity-topline"><span class="status">Completed</span><span class="activity-period"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="2"></rect><path d="M16 3v4M8 3v4M3 10h18"></path></svg><time datetime="2026-09-01/2026-09-30">2026/09/01–2026/09/30</time></span></div><div class="row-mark"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" role="img" aria-label="Shared challenge"><path d="M4 22V4"></path><path d="M4 4c5-4 11 4 16 0v12c-5 4-11-4-16 0"></path></svg></div><div><h3>用設計思考來設計人生</h3><p>回顧完成的練習與帶走的想法</p></div></article>
+            <article class="row activity-item" data-kind="cohort" data-status="completed"><div class="activity-topline"><span class="status">Completed</span><span class="activity-period"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="2"></rect><path d="M16 3v4M8 3v4M3 10h18"></path></svg><time datetime="2026-08-01/2026-08-31">2026/08/01–2026/08/31</time></span></div><div class="row-mark"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" role="img" aria-label="Cohort"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"></path><circle cx="9" cy="7" r="4"></circle><path d="M22 21v-2a4 4 0 0 0-3-3.87"></path><path d="M16 3.13a4 4 0 0 1 0 7.75"></path></svg></div><div><h3>Podcast 聽力 + 練習日文</h3><p>用聽 podcast 的方式學日文，同時了解日本文化</p></div></article>
+          </div>
+        </section>
+      </div>
+
+      <aside class="rail" aria-label="Get in touch">
+        <div class="rail-inner" id="rail-inner">
+          <div class="contact-actions"><button class="btn btn-orange" type="button" disabled aria-disabled="true">Contact form coming soon</button><span class="copy-email-control"><a class="copy-email-button copy-email-settings" href="https://app.daodao.so/en/settings/public-info" aria-label="Open email privacy settings"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2"></rect><path d="m3 7 9 6 9-6"></path></svg></a><button class="copy-email-button" type="button" disabled aria-label="Email is private"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2"></rect><path d="m3 7 9 6 9-6"></path></svg></button></span></div>
+        </div>
+      </aside>
+    </main>
+
+    <div class="ask-bar"><div class="contact-actions"><button class="btn btn-orange" type="button" disabled aria-disabled="true">Contact form coming soon</button><span class="copy-email-control"><a class="copy-email-button copy-email-settings" href="https://app.daodao.so/en/settings/public-info" aria-label="Open email privacy settings"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2"></rect><path d="m3 7 9 6 9-6"></path></svg></a><button class="copy-email-button" type="button" disabled aria-label="Email is private"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2"></rect><path d="m3 7 9 6 9-6"></path></svg></button></span></div></div>
+    <dialog class="services-dialog" id="services-dialog" aria-labelledby="services-edit-title">
+      <form id="services-form">
+        <h2 id="services-edit-title">Edit services</h2>
+        <div id="service-fields"></div>
+        <p id="service-save-error" role="alert" hidden>Could not save. Your changes are still here.</p>
+        <div class="services-dialog-actions">
+          <button type="button" class="btn btn-ghost" id="service-add">Add service</button>
+          <button type="button" class="btn btn-ghost" id="service-cancel">Cancel</button>
+          <button type="submit" class="btn btn-orange">Save</button>
+        </div>
+      </form>
+    </dialog>
+    <output class="toast" id="toast" aria-live="polite"></output>
+    <script>
+      const toast = document.getElementById("toast");
+      const zhTW = {
+        "Community": "社群", "Alex's profile": "Alex 的個人檔案", "Discover": "探索", "My learning": "我的學習",
+        "Search people and topics": "搜尋人與主題", "MY LEARNING IS STILL IN PROGRESS": "我的學習仍在持續",
+        "Lighthouse partner": "燈塔夥伴", "Provider activity": "提供者活動數據", "Career consultant": "職涯諮詢師", "Cohort": "活動梯次", "sessions": "場次", "people": "人",
+        "Curious about how people learn and change. I bring my own experiments into the room, and help others find a next step that feels possible.": "我好奇人們如何學習與改變，也會把自己的嘗試帶進交流中，陪伴他人找到一個可行的下一步。",
+        "Copenhagen, Denmark": "丹麥・哥本哈根", "Online": "線上", "0": "0", "connections": "位連結", "Preview": "訪客預覽", "Preview profile as a visitor": "以訪客身分預覽個人檔案", "Exit preview": "結束預覽",
+        "Overview": "簡介", "Current": "近期活動", "Past": "過往活動", "Programmes": "過往活動", "Learning": "學習歷程", "Services": "我的服務", "Participation": "我的參與", "A little about me": "關於我", "I'm curious about how people learn and change. I create space to reflect, connect ideas to real life, and choose a small next step. My own learning is still in progress, and I bring that openness into mentoring, coaching, and peer learning.": "我好奇人們如何學習與改變。我喜歡創造能夠反思的空間，連結想法與真實生活，並一起找出一個小小的下一步。自己的學習也仍在持續中，因此我將這份開放帶進引導、教練與同儕共學。",
+        "A cohort in progress": "進行中的活動", "A COHORT IN PROGRESS": "進行中的活動", "Current cohort": "進行中的活動", "Current programmes": "近期活動", "What's happening": "目前帶領中", "A 30-day learning marathon with daily prompts and weekly check-ins.": "為期 30 天的學習馬拉松，每日提供引導，每週交流近況。", "14/30 days": "14/30 天", "Cohort progress: 14 of 30 days": "活動進度：14/30 天", "Starting soon": "即將開始", "Career clarity circle": "職涯方向共學團", "A small-group cohort to explore career transitions through reflection and peer conversation.": "透過反思與同儕交流，探索職涯轉換的共學團體。", "Starts in 5 days": "5 天後開始", "Nov 20 – Dec 17, 2026": "2026/11/20–2026/12/17", "See details for Career clarity circle": "查看職涯方向共學團詳情", "See details for Build a learning rhythm": "查看建立學習節奏詳情",
+        "From Lighthouse · illustrative entries": "來自 Lighthouse・示意內容", "Programmes I've led": "過往活動", "Past Programmes": "過往活動", "Past programmes can appear here with the cohort format, dates, and a short description of the learning experience.": "這裡可展示過往活動的形式、日期，以及簡短介紹。", "Past activity programmes": "過往活動", "Past activity pages": "過往活動頁面", "Next past activities page": "前往下一頁過往活動", "Previous past activities page": "返回上一頁過往活動", "Career clarity conversations": "職涯方向對談", "Career consultation to explore options, surface strengths, and choose a next step.": "透過職涯諮詢探索選項、看見優勢，並選擇下一步。", "Design your next step": "設計你的下一步", "A workshop built around reflection, peer feedback, and small experiments.": "結合反思、同儕回饋與微型嘗試的工作坊。", "Build a learning rhythm": "建立學習節奏", "A learning marathon with daily prompts and weekly check-ins.": "每日引導、每週交流的學習馬拉松。", "Career transition peer circle": "職涯轉換同儕共學圈", "A small group that explored career changes through shared questions and practical experiments.": "透過共同提問與實際嘗試，一起探索職涯轉換的小團體。",
+        "My participation": "我的參與", "What I'm learning": "我正在學習", "See my journey": "看看我的學習歷程", "Personal practice": "個人實踐", "Shared challenge": "共同挑戰", "Course activity": "課程活動", "All": "全部", "In progress": "進行中", "Drafts": "草稿", "Completed": "已完成", "Draft": "草稿", "每天早上讀 20 分鐘，讀完寫下一句想帶走的話": "每天早上閱讀 20 分鐘，寫下一句想帶走的話", "選一個好奇的小行動，試行兩週並觀察": "選一個感興趣的小行動，嘗試兩週並觀察", "回顧完成的練習與帶走的想法": "回顧完成的練習與收穫", "用聽 podcast 的方式學日文，同時了解日本文化": "透過 Podcast 學日文，也認識日本文化",
+        "Ways to learn together": "我的服務", "What I offer": "我提供的學習活動", "1:1": "職涯諮詢", "Career consultation": "職涯諮詢", "Explore a transition and choose a next step.": "探索轉職或生涯變化，找到下一步。", "Weekend": "週末", "Workshop": "工作坊", "Practice, reflect, and exchange ideas together.": "一起練習、反思與交流想法。", "30 days": "30 天", "Learning marathon": "學習馬拉松", "Build a learning rhythm with prompts and check-ins.": "透過每日引導與定期交流，建立學習節奏。", "Small group": "小團體", "Peer learning circle": "同儕共學圈", "Learn through shared questions and experiments.": "從彼此的提問與嘗試中一起學習。", "Contact form coming soon": "聯絡表單即將推出", "Copy contact email": "複製聯絡信箱", "Email is private": "未公開電子郵件", "Email is private. Open Public info settings to turn on Make my email public.": "未公開電子郵件。點擊前往「公開資料設定」開啟「公開我的電子郵件」。", "Open email privacy settings": "前往公開資料設定", "Email copied": "已複製電子郵件", "Could not copy email": "無法複製電子郵件，請手動複製",
+        "Dao Dao · Profile concept preview": "島島阿學・個人檔案概念預覽", "A first hello": "打聲招呼", "Ask Alex about working together": "詢問 Alex 合作方式", "Ask about working together": "詢問合作方式", "Share what you're curious about or the kind of support you're looking for.": "分享你感興趣的主題，或想尋找哪一種支持。", "Your note": "留言內容", "Hi Alex, I'd love to talk about…": "嗨 Alex，我想聊聊……", "Send inquiry": "送出詢問", "Demo only — no inquiry was sent.": "僅供示範，尚未送出詢問。", "Demo social link: ": "社群連結示範：", "LinkedIn.": "LinkedIn。", "Instagram.": "Instagram。", "Threads.": "Threads。", "GitHub.": "GitHub。",
+        "Dao Dao home": "島島阿學首頁", "Main navigation": "主要導覽", "Your account": "你的帳號", "LinkedIn profile": "LinkedIn 個人頁面", "Instagram profile": "Instagram 個人頁面", "Threads profile": "Threads 個人頁面", "X profile": "X 個人頁面", "GitHub profile": "GitHub 個人頁面", "Website profile": "個人網站", "Social media links": "社群媒體連結", "Filter learning practices": "篩選學習練習", "Edit about section": "編輯簡介", "Edit my learning": "編輯我的學習", "Edit what I offer": "編輯合作方式", "Edit mode is a demo in this preview.": "這裡的編輯功能僅供介面示意。", "Close inquiry dialog": "關閉合作詢問視窗", "Switch language to Traditional Chinese": "切換為繁體中文", "Switch language to English": "切換為英文", "Switch to dark mode": "切換為深色模式", "Switch to light mode": "切換為淺色模式"
+      };
+      Object.assign(zhTW, {
+        "About past activities": "關於過往活動",
+        "Only sessions published to an activity page are listed automatically": "僅有公開至活動頁場次會被自動列入"
+      });
+      Object.assign(zhTW, { "From one focused conversation to a longer learning journey.": "從一對一的職涯諮詢、週末工作坊，到三十天的學習馬拉松。", "Show aggregate outcomes when available; share participant stories only with permission.": "可呈現整體成果；分享參與者故事前請先取得同意。", "Edit": "編輯", "Get in touch": "聯絡方式", "You're viewing your profile as a signed-out visitor.": "你正在以未登入訪客的身分預覽個人檔案。" });
+      Object.assign(zhTW, { "Reading group": "讀書會", "Resume workshop": "履歷工作坊", "Edit profile": "編輯個人檔案" });
+      Object.assign(zhTW, {
+        "Copy profile link": "複製個人檔案連結",
+        "Edit services": "編輯服務", "Add service": "新增服務", "Cancel": "取消", "Save": "儲存",
+        "Service name": "服務名稱", "Description": "簡短說明", "Remove service": "移除服務",
+        "Could not save. Your changes are still here.": "儲存失敗。編輯內容已保留，可再試一次。",
+        "Profile link": "個人檔案連結",
+        "Profile link copied": "已複製個人檔案連結",
+        "Could not copy. Copy the selected link manually.": "無法自動複製，請手動複製已選取的連結。"
+      });
+      const enFromZh = Object.fromEntries(Object.entries(zhTW).map(([en, zh]) => [zh, en]));
+      let currentLanguage = "en";
+      const scenario = new URLSearchParams(window.location.search);
+      const isOwner = scenario.get("view") === "owner";
+      const lighthouse = scenario.get("lighthouse");
+      const hasLighthouseAccess = lighthouse !== "off";
+      const hasSampleCohorts = hasLighthouseAccess && lighthouse !== "empty";
+      const originalText = new Map();
+      const originalWalker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
+      while (originalWalker.nextNode()) originalText.set(originalWalker.currentNode, originalWalker.currentNode.nodeValue);
+      function localized(text) { return currentLanguage === "zh-TW" ? (zhTW[text] ?? text) : (enFromZh[text] ?? text); }
+      function setLanguage(language) {
+        currentLanguage = language;
+        const translations = language === "zh-TW" ? zhTW : enFromZh;
+        const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
+        while (walker.nextNode()) {
+          const node = walker.currentNode;
+          if (originalText.has(node)) node.nodeValue = originalText.get(node);
+          const original = node.nodeValue.trim();
+          if (!original) continue;
+          const translated = translations[original];
+          if (translated) node.nodeValue = node.nodeValue.replace(original, translated);
+        }
+        for (const attribute of ["aria-label", "title", "placeholder"]) {
+          document.querySelectorAll(`[${attribute}]`).forEach((element) => {
+            const value = element.getAttribute(attribute);
+            const english = enFromZh[value] ?? value;
+            element.setAttribute(attribute, language === "zh-TW" ? (zhTW[english] ?? english) : english);
+          });
+        }
+        for (const settingsLink of document.querySelectorAll("#edit-profile, .copy-email-settings")) {
+          settingsLink.href = new URL(`/${language}/settings/public-info`, settingsLink.href).href;
+        }
+        document.documentElement.lang = language;
+        const toggle = document.getElementById("language-toggle");
+        toggle.textContent = language === "zh-TW" ? "EN" : "繁中";
+        toggle.setAttribute("aria-label", localized(language === "zh-TW" ? "Switch language to English" : "Switch language to Traditional Chinese"));
+        localStorage.setItem("profile-poc-language", language);
+        renderServices();
+      }
+      document.getElementById("language-toggle").addEventListener("click", () => setLanguage(currentLanguage === "en" ? "zh-TW" : "en"));
+      const themeToggle = document.getElementById("theme-toggle");
+      function setTheme(theme) {
+        const isDark = theme === "dark";
+        document.documentElement.dataset.theme = isDark ? "dark" : "light";
+        themeToggle.setAttribute("aria-label", localized(isDark ? "Switch to light mode" : "Switch to dark mode"));
+        document.querySelector('meta[name="theme-color"]').setAttribute("content", isDark ? "#0B1315" : "#FFFFFF");
+        localStorage.setItem("profile-poc-theme", isDark ? "dark" : "light");
+      }
+      themeToggle.addEventListener("click", () => setTheme(document.documentElement.dataset.theme === "dark" ? "light" : "dark"));
+      let toastTimer;
+      function showToast(message) {
+        toast.textContent = message;
+        toast.classList.add("show");
+        window.clearTimeout(toastTimer);
+        toastTimer = window.setTimeout(() => toast.classList.remove("show"), 2600);
+      }
+
+      // Visitor preview
+      const previewBanner = document.getElementById("visitor-preview-banner");
+      document.body.classList.toggle("visitor-preview", !isOwner);
+      function updatePrivateEmailHints() {
+        const hint = localized(document.body.classList.contains("visitor-preview")
+          ? "Email is private"
+          : "Email is private. Open Public info settings to turn on Make my email public.");
+        document.querySelectorAll(".copy-email-button:disabled").forEach((button) => {
+          button.setAttribute("aria-label", hint);
+          const control = button.closest(".copy-email-control");
+          control.title = hint;
+          control.querySelector(".copy-email-settings").title = hint;
+          control.tabIndex = document.body.classList.contains("visitor-preview") ? 0 : -1;
+        });
+      }
+      document.getElementById("preview-profile").addEventListener("click", () => {
+        document.body.classList.add("visitor-preview");
+        previewBanner.hidden = false;
+        renderServices();
+        updatePrivateEmailHints();
+        document.getElementById("exit-preview").focus();
+      });
+      document.getElementById("exit-preview").addEventListener("click", () => {
+        document.body.classList.remove("visitor-preview");
+        previewBanner.hidden = true;
+        renderServices();
+        updatePrivateEmailHints();
+        document.getElementById("preview-profile").focus();
+      });
+
+      const profileShareUrl = document.getElementById("profile-share-url");
+      profileShareUrl.value = new URL("./index.html", window.location.href).href;
+      document.getElementById("copy-profile-link").addEventListener("click", async () => {
+        try {
+          await navigator.clipboard.writeText(profileShareUrl.value);
+          profileShareUrl.hidden = true;
+          showToast(localized("Profile link copied"));
+        } catch {
+          profileShareUrl.hidden = false;
+          profileShareUrl.focus();
+          profileShareUrl.select();
+          showToast(localized("Could not copy. Copy the selected link manually."));
+        }
+      });
+
+      // Simulate the saved public-info setting in this standalone prototype.
+      const emailSetting = scenario.get("publicEmail");
+      const contactEmail = emailSetting === "on" ? "alex@example.com" : null;
+      if (emailSetting === "empty") {
+        document.querySelectorAll(".copy-email-control").forEach((control) => { control.hidden = true; });
+      }
+      if (contactEmail) document.querySelectorAll(".copy-email-control > button").forEach((button) => {
+        button.disabled = false;
+        button.setAttribute("aria-label", "Copy contact email");
+        button.title = "Copy contact email";
+        button.addEventListener("click", async () => {
+          try {
+            await navigator.clipboard.writeText(contactEmail);
+          } catch {
+            const field = document.createElement("input");
+            field.type = "email";
+            field.value = contactEmail;
+            field.readOnly = true;
+            field.setAttribute("aria-label", localized("Copy contact email"));
+            const actions = button.closest(".contact-actions");
+            actions.querySelector('input[type="email"]')?.remove();
+            actions.append(field);
+            field.focus();
+            field.select();
+            showToast(localized("Could not copy email"));
+            return;
+          }
+          showToast(localized("Email copied"));
+        });
+      });
+      updatePrivateEmailHints();
+
+      // Past activities are listed automatically, newest end date first.
+      const portfolioSection = document.getElementById("provider-work");
+      const portfolioList = document.getElementById("portfolio-list");
+      const getActivityEndDate = (item) => item.querySelector("time")?.getAttribute("datetime")?.split("/").at(-1) ?? "";
+      const pastActivities = Array.from(portfolioList.children).sort((a, b) => getActivityEndDate(b).localeCompare(getActivityEndDate(a)));
+      function attachActivityLink(activity) {
+        const title = activity.querySelector("h3")?.textContent?.trim() ?? "Completed activity";
+        const description = activity.querySelector("p")?.textContent?.trim() ?? "";
+        const datetime = activity.querySelector("time")?.getAttribute("datetime") ?? "";
+        const [start = "", end = ""] = datetime.split("/");
+        const params = new URLSearchParams({ title: enFromZh[title] ?? title, description: enFromZh[description] ?? description, start, end });
+        const link = document.createElement("a");
+        link.className = "portfolio-card-link";
+        link.href = `./activity-details.html?${params.toString()}`;
+        link.setAttribute("aria-label", enFromZh[title] ?? title);
+        activity.appendChild(link);
+      }
+      pastActivities.forEach(attachActivityLink);
+      portfolioList.replaceChildren(...pastActivities);
+      document.getElementById("provider-session-count").textContent = String(pastActivities.length);
+      // Synthetic joined-user IDs from the four displayed cohorts, with overlap.
+      const joinedUserIds = [[1, 12], [7, 18], [14, 23], [18, 26]].flatMap(([first, last]) =>
+        Array.from({ length: last - first + 1 }, (_, offset) => first + offset)
+      );
+      document.getElementById("provider-people-count").textContent = String(new Set(joinedUserIds).size);
+      document.querySelector(".role-icon").hidden = !hasLighthouseAccess;
+      document.querySelector(".provider-footprint").hidden = !hasSampleCohorts;
+      for (const id of ["happening", "provider-work"]) {
+        document.getElementById(id).hidden = !hasSampleCohorts;
+        document.querySelector(`a[href="#${id}"]`).hidden = !hasSampleCohorts;
+      }
+      const portfolioHelp = portfolioSection.querySelector(".portfolio-help");
+      function closePortfolioHelp() { portfolioHelp.classList.remove("is-open"); portfolioHelp.setAttribute("aria-expanded", "false"); }
+      portfolioHelp.addEventListener("click", () => { const open = portfolioHelp.classList.toggle("is-open"); portfolioHelp.setAttribute("aria-expanded", String(open)); });
+      portfolioHelp.addEventListener("keydown", (event) => { if (event.key === "Escape") closePortfolioHelp(); });
+      document.addEventListener("click", (event) => { if (!portfolioHelp.contains(event.target)) closePortfolioHelp(); });
+      const offersSection = document.getElementById("offers");
+      const offerList = offersSection.querySelector(".offers");
+      const offersTab = document.querySelector(".tab-offers");
+      const editOffers = document.querySelector('[data-edit="offers"]');
+      const servicesDialog = document.getElementById("services-dialog");
+      const serviceFields = document.getElementById("service-fields");
+      const serviceError = document.getElementById("service-save-error");
+      const serviceStorageKey = lighthouse === "empty" ? "portfolio-demo-new-services" : "portfolio-demo-services";
+      const sampleServices = hasSampleCohorts ? Array.from(offerList.children, (offer) => ({
+        name: offer.querySelector(".fmt").textContent, description: offer.querySelector("p").textContent,
+      })) : [];
+      let savedServices = JSON.parse(localStorage.getItem(serviceStorageKey) ?? "null") ?? sampleServices;
+
+      function renderServices() {
+        const ownerEditing = isOwner && !document.body.classList.contains("visitor-preview");
+        offersSection.hidden = !hasLighthouseAccess || (!ownerEditing && savedServices.length === 0);
+        offersTab.hidden = offersSection.hidden;
+        if (offersSection.hidden) return;
+        editOffers.setAttribute("aria-label", localized(savedServices.length ? "Edit services" : "Add service"));
+        offerList.replaceChildren(...savedServices.map(({ name, description }) => {
+          const card = document.createElement("article");
+          card.className = "offer";
+          const title = document.createElement("span");
+          title.className = "fmt fmt-1on1";
+          const copy = document.createElement("p");
+          const sample = sampleServices.some((service) => service.name === name && service.description === description);
+          title.textContent = sample ? localized(name) : name;
+          copy.textContent = sample ? localized(description) : description;
+          card.append(title, copy);
+          return card;
+        }));
+      }
+
+      function addServiceRow({ name = "", description = "" } = {}) {
+        const row = document.createElement("fieldset");
+        row.className = "service-row";
+        for (const [label, key, value] of [["Service name", "name", name], ["Description", "description", description]]) {
+          const wrapper = document.createElement("label");
+          wrapper.append(localized(label));
+          const input = document.createElement(key === "name" ? "input" : "textarea");
+          input.name = key;
+          input.value = value;
+          input.required = true;
+          wrapper.append(input);
+          row.append(wrapper);
+        }
+        const remove = document.createElement("button");
+        remove.type = "button";
+        remove.className = "btn btn-ghost";
+        remove.textContent = localized("Remove service");
+        remove.addEventListener("click", () => {
+          row.remove();
+          document.getElementById("service-add").focus();
+        });
+        row.append(remove);
+        serviceFields.append(row);
+        return row.elements[0];
+      }
+
+      editOffers.addEventListener("click", () => {
+        serviceFields.replaceChildren();
+        serviceError.hidden = true;
+        savedServices.forEach(addServiceRow);
+        if (!savedServices.length) addServiceRow();
+        servicesDialog.showModal();
+      });
+      document.getElementById("service-add").addEventListener("click", () => addServiceRow().focus());
+      document.getElementById("service-cancel").addEventListener("click", () => servicesDialog.close());
+      document.getElementById("services-form").addEventListener("submit", (event) => {
+        event.preventDefault();
+        const fields = new FormData(event.currentTarget);
+        const names = fields.getAll("name");
+        const descriptions = fields.getAll("description");
+        const draft = names.map((name, index) => ({ name: name.trim(), description: descriptions[index].trim() }));
+        try {
+          if (draft.some(({ name, description }) => !name || !description) || scenario.has("failServiceSave")) {
+            throw new Error("Unable to save the demo services");
+          }
+          localStorage.setItem(serviceStorageKey, JSON.stringify(draft));
+        } catch {
+          serviceError.hidden = false;
+          return;
+        }
+        savedServices = draft;
+        servicesDialog.close();
+        renderServices();
+      });
+      renderServices();
+
+      document.querySelectorAll('[data-edit]:not([data-edit="offers"])').forEach((button) => button.addEventListener("click", () => {
+        showToast(localized("Edit mode is a demo in this preview."));
+      }));
+      document.querySelectorAll("[data-social]").forEach((button) => button.addEventListener("click", () => showToast(`${localized("Demo social link: ")}${button.dataset.social}${localized(button.dataset.social + ".")}`)));
+
+      // Participation filters and section tabs
+      document.querySelectorAll(".filter").forEach((button) => {
+        button.addEventListener("click", () => {
+          document.querySelectorAll(".filter").forEach((filter) => { filter.classList.toggle("active", filter === button); filter.setAttribute("aria-pressed", String(filter === button)); });
+          const selected = button.dataset.filter;
+          document.querySelectorAll(".activity-item").forEach((item) => { item.hidden = selected !== "all" && item.dataset.status !== selected; });
+        });
+      });
+      const sectionLinks = [...document.querySelectorAll(".section-tabs .tab")];
+      const wideQuery = window.matchMedia("(min-width: 1024px)");
+      const sectionObserver = new IntersectionObserver((entries) => {
+        const visible = entries.filter((entry) => entry.isIntersecting && !(wideQuery.matches && entry.target === offersSection)).sort((a, b) => b.intersectionRatio - a.intersectionRatio)[0];
+        if (!visible) return;
+        sectionLinks.forEach((link) => link.classList.toggle("active", link.hash === `#${visible.target.id}`));
+      }, { rootMargin: "-20% 0px -60% 0px", threshold: [0, .25, .5] });
+      ["overview", "happening", "offers", "learning", "provider-work"].forEach((id) => sectionObserver.observe(document.getElementById(id)));
+      const railInner = document.getElementById("rail-inner");
+      function placeOffers() { if (wideQuery.matches) railInner.prepend(offersSection); else document.getElementById("overview").after(offersSection); }
+      placeOffers();
+      wideQuery.addEventListener("change", placeOffers);
+      if (localStorage.getItem("profile-poc-language") === "zh-TW") setLanguage("zh-TW");
+      setTheme(localStorage.getItem("profile-poc-theme") === "dark" ? "dark" : "light");
+    </script>
+  </body>
+</html>

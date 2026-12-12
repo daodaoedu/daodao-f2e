@@ -18,6 +18,8 @@ import type { components, paths } from "../types";
 export interface UserProfileData {
   id: string;
   name: string | null;
+  professionalTitle?: string | null;
+  publicEmail?: string | null;
   photoURL: string | null;
   customId: string | null;
   location: string | null;
@@ -31,6 +33,7 @@ export interface UserProfileData {
     line?: string | null;
     facebook?: string | null;
     threads?: string | null;
+    x?: string | null;
     linkedin?: string | null;
     website?: string | null;
     github?: string | null;
@@ -41,7 +44,7 @@ export interface UserProfileData {
     scores: Record<string, number>;
     completedAt: string;
   } | null;
-  connectionsCount: number;
+  connectionsCount: number | null;
   followersCount: number;
   recentPracticeCount: number;
   commonCirclesCount: number | null;
@@ -216,6 +219,8 @@ type UpdateUserResponse =
  */
 export interface UpdateUserFormDataRequest {
   name?: string;
+  professionalTitle?: string;
+  contactEmail?: string;
   customId?: string;
   location?: string;
   gender?: string;
@@ -224,6 +229,8 @@ export interface UpdateUserFormDataRequest {
   personalSlogan?: string;
   isOpenLocation?: boolean;
   isOpenProfile?: boolean;
+  hideConnectionsCount?: boolean;
+  isEmailPublic?: boolean;
   isSubscribeEmail?: boolean;
   tagList?: string[];
   roleList?: string[];
@@ -234,6 +241,7 @@ export interface UpdateUserFormDataRequest {
     line?: string;
     facebook?: string;
     threads?: string;
+    x?: string;
     linkedin?: string;
     website?: string;
     github?: string;
@@ -256,6 +264,13 @@ const buildUserFormData = (data: UpdateUserFormDataRequest, photoFile?: File): F
 
   // 基本欄位（string）
   if (data.name) formData.append("name", data.name);
+  if (data.professionalTitle !== undefined) {
+    formData.append("professionalTitle", data.professionalTitle);
+  }
+  // An empty string clears the contact email. Omitting the part preserves it.
+  if (data.contactEmail !== undefined) {
+    formData.append("contactEmail", data.contactEmail);
+  }
   if (data.customId) formData.append("customId", data.customId);
   if (data.location) formData.append("location", data.location);
   if (data.gender) formData.append("gender", data.gender);
@@ -269,6 +284,12 @@ const buildUserFormData = (data: UpdateUserFormDataRequest, photoFile?: File): F
   }
   if (data.isOpenProfile !== undefined) {
     formData.append("isOpenProfile", String(data.isOpenProfile));
+  }
+  if (data.hideConnectionsCount !== undefined) {
+    formData.append("hideConnectionsCount", String(data.hideConnectionsCount));
+  }
+  if (data.isEmailPublic !== undefined) {
+    formData.append("isEmailPublic", String(data.isEmailPublic));
   }
   if (data.isSubscribeEmail !== undefined) {
     formData.append("isSubscribeEmail", String(data.isSubscribeEmail));

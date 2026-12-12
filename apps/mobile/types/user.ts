@@ -27,6 +27,7 @@ export interface IUserProfile {
   id: string;
   name: string | null;
   email: string | null;
+  isEmailPublic?: boolean;
   photoURL: string | null;
   selfIntroduction: string | null;
   personalSlogan: string | null;

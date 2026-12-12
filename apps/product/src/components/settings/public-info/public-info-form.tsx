@@ -1,6 +1,12 @@
 "use client";
 
-import { useCities, useCurrentUser, useMutate, useUserMutations } from "@daodao/api";
+import {
+  type UpdateUserFormDataRequest,
+  useCities,
+  useCurrentUser,
+  useMutate,
+  useUserMutations,
+} from "@daodao/api";
 import { useLocale, useTranslations } from "@daodao/i18n";
 import { Button } from "@daodao/ui/components/button";
 import { Form } from "@daodao/ui/components/form";
@@ -24,6 +30,10 @@ export const PublicInfoForm = () => {
   const { errorMessage: serverErrorMessage, fieldMessage: serverFieldMessage } =
     useServerErrorMessage();
   const { data: userData, isLoading, error: userError } = useCurrentUser();
+  const contactEmail =
+    userData?.data && "contactEmail" in userData.data ? userData.data.contactEmail : undefined;
+  const supportsContactEmail = contactEmail === null || typeof contactEmail === "string";
+  const canUpdateEmailVisibility = supportsContactEmail || userData?.data?.isEmailPublic === true;
   const { updateCurrentUserWithFormData } = useUserMutations();
   const mutate = useMutate();
   const [isSubmitting, setIsSubmitting] = useState(false);
@@ -41,20 +51,21 @@ export const PublicInfoForm = () => {
     defaultValues: {
       photoURL: "",
       name: "",
+      professionalTitle: "",
       customId: "",
       country: "",
       location: "",
       personalSlogan: "",
       selfIntroduction: "",
       personalUrl: "",
-      facebook: "",
+      x: "",
       instagram: "",
       linkedin: "",
       github: "",
-      discord: "",
-      line: "",
       threads: "",
       hideConnectionsCount: false,
+      contactEmail: "",
+      isEmailPublic: false,
     },
   });
 
@@ -80,89 +91,42 @@ export const PublicInfoForm = () => {
       form.reset({
         photoURL: user.photoURL || "",
         name: user.name || "",
+        professionalTitle: user.professionalTitle ?? "",
         customId: user.customId || "",
         country: countryCode,
         location: user.location || "",
         personalSlogan: user.personalSlogan || "",
         selfIntroduction: user.selfIntroduction || "",
         personalUrl: contactList?.website || "",
-        facebook: contactList?.facebook || "",
+        x: contactList?.x ?? "",
         instagram: contactList?.instagram || "",
         linkedin: contactList?.linkedin || "",
         github: contactList?.github || "",
-        discord: contactList?.discord || "",
-        line: contactList?.line || "",
         threads: contactList?.threads || "",
-        hideConnectionsCount:
-          (user as { hideConnectionsCount?: boolean }).hideConnectionsCount ?? false,
+        hideConnectionsCount: user.hideConnectionsCount ?? false,
+        contactEmail: typeof contactEmail === "string" ? contactEmail : "",
+        isEmailPublic: user.isEmailPublic ?? false,
       });
     }
-  }, [userData, citiesData, form.reset]);
+  }, [userData, citiesData, contactEmail, form.reset, isCitiesLoading]);
 
-  const handleSubmit = async (values: PublicInfoFormValues) => {
+  const savePublicInfo = async (updateData: UpdateUserFormDataRequest, photo?: File) => {
     setIsSubmitting(true);
 
     try {
-      // 準備 API 請求資料
-      const updateData: {
-        name?: string;
-        customId?: string;
-        location?: string;
-        personalSlogan?: string;
-        selfIntroduction?: string;
-        hideConnectionsCount?: boolean;
-        contactList?: {
-          facebook?: string;
-          instagram?: string;
-          linkedin?: string;
-          discord?: string;
-          github?: string;
-          website?: string;
-          line?: string;
-          threads?: string;
-        };
-      } = {};
-
-      // 更新基本資訊
-      if (values.name) {
-        updateData.name = values.name;
+      const response = await updateCurrentUserWithFormData(updateData, photo);
+      if (updateData.contactEmail !== undefined) {
+        const saved = response.data;
+        if (
+          !saved ||
+          !("contactEmail" in saved) ||
+          (saved.contactEmail ?? "") !== updateData.contactEmail
+        ) {
+          form.setError("contactEmail", { type: "server", message: t("update_failed_retry") });
+          toast.error(t("update_failed_retry"));
+          return;
+        }
       }
-
-      // 更新 customId（如果改變了）
-      const currentCustomId = userData?.data?.customId || "";
-      if (values.customId && values.customId !== currentCustomId) {
-        updateData.customId = values.customId;
-      }
-
-      if (values.location) {
-        updateData.location = values.location;
-      }
-
-      if (values.personalSlogan) {
-        updateData.personalSlogan = values.personalSlogan;
-      }
-
-      if (values.selfIntroduction) {
-        updateData.selfIntroduction = values.selfIntroduction;
-      }
-
-      // 更新隱私設定
-      updateData.hideConnectionsCount = values.hideConnectionsCount ?? false;
-
-      // 更新社群連結（使用空字串以便後端清空欄位）
-      updateData.contactList = {
-        facebook: values.facebook,
-        instagram: values.instagram,
-        linkedin: values.linkedin,
-        discord: values.discord,
-        github: values.github,
-        website: values.personalUrl,
-        line: values.line,
-        threads: values.threads,
-      };
-
-      // 調用 FormData API 更新用戶資訊（包含圖片上傳）
-      await updateCurrentUserWithFormData(updateData, avatarFile || undefined);
 
       // 刷新用戶資料
       await mutate(["/api/v1/users/me"] as const);
@@ -170,7 +134,10 @@ export const PublicInfoForm = () => {
 
       // 成功
       toast.success(t("public_info_updated"));
-      form.reset(form.getValues()); // 重置 dirty 狀態
+      form.reset({
+        ...form.getValues(),
+        ...(updateData.contactEmail !== undefined && { contactEmail: updateData.contactEmail }),
+      });
       setAvatarFile(null); // 清除頭像檔案
     } catch (error) {
       console.error("Failed to update user:", error);
@@ -191,6 +158,8 @@ export const PublicInfoForm = () => {
               // 將錯誤設置到對應的表單欄位
               const formFieldMap: Record<string, keyof PublicInfoFormValues> = {
                 name: "name",
+                professionalTitle: "professionalTitle",
+                contactEmail: "contactEmail",
                 photoURL: "photoURL",
                 location: "location",
                 personalSlogan: "personalSlogan",
@@ -225,6 +194,67 @@ export const PublicInfoForm = () => {
     }
   };
 
+  const handleSubmit = (values: PublicInfoFormValues) => {
+    const currentUser = userData?.data;
+    const updateData: UpdateUserFormDataRequest = {
+      name: values.name,
+      location: values.location || undefined,
+      personalSlogan: values.personalSlogan,
+      selfIntroduction: values.selfIntroduction || undefined,
+      hideConnectionsCount: values.hideConnectionsCount ?? false,
+      // 使用空字串清空社群連結
+      contactList: {
+        x: values.x,
+        instagram: values.instagram,
+        linkedin: values.linkedin,
+        github: values.github,
+        website: values.personalUrl,
+        threads: values.threads,
+      },
+    };
+
+    if (supportsContactEmail && form.getFieldState("contactEmail").isDirty) {
+      updateData.contactEmail = values.contactEmail;
+    }
+    if (canUpdateEmailVisibility && form.getFieldState("isEmailPublic").isDirty) {
+      updateData.isEmailPublic = values.isEmailPublic;
+    }
+    if (values.professionalTitle !== (currentUser?.professionalTitle ?? "")) {
+      updateData.professionalTitle = values.professionalTitle;
+    }
+    if (values.customId && values.customId !== currentUser?.customId) {
+      updateData.customId = values.customId;
+    }
+
+    return savePublicInfo(updateData, avatarFile ?? undefined);
+  };
+
+  const { dirtyFields } = form.formState;
+  const changedFields = Object.keys(dirtyFields);
+  const onlyContactOrPrivacyChanged =
+    !avatarFile &&
+    changedFields.length > 0 &&
+    changedFields.every(
+      (field) =>
+        field === "hideConnectionsCount" || field === "isEmailPublic" || field === "contactEmail"
+    );
+
+  const saveContactAndPrivacy = async () => {
+    const contactEmailChanged = supportsContactEmail && dirtyFields.contactEmail;
+    if (contactEmailChanged && !(await form.trigger("contactEmail", { shouldFocus: true }))) return;
+
+    await savePublicInfo({
+      hideConnectionsCount: dirtyFields.hideConnectionsCount
+        ? form.getValues("hideConnectionsCount")
+        : undefined,
+      contactEmail: contactEmailChanged ? form.getValues("contactEmail").trim() : undefined,
+      isEmailPublic:
+        canUpdateEmailVisibility && dirtyFields.isEmailPublic
+          ? form.getValues("isEmailPublic")
+          : undefined,
+    });
+  };
+
   useNavigationBlockerEffect(form.formState.isDirty);
 
   // 載入中狀態
@@ -247,7 +277,18 @@ export const PublicInfoForm = () => {
 
   return (
     <Form {...form}>
-      <form onSubmit={form.handleSubmit(handleSubmit)} className="space-y-6">
+      <form
+        noValidate
+        onSubmit={(event) => {
+          if (onlyContactOrPrivacyChanged) {
+            event.preventDefault();
+            void saveContactAndPrivacy();
+            return;
+          }
+          void form.handleSubmit(handleSubmit)(event);
+        }}
+        className="space-y-6"
+      >
         <AvatarUploadSection
           form={form}
           avatarFile={avatarFile}
@@ -260,7 +301,12 @@ export const PublicInfoForm = () => {
 
         <SocialLinksSection form={form} />
 
-        <PrivacySection form={form} />
+        <PrivacySection
+          form={form}
+          disabled={isSubmitting}
+          supportsContactEmail={supportsContactEmail}
+          canUpdateEmailVisibility={canUpdateEmailVisibility}
+        />
 
         {/* 儲存按鈕 */}
         <footer className="fixed bottom-20 left-0 right-0 z-20 flex justify-center gap-6 border-t border-light-gray bg-very-light-gray p-6 md:bottom-0">

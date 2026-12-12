@@ -893,6 +893,8 @@
     "personalWebsite": "Personal Website",
     "hideConnectionsTitle": "Hide Connection Count",
     "hideConnectionsDescription": "Hide your connection count from others.",
+    "showEmailTitle": "Show my email publicly",
+    "showEmailDescription": "When you turn this on and save, anyone who views your profile can see your account email address.",
     "validationRequired": "This field is required",
     "validationUrl": "Please enter a valid URL",
     "validationCustomIdMin": "ID must be at least 3 characters",
