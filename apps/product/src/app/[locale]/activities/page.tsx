@@ -10,6 +10,7 @@ import { Spinner } from "@daodao/ui/components/spinner";
 import { useCallback, useMemo, useState } from "react";
 import { ActivityCard } from "@/components/activity/activity-card";
 import { HostPreviewDialog } from "@/components/activity/host-preview-dialog";
+import { CopyLinkButton } from "@/components/copy-link-button";
 import { ExploreEmpty } from "@/components/explore/explore-empty";
 import { ExplorePageShell } from "@/components/explore/explore-page-shell";
 import { ExploreSection } from "@/components/explore/explore-section";
@@ -103,6 +104,7 @@ export default function ExploreActivitiesPage() {
       title={t("page_title")}
       subtitle={t("page_subtitle")}
       guestRedirect="/activities"
+      actions={<CopyLinkButton href="/activities" className="text-light-gray" />}
     >
       <ExploreToolbar
         searchValue={searchQuery}
