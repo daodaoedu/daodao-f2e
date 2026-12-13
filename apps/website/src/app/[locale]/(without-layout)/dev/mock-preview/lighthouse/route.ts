@@ -1,5 +1,11 @@
+import { getEnv } from "@daodao/config";
 import { routing } from "@daodao/i18n/routing";
 import { NextResponse } from "next/server";
+
+const API_URL = (getEnv("NEXT_PUBLIC_API_URL") ?? "https://api.daodao.so").replace(/\/$/, "");
+// Public external_id of the pilot application survey created in DaoDao Admin (admin.daodao.so/admin/surveys).
+// Empty string keeps the form in prototype mode (no submission).
+const PILOT_SURVEY_EXTERNAL_ID = "";
 
 export const dynamic = "force-static";
 
@@ -63,7 +69,7 @@ html.dark-nav .btn-cta{background:var(--primary-lighter);color:var(--bg-dark)}
 .hero{position:relative;overflow:visible;min-height:100svh;display:flex;flex-direction:column;justify-content:center;padding-block:clamp(48px,7vw,96px) clamp(56px,7vw,104px);background:linear-gradient(145deg,var(--page) 0%,#E8F7F5 60%,#D4F0F5 100%)}
 @media(min-width:600px){.hero{min-height:100svh}}
 .hero .wrap{position:relative;z-index:1;display:grid;gap:48px;align-items:center}
-@media (min-width:980px){.hero .wrap{grid-template-columns:1.4fr 1fr}}
+@media (min-width:980px){.hero .wrap{max-width:1080px;grid-template-columns:minmax(0,1fr) minmax(0,440px);gap:56px}}
 .hero-copy{position:relative}
 .hero h1{font-size:clamp(1.65rem,1.1rem + 2.4vw,3.1rem);color:var(--bg-dark);margin-block:16px 20px;text-wrap:pretty}
 .hero h1 span{color:var(--primary-darker);display:block}
@@ -239,12 +245,7 @@ html.dark-nav body::after{opacity:1}
 .uc-stage-status.done{color:var(--primary-darker)}
 .uc-stage-status.now{color:#FF6E0B}
 .uc-stage-status.pending{color:var(--text-muted)}
-.steps{display:grid;gap:16px;grid-template-columns:repeat(auto-fit,minmax(min(100%,230px),1fr))}
-.step{background:var(--white);border:1px solid var(--bg-gray);border-radius:20px;padding:24px;display:grid;gap:10px;align-content:start}
-.step .n{width:36px;height:36px;border-radius:50%;background:var(--primary-base);color:var(--white);display:grid;place-items:center;font:700 1rem var(--f-mono)}
-.step h3{font-size:var(--s1)}
-.step p{color:var(--text-muted);font-size:var(--s-1)}
-.features{display:grid;gap:clamp(72px,8vw,112px)}
+.features{display:grid;gap:clamp(104px,12vw,168px)}
 .feature{display:grid;gap:32px;align-items:center}
 @media (min-width:940px){.feature{grid-template-columns:1fr 1.1fr;gap:72px}.feature.flip .copy{order:2}}
 .feature .copy{display:grid;gap:14px;min-width:0}
@@ -261,6 +262,40 @@ html.dark-nav body::after{opacity:1}
 .hours i{width:100%;max-width:28px;background:var(--primary-base);border-radius:6px 6px 2px 2px}
 .tags{display:flex;flex-wrap:wrap;gap:6px}
 .tags span{font-size:.75rem;padding:3px 10px;border-radius:999px;background:var(--mint-chip);color:var(--mint-chip-text)}
+.ss{display:grid;gap:12px;font-size:.78rem}
+.ss-head{display:flex;align-items:center;justify-content:space-between}
+.ss-head strong{font-size:.85rem;color:var(--bg-dark)}
+.ss-x{width:22px;height:22px;border-radius:50%;border:1px solid var(--bg-gray);display:grid;place-items:center;color:var(--text-muted);font-size:.8rem;line-height:1}
+.ss-tabs{display:flex;flex-wrap:wrap;gap:6px}
+.ss-tabs span{font-size:.7rem;padding:3px 10px;border-radius:999px;border:1px solid var(--bg-gray);color:var(--text-dark)}
+.ss-tabs span.on{background:var(--primary-base);border-color:var(--primary-base);color:var(--white);font-weight:600}
+.ss-field{display:grid;gap:4px;min-width:0}
+.ss-label{font-size:.72rem;font-weight:700;color:var(--bg-dark)}
+.ss-input{border:1px solid var(--bg-gray);border-radius:8px;padding:6px 10px;color:var(--bg-dark);font-size:.74rem;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.ss-area{white-space:normal;line-height:1.6;min-height:56px}
+.ss-date::after{content:"";display:inline-block;width:10px;height:10px;margin-left:10px;border:1.5px solid var(--text-muted);border-radius:2px;vertical-align:-1px}
+.ss-select{position:relative;padding-right:24px}
+.ss-select::after{content:"";position:absolute;right:10px;top:50%;width:6px;height:6px;border-right:1.5px solid var(--text-muted);border-bottom:1.5px solid var(--text-muted);transform:translateY(-70%) rotate(45deg)}
+.ss-grid{display:grid;grid-template-columns:1fr 1fr;gap:10px 12px}
+.ss-limit{display:flex;align-items:center;gap:6px}
+.ss-limit .ss-input{flex:1}
+.ss-muted{background:var(--very-light-gray);color:var(--light-gray)}
+.ss-chip{font-size:.66rem;font-weight:600;padding:3px 8px;border-radius:999px;background:var(--primary-base);color:var(--white);flex:none}
+.fb{display:grid;gap:10px;font-size:.8rem}
+.fb-badge{justify-self:start;font-size:.68rem;font-weight:600;padding:2px 10px;border-radius:999px;background:var(--primary-palest);color:var(--primary-darker)}
+.fb-top{display:grid;gap:4px;padding-bottom:10px;border-bottom:1px solid var(--bg-gray)}
+.fb-top strong{font-size:.9rem;color:var(--bg-dark)}
+.fb-top p{font-size:.72rem;color:var(--text-muted);line-height:1.6}
+.fb-privacy{font-size:.7rem;line-height:1.6;padding:8px 10px;border-radius:10px;background:#FFF8EC;border:1px solid #F5DDB0;color:#7A5410}
+.fb-field{display:grid;gap:5px}
+.fb-q-title{font-size:.76rem;font-weight:600;color:var(--bg-dark)}
+.fb-q-title em{font-style:normal;color:#C0392B;margin-left:3px}
+.fb-stars{display:flex;flex-wrap:wrap;gap:6px}
+.fb-stars span{font-size:.66rem;letter-spacing:1px;color:#E0A43A;padding:3px 9px;border:1px solid var(--bg-gray);border-radius:999px}
+.fb-stars span.on{border-color:var(--primary-base);background:var(--primary-palest)}
+.fb-input{font-size:.72rem;color:var(--light-gray);border:1px solid var(--bg-gray);border-radius:8px;padding:6px 10px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.fb-input.fb-filled{color:var(--text-dark);white-space:normal;line-height:1.6}
+.fb-submit{justify-self:start;font-size:.74rem;font-weight:600;color:var(--white);background:var(--primary-darker);padding:6px 16px;border-radius:999px;margin-top:2px}
 .split{display:grid;gap:14px}
 @media (min-width:520px){.split{grid-template-columns:1.25fr 1fr}}
 .card-lite{border:1px solid var(--bg-gray);border-radius:14px;padding:14px;min-width:0}
@@ -304,8 +339,14 @@ form{background:var(--white);border:1px solid var(--bg-gray);border-radius:24px;
 label{display:grid;gap:6px;font-size:var(--s-1);font-weight:500;color:var(--bg-dark)}
 input,select,textarea{font:400 var(--s0) var(--f-body);color:var(--bg-dark);background:var(--white);border:1px solid var(--bg-gray);border-radius:12px;padding:10px 14px;min-height:48px;width:100%}
 textarea{min-height:96px;resize:vertical}
+.checks{border:0;margin:0;padding:0;display:grid;gap:8px;grid-template-columns:repeat(auto-fit,minmax(min(100%,170px),1fr))}
+.checks legend{padding:0;margin-bottom:6px;font-size:var(--s-1);font-weight:500;color:var(--bg-dark)}
+.checks label{display:flex;align-items:center;gap:10px;font-weight:400;min-height:44px;padding:0 12px;border:1px solid var(--bg-gray);border-radius:12px;cursor:pointer}
+.checks label:has(input:checked){border-color:var(--primary-base);background:var(--primary-palest)}
+.checks input{width:18px;height:18px;min-height:0;padding:0;margin:0;accent-color:var(--primary-base);flex:none}
 input:focus,select:focus,textarea:focus{outline:2px solid var(--primary-base);outline-offset:0;border-color:var(--primary-base)}
 .hint{font-weight:400;color:var(--text-muted);font-size:.78rem}
+.nowrap{display:inline-block}
 .form-msg{font-size:var(--s-1);padding:12px 14px;border-radius:12px;background:var(--primary-palest);color:var(--primary-darker)}
 .faq{display:grid;gap:10px;max-width:54em;margin-inline:auto}
 details{background:var(--white);border:1px solid var(--bg-gray);border-radius:16px;padding:0 22px}
@@ -371,7 +412,6 @@ footer .wrap{max-width:1200px;margin-inline:auto;padding-inline:clamp(16px,5vw,4
       <div class="hero-copy">
         <p class="eyebrow">陪伴參與者的導師與教練</p>
         <h1>讓專業陪伴，<span>延續到日常。</span></h1>
-        <p class="lede">參與者記下這週試了什麼，你在下次會談前就能知道，哪些事值得接著聊。</p>
         <div class="cta-row">
           <a class="btn btn-orange btn-huge" href="#tutorial">申請免費試用</a>
           <span class="cta-note">Beta 期間，島島專人協助</span>
@@ -384,7 +424,7 @@ footer .wrap{max-width:1200px;margin-inline:auto;padding-inline:clamp(16px,5vw,4
           <div class="hv-av hv-s2"><img src="/assets/landing-page/person-2.webp" alt="參與者" width="60" height="60"></div>
           <div class="hv-av hv-s3"><img src="/assets/landing-page/person-3.webp" alt="參與者" width="60" height="60"></div>
         </div>
-        <div class="frame hero-quote" role="img" aria-label="打卡心得示意">
+        <div class="frame hero-quote" role="img" aria-label="學員紀錄示意">
           <div class="frame-top"><strong>信念改寫陪跑營 · 第 3 梯</strong></div>
           <div class="hq-body">
             <div class="uc-checkin-meta"><span class="uc-avatar">安</span><span class="uc-checkin-name">小安</span><span class="uc-checkin-date">今天</span></div>
@@ -400,7 +440,7 @@ footer .wrap{max-width:1200px;margin-inline:auto;padding-inline:clamp(16px,5vw,4
       <div class="pain-intro"><h2>你也常遇到這些狀況嗎？</h2></div>
     <div class="chat-grid">
       <div>
-        <div class="sec-head"><p class="eyebrow">現在的陪跑日常</p><h2 id="p-title" class="h2">打卡其實有在寫，只是找不到</h2></div>
+        <div class="sec-head"><p class="eyebrow">現在的陪跑日常</p><h2 id="p-title" class="h2">學員紀錄其實有在寫，只是找不到</h2></div>
         <div class="line-thread chat-anim" aria-label="LINE 群組對話示意">
           <div class="bubble fade"><small>小安 · 週一 22:41</small>Day 3 覺察：今天注意到我在會議裡又先道歉了…</div>
           <div class="bubble fade"><small>宇 · 週一 23:02</small>（貼圖）</div>
@@ -411,11 +451,11 @@ footer .wrap{max-width:1200px;margin-inline:auto;padding-inline:clamp(16px,5vw,4
       </div>
       <div>
         <ul class="pains">
-          <li><span class="ic"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M4 6h16M4 12h10M4 18h6"/></svg></span><div><h3>打卡紀錄難找</h3><p>對話一多，上週誰寫了什麼、你回了什麼，就只能往上滑。重要的打卡被聊天沖掉，回饋也難接續。</p></div></li>
+          <li><span class="ic"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M4 6h16M4 12h10M4 18h6"/></svg></span><div><h3>學員紀錄難找</h3><p>對話一多，上週誰寫了什麼、你回了什麼，就只能往上滑。重要的學員紀錄被聊天沖掉，回饋也難接續。</p></div></li>
           <li><span class="ic"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg></span><div><h3>回饋難接續</h3><p>每次對話前，你想了解參與者的近況，卻要在不同地方翻找：LINE 群、自己的筆記，有時直接問對方。</p></div></li>
-          <li><span class="ic"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M3 12h4l3-8 4 16 3-8h4"/></svg></span><div><h3>近況不易掌握</h3><p>好一陣子沒有動靜的參與者，你不確定他是怎麼了。打卡量看不出全貌，但也沒有其他依據。</p></div></li>
+          <li><span class="ic"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M3 12h4l3-8 4 16 3-8h4"/></svg></span><div><h3>近況不易掌握</h3><p>好一陣子沒有動靜的參與者，你不確定他是怎麼了。紀錄的數量看不出全貌，但也沒有其他依據。</p></div></li>
         </ul>
-        <blockquote class="quote">「課程結束後大家都回 LINE 群了，我一直鼓勵他們分享，但我其實不知道誰還在練習。」<cite>一位帶高敏內耗陪跑營的生命教練<span class="quote-note">情境示例</span></cite></blockquote>
+        <blockquote class="quote">「課程結束，我鼓勵大家分享，但在 LINE 群組實在不好追蹤。」<cite>一位帶高敏內耗陪跑營的生命教練<span class="quote-note">情境示例</span></cite></blockquote>
       </div>
     </div>
     <div class="reveal" style="margin-top:48px;min-height:100vh;display:flex;flex-direction:column;align-items:center;justify-content:center;border-top:1px solid rgba(255,255,255,.12);text-align:center">
@@ -450,7 +490,7 @@ footer .wrap{max-width:1200px;margin-inline:auto;padding-inline:clamp(16px,5vw,4
     <div class="wrap">
       <div class="sec-head center"><p class="eyebrow">為每一段用心的陪跑，提供剛剛好的支持</p><h2 id="v-title" class="h2">從看見進展，到持續陪伴</h2></div>
       <div class="pillar-grid">
-        <div class="pillar"><span class="ic"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="6" y="3" width="13" height="18" rx="2"/><path d="M4 7h3M4 12h3M4 17h3M10 8h5M10 12h5"/></svg></span><h3>找得到紀錄</h3><p>打卡與心得集中在同一處，想找誰寫了什麼，一下就找到。</p></div>
+        <div class="pillar"><span class="ic"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="6" y="3" width="13" height="18" rx="2"/><path d="M4 7h3M4 12h3M4 17h3M10 8h5M10 12h5"/></svg></span><h3>找得到紀錄</h3><p>學員紀錄與心得集中在同一處，想找誰寫了什麼，一下就找到。</p></div>
         <div class="pillar"><span class="ic"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 4h10v7H8l-4 3z"/><path d="M14 8h6v8l-3-2h-6v-3"/></svg></span><h3>接得上回饋</h3><p>會談前，翻到對方上次的練習，接著聊這次試得如何。</p></div>
         <div class="pillar"><span class="ic"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6 19v-4M12 19V10M18 19V5"/></svg></span><h3>看得見參與</h3><p>一眼看出誰持續前進、誰停了一陣子，知道該先關心誰。</p></div>
       </div>
@@ -474,7 +514,7 @@ footer .wrap{max-width:1200px;margin-inline:auto;padding-inline:clamp(16px,5vw,4
         </div>
         <div class="uc-visual" aria-hidden="true">
           <div class="case-ex" style="margin-bottom:14px"><span class="case-ex-label">情境範例</span><strong>21 天 AI 工作應用實作班</strong></div>
-          <div class="uc-mock-bar"><span class="dot"></span><span class="dot"></span><span class="uc-mock-title">近期打卡心得</span><span class="uc-mock-badge">本週 14 人打卡</span></div>
+          <div class="uc-mock-bar"><span class="dot"></span><span class="dot"></span><span class="uc-mock-title">近期學員紀錄</span><span class="uc-mock-badge">本週 14 人留下紀錄</span></div>
           <div class="uc-checkin-card"><div class="uc-checkin-meta"><span class="uc-avatar">安</span><span class="uc-checkin-name">小安</span><span class="uc-checkin-date">昨天</span></div><p class="uc-checkin-text">試著用 AI 幫我整理每週工作回顧，節省了將近一個小時，但發現提示詞還要再調整。</p><span class="uc-checkin-tag">#提示詞練習</span></div>
         </div>
       </div>
@@ -486,7 +526,7 @@ footer .wrap{max-width:1200px;margin-inline:auto;padding-inline:clamp(16px,5vw,4
         </div>
         <div class="uc-visual" aria-hidden="true">
           <div class="case-ex" style="margin-bottom:14px"><span class="case-ex-label">情境範例</span><strong>8 週專業成長陪跑計畫</strong></div>
-          <div class="uc-mock-bar"><span class="dot"></span><span class="dot"></span><span class="uc-mock-title">近期打卡心得</span><span class="uc-mock-badge">本週 5 人打卡</span></div>
+          <div class="uc-mock-bar"><span class="dot"></span><span class="dot"></span><span class="uc-mock-title">近期學員紀錄</span><span class="uc-mock-badge">本週 5 人留下紀錄</span></div>
           <div class="uc-checkin-card"><div class="uc-checkin-meta"><span class="uc-avatar">吉</span><span class="uc-checkin-name">百事大吉</span><span class="uc-checkin-date">2 天前</span></div><p class="uc-checkin-text">這週終於開口跟主管說了，沒想到比預期順利。還是很緊張，但說完感覺鬆了一口氣。</p><span class="uc-checkin-tag">#職場溝通</span></div>
         </div>
       </div>
@@ -498,28 +538,35 @@ footer .wrap{max-width:1200px;margin-inline:auto;padding-inline:clamp(16px,5vw,4
         </div>
         <div class="uc-visual" aria-hidden="true">
           <div class="case-ex" style="margin-bottom:14px"><span class="case-ex-label">情境範例</span><strong>AI 工具應用工作坊 ＋ 4 週實踐</strong></div>
-          <div class="uc-mock-bar"><span class="dot"></span><span class="dot"></span><span class="uc-mock-title">近期打卡心得</span><span class="uc-mock-badge">本週 19 人打卡</span></div>
+          <div class="uc-mock-bar"><span class="dot"></span><span class="dot"></span><span class="uc-mock-title">近期學員紀錄</span><span class="uc-mock-badge">本週 19 人留下紀錄</span></div>
           <div class="uc-checkin-card"><div class="uc-checkin-meta"><span class="uc-avatar">雅</span><span class="uc-checkin-name">雅婷</span><span class="uc-checkin-date">昨天</span></div><p class="uc-checkin-text">工作坊學的提示詞架構終於在開會前用上了，整理出一份摘要給老闆看，省了很多來回確認。</p><span class="uc-checkin-tag">#職場應用</span></div>
         </div>
       </div>
     </div>
   </section>
   <section aria-labelledby="s-title">
-    <div class="wrap"><div class="stance"><div style="display:grid;gap:14px"><p class="eyebrow">我們的堅持</p><h2 id="s-title" class="h2">見證，而不是比較</h2><p>燈塔只告訴你事實，怎麼陪，由你決定。</p></div><div class="nots"><div><s>排行榜</s><b>每個人照自己的節奏走</b></div><div><s>連續天數</s><b>斷了不用重來</b></div><div><s>掉隊、風險標籤</s><b>只寫「距離上次打卡 4 天」</b></div><div><s>活躍度分數</s><b>只顯示人數，不顯示百分比</b></div></div></div></div>
+    <div class="wrap"><div class="stance"><div style="display:grid;gap:14px"><p class="eyebrow">我們的堅持</p><h2 id="s-title" class="h2">見證，而不是比較</h2><p>燈塔只告訴你事實，怎麼陪，由你決定。</p></div><div class="nots"><div><s>排行榜</s><b>每個人照自己的節奏走</b></div><div><s>連續天數</s><b>斷了不用重來</b></div><div><s>掉隊、風險標籤</s><b>只寫「距離上次紀錄 4 天」</b></div><div><s>活躍度分數</s><b>只顯示人數，不顯示百分比</b></div></div></div></div>
   </section>
   <section id="pilot" class="white-band" aria-labelledby="pi-title">
     <div class="wrap pilot">
       <div>
-        <div class="sec-head" style="margin-bottom:0"><p class="eyebrow">免費試用方案</p><h2 id="pi-title" class="h2">免費試用一整梯，島島陪你一起帶</h2><p class="lede">適合正在籌備下一梯團體陪跑的導師與教練。本季名額有限，試用期間不收費；正式收費前會提前通知。</p></div>
+        <div class="sec-head" style="margin-bottom:0"><p class="eyebrow">免費試用方案</p><h2 id="pi-title" class="h2"><span class="nowrap">Beta 期間免費試用，</span><span class="nowrap">島島專人協助</span></h2><p class="lede">適合正在籌備下一梯團體陪跑的導師與教練。本季名額有限，試用期間不收費；正式收費前會提前通知。</p></div>
         <ul class="plist"><li><span class="k">開始前</span><div>島島團隊協助你完成設定。</div></li><li><span class="k">陪跑中</span><div>整梯免費試用，遇到卡關直接找島島。</div></li><li><span class="k">結業後</span><div>一起回顧這一梯，聽你說哪裡要改。</div></li></ul>
         <img src="/assets/landing-page/staircase.svg" alt="" aria-hidden="true" style="width:75%;margin:24px auto 0;display:block">
       </div>
       <form id="pilot-form" novalidate>
         <label for="f-name">你的名字或品牌<input id="f-name" name="name" autocomplete="name" required></label>
-        <label for="f-contact">Email 或 Threads / IG 帳號<input id="f-contact" name="contact" required></label>
-        <label for="f-type">你帶的是<select id="f-type" name="type"><option>團體陪跑營 / 教練課程</option><option>心理或覺察工作坊</option><option>小班實作課程</option><option>其他</option></select></label>
-        <label for="f-when">下一梯預計什麼時候開始？<select id="f-when" name="when"><option>一個月內</option><option>1–2 個月內</option><option>3 個月以後</option><option>還沒決定</option></select></label>
-        <label for="f-note">想先讓我們知道的事 <span class="hint">選填</span><textarea id="f-note" name="note"></textarea></label>
+        <label for="f-email"><span>Email <span class="hint">必填</span></span><input id="f-email" name="email" type="email" autocomplete="email" required></label>
+        <label for="f-site"><span>網站或社群媒體 <span class="hint">選填</span></span><input id="f-site" name="site" placeholder="個人網站、Threads 或 IG 帳號"></label>
+        <fieldset class="checks"><legend>你的角色 <span class="hint">可複選</span></legend>
+          <label><input type="checkbox" name="role" value="Mentor／導師">Mentor／導師</label>
+          <label><input type="checkbox" name="role" value="Coach／教練">Coach／教練</label>
+          <label><input type="checkbox" name="role" value="講師／老師">講師／老師</label>
+          <label><input type="checkbox" name="role" value="Facilitator／引導者">Facilitator／引導者</label>
+          <label><input type="checkbox" name="role" value="顧問">顧問</label>
+          <label><input type="checkbox" name="role" value="其他">其他</label>
+        </fieldset>
+        <label for="f-note"><span>想先讓我們知道的事 <span class="hint">選填</span></span><textarea id="f-note" name="note"></textarea></label>
         <button class="btn btn-orange btn-huge" type="submit">申請免費試用</button>
         <p class="form-msg" id="form-msg" hidden role="status"></p>
       </form>
@@ -529,8 +576,8 @@ footer .wrap{max-width:1200px;margin-inline:auto;padding-inline:clamp(16px,5vw,4
     <div class="wrap">
       <div class="sec-head center"><h2 id="q-title" class="h2">常見問題</h2></div>
       <div class="faq">
-        <details><summary>參與者的打卡，誰看得到？</summary><div class="faq-body"><p>打卡只在這個場次裡流通，導師與教練、以及共同管理者可以在燈塔看到全部打卡紀錄。場次要不要出現在探索頁面、要不要開放邀請連結，都由你決定。</p></div></details>
-        <details><summary>他們還能繼續用 LINE 嗎？</summary><div class="faq-body"><p>完全沒問題。很多導師在開始時讓 LINE 群繼續放公告，打卡和回饋放進燈塔，慢慢熟悉之後再調整。</p></div></details>
+        <details><summary>參與者的學員紀錄，誰看得到？</summary><div class="faq-body"><p>學員紀錄只在這個場次裡流通，導師與教練、以及共同管理者可以在燈塔看到全部學員紀錄。場次要不要出現在探索頁面、要不要開放邀請連結，都由你決定。</p></div></details>
+        <details><summary>他們還能繼續用 LINE 嗎？</summary><div class="faq-body"><p>完全沒問題。很多導師在開始時讓 LINE 群繼續放公告，學員紀錄和回饋放進燈塔，慢慢熟悉之後再調整。</p></div></details>
         <details><summary>參與者需要另外註冊嗎？</summary><div class="faq-body"><p>需要一個島島帳號。收到邀請信或點邀請連結就能加入，加入後自動進到聊天室。</p></div></details>
         <details><summary>怎麼收費？</summary><div class="faq-body"><p>試用期間整梯免費，由島島團隊協助設定。正式方案確定後會在開始收費前先通知你。</p></div></details>
       </div>
@@ -538,7 +585,7 @@ footer .wrap{max-width:1200px;margin-inline:auto;padding-inline:clamp(16px,5vw,4
   </section>
   <section class="closing" aria-labelledby="end-title">
     <div class="wrap">
-      <h2 id="end-title">下一梯開始前，先點亮你的燈塔</h2>
+      <h2 id="end-title">為你接下來服務，點亮一座燈塔</h2>
       <p class="lede">讓每次對話，都能接得上參與者留下的紀錄。</p>
       <div class="cta-row" style="margin-top:4px;justify-content:center">
         <a class="btn btn-orange btn-huge" data-goto="home#pilot" href="#">申請免費試用</a>
@@ -550,26 +597,121 @@ footer .wrap{max-width:1200px;margin-inline:auto;padding-inline:clamp(16px,5vw,4
 </div>
 <div data-page="tutorial" hidden>
 <main>
-  <section aria-labelledby="h-title">
-    <div class="wrap">
-      <div class="sec-head center"><p class="eyebrow">怎麼開始</p><h2 id="h-title" class="h2">怎麼用燈塔帶一梯陪跑？</h2></div>
-      <div class="steps">
-        <div class="step"><span class="n">1</span><h3>設定練習</h3><p>選好日期，寫下這一梯要一起嘗試的小任務。</p></div>
-        <div class="step"><span class="n">2</span><h3>邀請參與者</h3><p>分享邀請連結，讓大家加入後記下每次練習的發現。</p></div>
-        <div class="step"><span class="n">3</span><h3>接續回饋</h3><p>下次會談前，看看對方試了什麼，接著聊遇到的困難。</p></div>
-      </div>
-    </div>
-  </section>
   <section aria-labelledby="feat-title">
     <div class="wrap">
-      <div class="sec-head"><p class="eyebrow">燈塔管理</p><h2 id="feat-title" class="h2">看見一群人如何持續往前</h2><p class="lede" style="max-width:36em">燈塔是帶領人的後台。它不是用來監控誰的，而是回答你在陪跑時最常想問的幾件事。</p></div>
+      <div class="sec-head"><p class="eyebrow">燈塔管理</p><h2 id="feat-title" class="h2">看見一群人如何持續往前</h2><p class="lede" style="max-width:36em">燈塔是給導師、教練、講師等專業帶領者的專屬後台。從職涯諮詢、陪跑到工作坊，你可以在課程或會談之間持續支持學員。</p></div>
       <div class="features">
+        <!-- 場次設定 -->
+        <div class="feature" data-k="setup">
+          <div class="copy">
+            <p class="q-tag">場次設定</p>
+            <h3>幾分鐘就能開好一個場次</h3>
+            <p>填好名稱、簡介與日期，設定人數上限和互動方式，就能開始邀請參與者。</p>
+          </div>
+          <div class="mock ss" aria-hidden="true">
+            <div class="ss-head"><strong>場次設定</strong><span class="ss-x">×</span></div>
+            <div class="ss-tabs"><span class="on">基本資訊</span><span>連結實踐模板</span><span>場次活動主頁</span><span>隱私</span><span>報名設定</span></div>
+            <div class="ss-field"><span class="ss-label">場次名稱</span><div class="ss-input">顯化有用嗎？把新年願望變成一場實驗</div></div>
+            <div class="ss-field"><span class="ss-label">簡介</span><div class="ss-input ss-area">新的一年又要來囉，這時候當然最適合來寫下明年想達成的目標。我們會用 PACT（出自 Anne-Laure Le Cunff《Tiny Experiments》），把一個願望寫成 3 週的小實驗</div></div>
+            <div class="ss-grid">
+              <div class="ss-field"><span class="ss-label">開始日期</span><div class="ss-input ss-date">29/12/2026</div></div>
+              <div class="ss-field"><span class="ss-label">結束日期</span><div class="ss-input ss-date">19/01/2027</div></div>
+              <div class="ss-field"><span class="ss-label">加入截止時間</span><div class="ss-input ss-date">28/12/2026</div></div>
+              <div class="ss-field"><span class="ss-label">人數上限</span><div class="ss-limit"><div class="ss-input ss-muted">不限</div><span class="ss-chip">不限</span></div></div>
+            </div>
+            <div class="ss-field"><span class="ss-label">互動方式</span><div class="ss-input ss-select">線上同步、線上非同步</div></div>
+          </div>
+        </div>
+        <!-- 名單 -->
+        <div class="feature flip" data-k="roster">
+          <div class="copy">
+            <p class="q-tag">名單</p>
+            <h3>誰已經加入了？</h3>
+            <p>貼上 Email 名單就能寄出邀請，也能查看誰還在等候確認。</p>
+          </div>
+          <div class="mock" aria-hidden="true">
+            <div class="split">
+              <div class="card-lite">
+                <h4>邀請成員</h4>
+                <div style="background:var(--page);border:1px solid var(--bg-gray);border-radius:10px;padding:10px;font-size:.72rem;color:var(--text-muted);margin-bottom:10px;line-height:1.9">an.chen@example.com<br>yuting.w@example.com<br>sya.lin@example.com</div>
+                <div style="font-size:.7rem;color:var(--text-muted);margin-bottom:8px">上傳名單前請確認已取得當事人同意，邀請信只用於本場次。</div>
+                <div style="margin-bottom:10px"><span class="mini-btn solid">預覽名單</span></div>
+                <div style="display:flex;align-items:center;justify-content:space-between;padding:7px 10px;border:1px solid var(--bg-gray);border-radius:8px;margin-bottom:6px"><span style="font-size:.78rem;color:var(--bg-dark)">小安・10/02 加入</span><span style="font-size:.7rem;font-weight:600;color:var(--primary-darker);background:var(--primary-palest);padding:2px 8px;border-radius:999px">已加入</span></div>
+                <div style="display:flex;align-items:center;justify-content:space-between;padding:7px 10px;border:1px solid var(--bg-gray);border-radius:8px"><span style="font-size:.78rem;color:var(--bg-dark)">yuting.w@…</span><span style="font-size:.7rem;font-weight:600;color:#E65100;background:#FFF3E0;padding:2px 8px;border-radius:999px">待確認</span></div>
+              </div>
+              <div class="card-lite" style="background:var(--primary-palest)">
+                <h4>邀請連結</h4>
+                <div style="border:2px dashed #c0d6d5;border-radius:10px;padding:16px;margin:8px 0;display:grid;place-items:center;gap:6px;background:#f7fbfb">
+                  <svg width="36" height="36" viewBox="0 0 24 24" fill="none" stroke="#6aacaa" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><path d="M14 14h.01M14 17h3M17 14v3M20 17v3M20 14h.01"/></svg>
+                  <span style="font-size:.7rem;color:#6aacaa;font-weight:500">QR Code</span>
+                </div>
+                <button type="button" style="width:100%;padding:8px;border:2px solid var(--primary-base);border-radius:999px;background:transparent;color:var(--primary-darker);font:600 .78rem var(--f-body);cursor:pointer">複製連結</button>
+                <div style="display:flex;flex-direction:column;align-items:stretch;gap:8px;margin-top:10px"><span class="mini-btn" style="text-align:center">重置加入連結</span><span style="font:600 .72rem var(--f-body);padding:5px 8px;color:var(--text-muted);text-align:center">暫停加入</span></div>
+              </div>
+            </div>
+          </div>
+        </div>
+        <!-- 探索活動課程 -->
+        <div class="feature" data-k="explore">
+          <div class="copy">
+            <p class="q-tag">探索活動課程</p>
+            <h3>讓更多人找到你的活動課程</h3>
+            <p>想公開招生時，可以把活動刊登在島島，訪客不用登入就能瀏覽。</p>
+          </div>
+          <div class="mock" aria-hidden="true" style="padding:0;overflow:hidden">
+            <div style="padding:14px 16px;border-bottom:1px solid var(--bg-gray);display:flex;align-items:center;justify-content:space-between"><span style="font-size:.85rem;font-weight:700;color:var(--bg-dark)">探索活動課程</span><span style="font-size:.72rem;color:var(--text-muted)">島民自己發起的活動與課程</span></div>
+            <div style="padding:12px 14px">
+              <div style="display:flex;align-items:center;gap:8px;padding:7px 12px;border:1px solid var(--bg-gray);border-radius:999px;margin-bottom:10px"><svg width="12" height="12" viewBox="0 0 24 24" fill="none"><circle cx="11" cy="11" r="8" stroke="#A0AEC0" stroke-width="2"/><path d="M21 21l-4.35-4.35" stroke="#A0AEC0" stroke-width="2" stroke-linecap="round"/></svg><span style="font-size:.78rem;color:var(--text-muted)">搜尋活動名稱、介紹或發起人</span></div>
+              <div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:12px"><span style="padding:4px 12px;border-radius:999px;background:var(--primary-base);color:white;font-size:.72rem;font-weight:600">全部</span><span style="padding:4px 12px;border-radius:999px;background:var(--bg-gray);color:var(--text-muted);font-size:.72rem">開放報名</span><span style="padding:4px 12px;border-radius:999px;background:var(--bg-gray);color:var(--text-muted);font-size:.72rem">進行中</span><span style="padding:4px 12px;border-radius:999px;background:var(--bg-gray);color:var(--text-muted);font-size:.72rem">已結束</span><span style="padding:4px 12px;border-radius:999px;background:var(--bg-gray);color:var(--text-muted);font-size:.72rem">免費</span><span style="padding:4px 12px;border-radius:999px;background:var(--bg-gray);color:var(--text-muted);font-size:.72rem">付費</span></div>
+              <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px">
+                <div style="border:1px solid var(--bg-gray);border-radius:12px;overflow:hidden">
+                  <div style="background:repeating-linear-gradient(45deg,#E0F5F4,#E0F5F4 4px,#C5EBE9 4px,#C5EBE9 8px);padding:8px 10px;display:flex;align-items:center;justify-content:space-between"><span style="font-size:.66rem;font-weight:700;color:var(--primary-darker);background:white;padding:2px 7px;border-radius:999px">開放報名</span><span style="font-size:.66rem;color:var(--primary-darker)">3 個主題實踐</span></div>
+                  <div style="padding:10px"><div style="font-size:.8rem;font-weight:700;color:var(--bg-dark);margin-bottom:3px">信念改寫陪跑營・第 4 梯</div><div style="font-size:.7rem;color:var(--text-muted);margin-bottom:6px">21 天，每天一個小練習</div><div style="display:flex;align-items:center;justify-content:space-between"><span style="display:flex;align-items:center;gap:4px"><span style="width:14px;height:14px;border-radius:50%;background:#FFF3E0;display:inline-block"></span><span style="font-size:.7rem;color:var(--text-muted)">依婷</span></span><span style="font-size:.75rem;font-weight:700;color:var(--primary-darker)">NT$1,800</span></div></div>
+                </div>
+                <div style="border:1px solid var(--bg-gray);border-radius:12px;overflow:hidden">
+                  <div style="background:repeating-linear-gradient(45deg,#FFF9E0,#FFF9E0 4px,#FFF0B3 4px,#FFF0B3 8px);padding:8px 10px;display:flex;align-items:center;justify-content:space-between"><span style="font-size:.66rem;font-weight:700;color:#92680A;background:white;padding:2px 7px;border-radius:999px">進行中</span><span style="font-size:.66rem;color:#92680A">1 個主題實踐</span></div>
+                  <div style="padding:10px"><div style="font-size:.8rem;font-weight:700;color:var(--bg-dark);margin-bottom:3px">7 日自我覺察打卡</div><div style="font-size:.7rem;color:var(--text-muted);margin-bottom:6px">每天花五分鐘，寫下一個讓你停下來的瞬間。</div><div style="display:flex;align-items:center;justify-content:space-between"><span style="font-size:.7rem;color:var(--text-muted)">家睿・24 位島民</span><span style="font-size:.75rem;font-weight:600;color:var(--primary-darker)">免費</span></div></div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+        <!-- 群組聊天 -->
+        <div class="feature flip" data-k="chat">
+          <div class="copy">
+            <p class="q-tag">群組聊天</p>
+            <h3>每一個場次都有自己的聊天室</h3>
+            <p>參與者加入活動就會進入聊天室，重要公告可以置頂。</p>
+          </div>
+          <div class="mock" aria-hidden="true" style="padding:0;overflow:hidden">
+            <div style="display:flex;align-items:center;gap:10px;padding:14px 16px;border-bottom:1px solid var(--bg-gray)">
+              <div style="width:32px;height:32px;border-radius:8px;background:var(--primary-palest);display:grid;place-items:center;font:700 .75rem var(--f-body);color:var(--primary-darker)">信</div>
+              <div style="flex:1;min-width:0"><div style="font-size:.85rem;font-weight:700;color:var(--bg-dark)">信念改寫陪跑營・第 3 梯</div></div>
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="var(--text-muted)" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M21 21l-4.35-4.35"/></svg>
+              <div style="display:flex;gap:-4px"><span style="width:22px;height:22px;border-radius:50%;background:var(--primary-palest);border:2px solid white;font-size:.6rem;display:grid;place-items:center;color:var(--primary-darker);font-weight:700">安</span><span style="width:22px;height:22px;border-radius:50%;background:#FFF3E0;border:2px solid white;font-size:.6rem;display:grid;place-items:center;color:#E65100;font-weight:700;margin-left:-6px">涵</span><span style="width:22px;height:22px;border-radius:50%;background:#E8F5E9;border:2px solid white;font-size:.6rem;display:grid;place-items:center;color:#2E7D32;font-weight:700;margin-left:-6px">宇</span><span style="width:22px;height:22px;border-radius:50%;background:#EDE7F6;border:2px solid white;font-size:.6rem;display:grid;place-items:center;color:#4527A0;font-weight:700;margin-left:-6px">18</span></div>
+            </div>
+            <div style="padding:12px 14px;background:#F9F5E8;border-bottom:1px solid var(--bg-gray);display:flex;align-items:center;gap:8px"><span style="color:#E65100;font-size:.75rem">📌</span><span style="font-size:.75rem;color:var(--bg-dark)"><b>依婷</b>　週四晚上 8 點直播，主題是「說不的練習」</span></div>
+            <div style="padding:14px;display:grid;gap:10px">
+              <div style="text-align:center;font-size:.7rem;color:var(--text-muted)">10 月 22 日 週四</div>
+              <div style="text-align:center;font-size:.7rem;color:var(--text-muted)">岑 加入了聊天室</div>
+              <div>
+                <div style="font-size:.72rem;color:var(--text-muted);margin-bottom:4px">小安</div>
+                <div style="background:var(--white);border:1px solid var(--bg-gray);border-radius:12px 12px 12px 4px;padding:9px 12px;font-size:.8rem;color:var(--bg-dark);display:inline-block;max-width:88%">今天主管問我意見，我第一次沒先說「不好意思」</div>
+                <div style="margin-top:4px"><span style="font-size:.7rem;background:var(--white);border:1px solid var(--bg-gray);border-radius:999px;padding:2px 8px;color:var(--text-muted)">♥ 6</span></div>
+              </div>
+              <div style="display:flex;justify-content:flex-end">
+                <div style="background:#16B9B3;border-radius:12px 12px 4px 12px;padding:9px 12px;font-size:.8rem;color:white;max-width:88%"><div style="font-size:.7rem;opacity:.8;margin-bottom:3px">小安：今天主管問我意見…</div>這一步很不容易！記得那時身體的感覺嗎？</div>
+              </div>
+            </div>
+            <div style="padding:10px 14px;border-top:1px solid var(--bg-gray);display:flex;align-items:center;gap:8px"><span style="flex:1;font-size:.8rem;color:var(--text-muted)">說點什麼，島民都在</span><div style="width:30px;height:30px;border-radius:50%;background:var(--primary-palest);display:grid;place-items:center"><svg width="14" height="14" viewBox="0 0 24 24" fill="none"><path d="M22 2L11 13M22 2L15 22l-4-9-9-4 20-7z" stroke="#16B9B3" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></div></div>
+          </div>
+        </div>
         <!-- 儀表板 -->
         <div class="feature" data-k="dashboard">
           <div class="copy">
             <p class="q-tag">儀表板</p>
-            <h3>大家最近在練習什麼？</h3>
-            <p>看看近期打卡裡常出現的主題，挑一個帶進下次團體討論。可以單看一項練習。</p>
+            <h3>學員的近況如何？</h3>
+            <p>藉由學員打卡紀錄了解他們的近況，提供最適合的協助及回覆。</p>
           </div>
           <div class="mock" aria-hidden="true">
             <div class="split">
@@ -607,7 +749,7 @@ footer .wrap{max-width:1200px;margin-inline:auto;padding-inline:clamp(16px,5vw,4
         <div class="feature flip" data-k="mcp">
           <div class="copy">
             <p class="q-tag">開發中</p>
-            <h3>用 ChatGPT 查詢近況</h3>
+            <h3>用習慣的 AI 工具查詢</h3>
             <p>我們正在測試 MCP 串接，可以直接從你慣用的 AI 工具建立編輯和詢問你在燈塔內的課程及學生資訊。</p>
           </div>
           <div class="mock" aria-hidden="true" style="display:grid;gap:10px">
@@ -616,88 +758,22 @@ footer .wrap{max-width:1200px;margin-inline:auto;padding-inline:clamp(16px,5vw,4
             <div style="font-size:.72rem;color:var(--light-gray)">使用情境示意</div>
           </div>
         </div>
-        <!-- 群組聊天 -->
-        <div class="feature" data-k="chat">
+        <!-- 回饋問卷 -->
+        <div class="feature" data-k="feedback">
           <div class="copy">
-            <p class="q-tag">群組聊天</p>
-            <h3>每一梯都有自己的聊天室</h3>
-            <p>參與者加入活動就會進入聊天室，重要公告可以置頂。</p>
+            <p class="q-tag">回饋問卷</p>
+            <h3>活動結束後自動發送回饋問卷</h3>
+            <p>場次一結束，燈塔就會自動寄出回饋問卷，不用另外做表單。你看得到誰已經填寫，回答則匿名彙整，參與者更願意說出真實想法。</p>
           </div>
-          <div class="mock" aria-hidden="true" style="padding:0;overflow:hidden">
-            <div style="display:flex;align-items:center;gap:10px;padding:14px 16px;border-bottom:1px solid var(--bg-gray)">
-              <div style="width:32px;height:32px;border-radius:8px;background:var(--primary-palest);display:grid;place-items:center;font:700 .75rem var(--f-body);color:var(--primary-darker)">信</div>
-              <div style="flex:1;min-width:0"><div style="font-size:.85rem;font-weight:700;color:var(--bg-dark)">信念改寫陪跑營・第 3 梯</div></div>
-              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="var(--text-muted)" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M21 21l-4.35-4.35"/></svg>
-              <div style="display:flex;gap:-4px"><span style="width:22px;height:22px;border-radius:50%;background:var(--primary-palest);border:2px solid white;font-size:.6rem;display:grid;place-items:center;color:var(--primary-darker);font-weight:700">安</span><span style="width:22px;height:22px;border-radius:50%;background:#FFF3E0;border:2px solid white;font-size:.6rem;display:grid;place-items:center;color:#E65100;font-weight:700;margin-left:-6px">涵</span><span style="width:22px;height:22px;border-radius:50%;background:#E8F5E9;border:2px solid white;font-size:.6rem;display:grid;place-items:center;color:#2E7D32;font-weight:700;margin-left:-6px">宇</span><span style="width:22px;height:22px;border-radius:50%;background:#EDE7F6;border:2px solid white;font-size:.6rem;display:grid;place-items:center;color:#4527A0;font-weight:700;margin-left:-6px">18</span></div>
-            </div>
-            <div style="padding:12px 14px;background:#F9F5E8;border-bottom:1px solid var(--bg-gray);display:flex;align-items:center;gap:8px"><span style="color:#E65100;font-size:.75rem">📌</span><span style="font-size:.75rem;color:var(--bg-dark)"><b>依婷</b>　週四晚上 8 點直播，主題是「說不的練習」</span></div>
-            <div style="padding:14px;display:grid;gap:10px">
-              <div style="text-align:center;font-size:.7rem;color:var(--text-muted)">10 月 22 日 週四</div>
-              <div style="text-align:center;font-size:.7rem;color:var(--text-muted)">岑 加入了聊天室</div>
-              <div>
-                <div style="font-size:.72rem;color:var(--text-muted);margin-bottom:4px">小安</div>
-                <div style="background:var(--white);border:1px solid var(--bg-gray);border-radius:12px 12px 12px 4px;padding:9px 12px;font-size:.8rem;color:var(--bg-dark);display:inline-block;max-width:88%">今天主管問我意見，我第一次沒先說「不好意思」</div>
-                <div style="margin-top:4px"><span style="font-size:.7rem;background:var(--white);border:1px solid var(--bg-gray);border-radius:999px;padding:2px 8px;color:var(--text-muted)">♥ 6</span></div>
-              </div>
-              <div style="display:flex;justify-content:flex-end">
-                <div style="background:#16B9B3;border-radius:12px 12px 4px 12px;padding:9px 12px;font-size:.8rem;color:white;max-width:88%"><div style="font-size:.7rem;opacity:.8;margin-bottom:3px">小安：今天主管問我意見…</div>這一步很不容易！記得那時身體的感覺嗎？</div>
-              </div>
-            </div>
-            <div style="padding:10px 14px;border-top:1px solid var(--bg-gray);display:flex;align-items:center;gap:8px"><span style="flex:1;font-size:.8rem;color:var(--text-muted)">說點什麼，島民都在</span><div style="width:30px;height:30px;border-radius:50%;background:var(--primary-palest);display:grid;place-items:center"><svg width="14" height="14" viewBox="0 0 24 24" fill="none"><path d="M22 2L11 13M22 2L15 22l-4-9-9-4 20-7z" stroke="#16B9B3" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></div></div>
-          </div>
-        </div>
-        <!-- 名單 -->
-        <div class="feature flip" data-k="roster">
-          <div class="copy">
-            <p class="q-tag">名單</p>
-            <h3>誰已經加入了？</h3>
-            <p>貼上 Email 名單就能寄出邀請，也能查看誰還在等候確認。</p>
-          </div>
-          <div class="mock" aria-hidden="true">
-            <div class="split">
-              <div class="card-lite">
-                <h4>邀請成員</h4>
-                <div style="background:var(--page);border:1px solid var(--bg-gray);border-radius:10px;padding:10px;font-size:.72rem;color:var(--text-muted);margin-bottom:10px;line-height:1.9">an.chen@example.com<br>yuting.w@example.com<br>sya.lin@example.com</div>
-                <div style="font-size:.7rem;color:var(--text-muted);margin-bottom:8px">上傳名單前請確認已取得當事人同意，邀請信只用於本場次。</div>
-                <div style="margin-bottom:10px"><span class="mini-btn solid">預覽名單</span></div>
-                <div style="display:flex;align-items:center;justify-content:space-between;padding:7px 10px;border:1px solid var(--bg-gray);border-radius:8px;margin-bottom:6px"><span style="font-size:.78rem;color:var(--bg-dark)">小安・10/02 加入</span><span style="font-size:.7rem;font-weight:600;color:var(--primary-darker);background:var(--primary-palest);padding:2px 8px;border-radius:999px">已加入</span></div>
-                <div style="display:flex;align-items:center;justify-content:space-between;padding:7px 10px;border:1px solid var(--bg-gray);border-radius:8px"><span style="font-size:.78rem;color:var(--bg-dark)">yuting.w@…</span><span style="font-size:.7rem;font-weight:600;color:#E65100;background:#FFF3E0;padding:2px 8px;border-radius:999px">待確認</span></div>
-              </div>
-              <div class="card-lite" style="background:var(--primary-palest)">
-                <h4>邀請連結</h4>
-                <div style="border:2px dashed #c0d6d5;border-radius:10px;padding:16px;margin:8px 0;display:grid;place-items:center;gap:6px;background:#f7fbfb">
-                  <svg width="36" height="36" viewBox="0 0 24 24" fill="none" stroke="#6aacaa" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><path d="M14 14h.01M14 17h3M17 14v3M20 17v3M20 14h.01"/></svg>
-                  <span style="font-size:.7rem;color:#6aacaa;font-weight:500">QR Code</span>
-                </div>
-                <button type="button" style="width:100%;padding:8px;border:2px solid var(--primary-base);border-radius:999px;background:transparent;color:var(--primary-darker);font:600 .78rem var(--f-body);cursor:pointer">複製連結</button>
-                <div style="display:flex;flex-direction:column;align-items:stretch;gap:8px;margin-top:10px"><span class="mini-btn" style="text-align:center">重置加入連結</span><span style="font:600 .72rem var(--f-body);padding:5px 8px;color:var(--text-muted);text-align:center">暫停加入</span></div>
-              </div>
-            </div>
-          </div>
-        </div>
-        <!-- 探索活動課程 -->
-        <div class="feature" data-k="explore">
-          <div class="copy">
-            <p class="q-tag">探索活動課程</p>
-            <h3>讓更多人找到你的下一梯</h3>
-            <p>想公開招生時，可以把活動刊登在島島，訪客不用登入就能瀏覽。</p>
-          </div>
-          <div class="mock" aria-hidden="true" style="padding:0;overflow:hidden">
-            <div style="padding:14px 16px;border-bottom:1px solid var(--bg-gray);display:flex;align-items:center;justify-content:space-between"><span style="font-size:.85rem;font-weight:700;color:var(--bg-dark)">探索活動課程</span><span style="font-size:.72rem;color:var(--text-muted)">島民自己發起的活動與課程</span></div>
-            <div style="padding:12px 14px">
-              <div style="display:flex;align-items:center;gap:8px;padding:7px 12px;border:1px solid var(--bg-gray);border-radius:999px;margin-bottom:10px"><svg width="12" height="12" viewBox="0 0 24 24" fill="none"><circle cx="11" cy="11" r="8" stroke="#A0AEC0" stroke-width="2"/><path d="M21 21l-4.35-4.35" stroke="#A0AEC0" stroke-width="2" stroke-linecap="round"/></svg><span style="font-size:.78rem;color:var(--text-muted)">搜尋活動名稱、介紹或發起人</span></div>
-              <div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:12px"><span style="padding:4px 12px;border-radius:999px;background:var(--primary-base);color:white;font-size:.72rem;font-weight:600">全部</span><span style="padding:4px 12px;border-radius:999px;background:var(--bg-gray);color:var(--text-muted);font-size:.72rem">開放報名</span><span style="padding:4px 12px;border-radius:999px;background:var(--bg-gray);color:var(--text-muted);font-size:.72rem">進行中</span><span style="padding:4px 12px;border-radius:999px;background:var(--bg-gray);color:var(--text-muted);font-size:.72rem">已結束</span><span style="padding:4px 12px;border-radius:999px;background:var(--bg-gray);color:var(--text-muted);font-size:.72rem">免費</span><span style="padding:4px 12px;border-radius:999px;background:var(--bg-gray);color:var(--text-muted);font-size:.72rem">付費</span></div>
-              <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px">
-                <div style="border:1px solid var(--bg-gray);border-radius:12px;overflow:hidden">
-                  <div style="background:repeating-linear-gradient(45deg,#E0F5F4,#E0F5F4 4px,#C5EBE9 4px,#C5EBE9 8px);padding:8px 10px;display:flex;align-items:center;justify-content:space-between"><span style="font-size:.66rem;font-weight:700;color:var(--primary-darker);background:white;padding:2px 7px;border-radius:999px">開放報名</span><span style="font-size:.66rem;color:var(--primary-darker)">3 個主題實踐</span></div>
-                  <div style="padding:10px"><div style="font-size:.8rem;font-weight:700;color:var(--bg-dark);margin-bottom:3px">信念改寫陪跑營・第 4 梯</div><div style="font-size:.7rem;color:var(--text-muted);margin-bottom:6px">21 天，每天一個小練習</div><div style="display:flex;align-items:center;justify-content:space-between"><span style="display:flex;align-items:center;gap:4px"><span style="width:14px;height:14px;border-radius:50%;background:#FFF3E0;display:inline-block"></span><span style="font-size:.7rem;color:var(--text-muted)">依婷</span></span><span style="font-size:.75rem;font-weight:700;color:var(--primary-darker)">NT$1,800</span></div></div>
-                </div>
-                <div style="border:1px solid var(--bg-gray);border-radius:12px;overflow:hidden">
-                  <div style="background:repeating-linear-gradient(45deg,#FFF9E0,#FFF9E0 4px,#FFF0B3 4px,#FFF0B3 8px);padding:8px 10px;display:flex;align-items:center;justify-content:space-between"><span style="font-size:.66rem;font-weight:700;color:#92680A;background:white;padding:2px 7px;border-radius:999px">進行中</span><span style="font-size:.66rem;color:#92680A">1 個主題實踐</span></div>
-                  <div style="padding:10px"><div style="font-size:.8rem;font-weight:700;color:var(--bg-dark);margin-bottom:3px">7 日自我覺察打卡</div><div style="font-size:.7rem;color:var(--text-muted);margin-bottom:6px">每天花五分鐘，寫下一個讓你停下來的瞬間。</div><div style="display:flex;align-items:center;justify-content:space-between"><span style="font-size:.7rem;color:var(--text-muted)">家睿・24 位島民</span><span style="font-size:.75rem;font-weight:600;color:var(--primary-darker)">免費</span></div></div>
-                </div>
-              </div>
-            </div>
+          <div class="mock fb" aria-hidden="true">
+            <span class="fb-badge">場次結束時自動寄出</span>
+            <div class="fb-top"><strong>信念改寫陪跑營・第 3 梯 回饋</strong><p>謝謝你的參與！歡迎分享你的感受與建議，作為之後規劃的參考。</p></div>
+            <p class="fb-privacy"><b>填答與隱私：</b>回答不會連結到姓名或帳號。</p>
+            <div class="fb-field"><span class="fb-q-title">整體來說，這個場次符合你的期待嗎？<em>*</em></span><div class="fb-stars"><span>★</span><span>★★</span><span>★★★</span><span class="on">★★★★</span><span>★★★★★</span></div></div>
+            <div class="fb-field"><span class="fb-q-title">有哪些環節或互動讓你印象最深？它對你有什麼影響？</span><div class="fb-input fb-filled">「說不的練習」那週，第一次發現拒絕也可以很溫柔。</div></div>
+            <div class="fb-field"><span class="fb-q-title">有什麼你希望可以調整的地方？</span><div class="fb-input">分享你的想法…</div></div>
+            <div class="fb-field"><span class="fb-q-title">還有其他建議或想法，歡迎讓我們知道</span><div class="fb-input">分享你的想法…</div></div>
+            <span class="fb-submit">提交問卷</span>
           </div>
         </div>
       </div>
@@ -705,7 +781,7 @@ footer .wrap{max-width:1200px;margin-inline:auto;padding-inline:clamp(16px,5vw,4
   </section>
   <section class="page-cta">
     <div class="wrap">
-      <h2 class="h2" style="margin-bottom:12px">下一梯陪跑，免費試用燈塔</h2>
+      <h2 class="h2" style="margin-bottom:12px">現在免費試用燈塔</h2>
       <p class="lede" style="margin-inline:auto;text-align:center">島島團隊協助設定</p>
       <div class="cta-row" style="justify-content:center;margin-top:28px">
         <a class="btn btn-orange btn-huge" data-goto="home#pilot" href="#">申請免費試用</a>
@@ -804,7 +880,7 @@ footer .wrap{max-width:1200px;margin-inline:auto;padding-inline:clamp(16px,5vw,4
       '#pilot .wrap > *',
       '.faq',
       '.features .feature',
-      '.tutorial-hero','.tutorial-steps','.tutorial-steps .step',
+      '.tutorial-hero',
       '.page-cta','.closing .cta-wrap',
       'section[aria-labelledby="feat-title"] .sec-head','section[aria-labelledby="feat-title"] .feature',
       'section[aria-labelledby="q-title"] .faq',
@@ -858,11 +934,47 @@ footer .wrap{max-width:1200px;margin-inline:auto;padding-inline:clamp(16px,5vw,4
     io.observe(chatEl);
   } else if(chatEl) chatEl.classList.add('started');
   const form=document.getElementById('pilot-form'),msg=document.getElementById('form-msg');
-  if(form) form.addEventListener('submit',e=>{
+  const SURVEY_ID='${PILOT_SURVEY_EXTERNAL_ID}',API='${API_URL}';
+  const norm=t=>String(t||'').replace(/\\s+/g,'').toLowerCase();
+  // Map form fields to survey questions by question text so Admin can reorder questions freely.
+  function buildAnswers(questions,vals){
+    const find=(...keys)=>questions.find(q=>keys.some(k=>norm(q.question_text).includes(norm(k))));
+    const answers=[];
+    const text=(q,v)=>{if(q&&v)answers.push({question_id:q.id,answer_text:v})};
+    text(find('名字','品牌'),vals.name);
+    text(questions.find(q=>q.input_type==='email')||find('email'),vals.email);
+    text(find('網站','社群'),vals.site);
+    text(find('想先讓我們知道','備註'),vals.note);
+    const roleQ=find('角色');
+    if(roleQ&&vals.roles.length){
+      const ids=(roleQ.options||[]).filter(o=>vals.roles.some(r=>norm(o.option_text)===norm(r))).map(o=>o.id);
+      if(ids.length) answers.push({question_id:roleQ.id,selected_option_ids:ids});
+    }
+    return answers;
+  }
+  if(form) form.addEventListener('submit',async e=>{
     e.preventDefault();
-    const n=document.getElementById('f-name'),c=document.getElementById('f-contact');
-    if(!n.value.trim()||!c.value.trim()){msg.textContent='請填寫名字和聯絡方式。';msg.hidden=false;(n.value.trim()?c:n).focus();return}
-    msg.textContent='這是原型頁面，表單尚未串接。';msg.hidden=false;
+    const n=document.getElementById('f-name'),em=document.getElementById('f-email');
+    const show=t=>{msg.textContent=t;msg.hidden=false};
+    if(!n.value.trim()){show('請填寫你的名字或品牌。');n.focus();return}
+    if(!em.value.trim()||!em.checkValidity()){show('請填寫正確的 Email。');em.focus();return}
+    if(!SURVEY_ID){show('這是原型頁面，表單尚未串接。');return}
+    const vals={name:n.value.trim(),email:em.value.trim(),site:document.getElementById('f-site').value.trim(),note:document.getElementById('f-note').value.trim(),roles:[...form.querySelectorAll('input[name="role"]:checked')].map(i=>i.value)};
+    const btn=form.querySelector('button[type="submit"]');
+    btn.disabled=true;show('送出中…');
+    try{
+      const base=API+'/api/v1/surveys/public/'+encodeURIComponent(SURVEY_ID);
+      const sr=await fetch(base,{credentials:'omit',cache:'no-store'});
+      if(!sr.ok) throw new Error('survey '+sr.status);
+      const survey=(await sr.json()).data;
+      const answers=buildAnswers(survey.questions||[],vals);
+      const r=await fetch(base+'/responses',{method:'POST',credentials:'omit',headers:{'Content-Type':'application/json'},body:JSON.stringify({answers})});
+      if(!r.ok) throw new Error('submit '+r.status);
+      form.reset();show('已收到你的申請，島島團隊會用 Email 與你聯繫。');
+    }catch(err){
+      console.error('Pilot form submit failed:',err);
+      show('送出失敗，請稍後再試，或來信 contact@daodao.so。');
+    }finally{btn.disabled=false}
   });
 })();
 </script>
