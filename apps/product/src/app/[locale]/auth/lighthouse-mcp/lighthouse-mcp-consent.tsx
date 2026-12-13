@@ -4,7 +4,7 @@ import { useAuth } from "@daodao/auth";
 import { useLocale, useTranslations } from "@daodao/i18n";
 import { getPathname, Link } from "@daodao/i18n/navigation";
 import { Button } from "@daodao/ui/components/button";
-import { useRef, useState } from "react";
+import { type ReactNode, useRef, useState } from "react";
 import { type LighthouseMcpAccess, requestLighthouseMcpCode } from "@/lib/lighthouse-mcp-consent";
 
 interface Props {
@@ -14,7 +14,12 @@ interface Props {
   apiOrigin: string | null;
 }
 
-export function LighthouseMcpConsent({ transactionId, access, callback, apiOrigin }: Props) {
+export function LighthouseMcpConsent({
+  transactionId,
+  access,
+  callback,
+  apiOrigin,
+}: Readonly<Props>) {
   const t = useTranslations("auth.lighthouseMcp");
   const locale = useLocale();
   const { user, isAuthenticated, isLoading, authCheckUnavailable, refreshAuth } = useAuth();
@@ -104,41 +109,17 @@ export function LighthouseMcpConsent({ transactionId, access, callback, apiOrigi
           {isLoading && <output>{t("loading")}</output>}
           {failed && <p role="alert">{t("failed")}</p>}
           {authCheckUnavailable && <p role="alert">{t("authUnavailable")}</p>}
-          <div className="flex flex-wrap gap-3">
-            {authCheckUnavailable ? (
-              <Button onClick={() => void refreshAuth()} variant="outline" disabled={pending}>
-                {t("retryAuth")}
-              </Button>
-            ) : !isLoading && (!isAuthenticated || !user) ? (
-              <Button asChild variant="orange">
-                <Link href={{ pathname: "/auth/login", query: { redirect: loginDestination } }}>
-                  {t("signIn")}
-                </Link>
-              </Button>
-            ) : (
-              <>
-                <Button
-                  onClick={() => void approve(access)}
-                  variant="orange"
-                  disabled={pending || isLoading}
-                >
-                  {pending ? t("pending") : access === "manage" ? t("approveManage") : t("approve")}
-                </Button>
-                {access === "manage" && (
-                  <Button
-                    onClick={() => void approve("read")}
-                    variant="outline"
-                    disabled={pending || isLoading}
-                  >
-                    {t("approveReadOnly")}
-                  </Button>
-                )}
-              </>
-            )}
-            <Button onClick={deny} variant="outline" disabled={pending || isLoading}>
-              {t("deny")}
-            </Button>
-          </div>
+          <ConsentActions
+            access={access}
+            pending={pending}
+            isLoading={isLoading}
+            needsSignIn={!isLoading && (!isAuthenticated || !user)}
+            authCheckUnavailable={authCheckUnavailable === true}
+            loginDestination={loginDestination}
+            onRetryAuth={() => void refreshAuth()}
+            onApprove={(granted) => void approve(granted)}
+            onDeny={deny}
+          />
         </>
       ) : (
         <p role="alert" className="text-text-dark">
@@ -149,5 +130,72 @@ export function LighthouseMcpConsent({ transactionId, access, callback, apiOrigi
         {t("manageAccess")}
       </Link>
     </main>
+  );
+}
+
+interface ConsentActionsProps {
+  access: LighthouseMcpAccess;
+  pending: boolean;
+  isLoading: boolean;
+  needsSignIn: boolean;
+  authCheckUnavailable: boolean;
+  loginDestination: string;
+  onRetryAuth: () => void;
+  onApprove: (granted: LighthouseMcpAccess) => void;
+  onDeny: () => void;
+}
+
+function ConsentActions({
+  access,
+  pending,
+  isLoading,
+  needsSignIn,
+  authCheckUnavailable,
+  loginDestination,
+  onRetryAuth,
+  onApprove,
+  onDeny,
+}: Readonly<ConsentActionsProps>) {
+  const t = useTranslations("auth.lighthouseMcp");
+  const busy = pending || isLoading;
+  const approveLabel = access === "manage" ? t("approveManage") : t("approve");
+
+  let primary: ReactNode;
+  if (authCheckUnavailable) {
+    primary = (
+      <Button onClick={onRetryAuth} variant="outline" disabled={pending}>
+        {t("retryAuth")}
+      </Button>
+    );
+  } else if (needsSignIn) {
+    primary = (
+      <Button asChild variant="orange">
+        <Link href={{ pathname: "/auth/login", query: { redirect: loginDestination } }}>
+          {t("signIn")}
+        </Link>
+      </Button>
+    );
+  } else {
+    primary = (
+      <>
+        <Button onClick={() => onApprove(access)} variant="orange" disabled={busy}>
+          {pending ? t("pending") : approveLabel}
+        </Button>
+        {access === "manage" && (
+          <Button onClick={() => onApprove("read")} variant="outline" disabled={busy}>
+            {t("approveReadOnly")}
+          </Button>
+        )}
+      </>
+    );
+  }
+
+  return (
+    <div className="flex flex-wrap gap-3">
+      {primary}
+      <Button onClick={onDeny} variant="outline" disabled={busy}>
+        {t("deny")}
+      </Button>
+    </div>
   );
 }
