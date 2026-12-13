@@ -572,7 +572,7 @@ function OrganizationState({ children }: { children: ReactNode }) {
                 <p className="truncate text-sm font-medium text-[#0D3036]">{organization?.name}</p>
               )}
             </div>
-            {organizationId && (
+            {Boolean(organizationId) && (
               <div className="flex shrink-0 items-center gap-1">
                 <CustomLink
                   href={inboxHref("/messages", InboxScope.lighthouse, organizationId, true)}
