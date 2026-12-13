@@ -18,6 +18,7 @@ import {
   useNotifications,
 } from "@/hooks/use-notifications";
 import { getInboxRoomOrganization, InboxScope, inboxHref } from "@/lib/inbox-workspace";
+import { getNotificationWorkspace, isNotificationInScope } from "@/lib/notification-workspace";
 import { useServerErrorMessage } from "@/lib/server-error/use-server-error-message";
 import { apiItemToDisplay } from "@/utils/notification-display";
 import { buildNotificationDeepLink } from "@/utils/notification-link";
@@ -89,7 +90,7 @@ export function NotificationList() {
   const workspace = useInboxWorkspaces();
   const chatRooms = useMyChatRooms();
   const rooms = selectChatRoomList(chatRooms.data).items;
-  const scope = workspace.organization && workspace.scope ? workspace.scope : InboxScope.personal;
+  const scope = workspace.organization ? (workspace.scope ?? InboxScope.personal) : InboxScope.all;
   const [extraNotifications, setExtraNotifications] = useState<NotificationApiItem[]>([]);
   const [olderCursor, setOlderCursor] = useState<string | null>();
   const [isLoadingOlder, setIsLoadingOlder] = useState(false);
@@ -107,29 +108,19 @@ export function NotificationList() {
   const organizationByRoom = new Map(
     rooms.map((room) => [room.id, getInboxRoomOrganization(room, workspace.cohortOrganizations)])
   );
-  const notificationOrganization = (item: NotificationApiItem) => {
-    if (item.entityType !== "chat_message") return undefined;
-    const link = buildNotificationDeepLink(item);
-    const roomId = link?.match(/^\/messages\/(\d+)$/)?.[1];
-    return roomId ? organizationByRoom.get(Number(roomId)) : undefined;
-  };
-  const visibleItems = apiItems.filter((item) => {
-    const id = notificationOrganization(item);
-    if (scope === InboxScope.all) return true;
-    return scope === InboxScope.lighthouse ? id === workspace.organization?.id : !id;
-  });
-  const notifications: INotificationData[] = visibleItems.map((item) => {
+  const resolveWorkspace = (item: NotificationApiItem) =>
+    getNotificationWorkspace(item, workspace.cohortOrganizations, organizationByRoom);
+  const notifications: INotificationData[] = apiItems.flatMap((item) => {
+    const attribution = resolveWorkspace(item);
+    if (!isNotificationInScope(scope, attribution, workspace.organization?.id)) return [];
+
     const base = apiItemToDisplay(item, locale);
-    const organization = workspace.organizations.find(
-      ({ id }) => id === notificationOrganization(item)
-    );
-    return {
-      ...base,
-      ...(localOverrides[base.id] ?? {}),
-      workspaceLabel: workspace.organization
-        ? (organization?.name ?? t("inbox_scope_personal"))
-        : undefined,
-    };
+    const organization = workspace.organizations.find(({ id }) => id === attribution);
+    const workspaceLabel =
+      workspace.organization && attribution === InboxScope.personal
+        ? t("inbox_scope_personal")
+        : organization?.name;
+    return [{ ...base, ...(localOverrides[base.id] ?? {}), workspaceLabel }];
   });
 
   async function loadOlder() {
@@ -219,10 +210,10 @@ export function NotificationList() {
     const apiItem = apiItems.find((n) => String(n.id) === notification.id);
     if (apiItem) {
       const link = buildNotificationDeepLink(apiItem);
-      const organizationId = notificationOrganization(apiItem);
+      const organizationId = resolveWorkspace(apiItem);
       if (link)
         router.push(
-          organizationId && apiItem.entityType === "chat_message"
+          typeof organizationId === "number" && apiItem.entityType === "chat_message"
             ? inboxHref(link, InboxScope.lighthouse, organizationId, true)
             : link
         );
@@ -230,7 +221,7 @@ export function NotificationList() {
   };
 
   const handleMarkAllRead = async () => {
-    if (scope === InboxScope.all || !workspace.organization) {
+    if (scope === InboxScope.all) {
       try {
         const response = await markAllNotificationsRead();
         if (response.error) throw response.error;

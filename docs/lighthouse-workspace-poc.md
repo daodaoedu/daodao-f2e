@@ -12,6 +12,6 @@ Start the Product app with `pnpm dev:product` and use an admin account on a test
 
 The port keeps the dev endpoints and data contracts. Reply submission, cross-organization notification attribution, and login with a real OAuth session need backend-backed review.
 
-The POC derives organization attribution from cohort chat rooms and currently shows unattributed items in Personal. FR-11 and TP-15 require a distinct unknown state that appears only in All. Engineering needs to verify attribution for non-chat notifications and update the filters accordingly.
+Notifications use cohort and chat-room membership data to resolve organizations. Known account-level events appear in Personal and All. Unattributed items appear only in All, which is also the single notification view for accounts without a Lighthouse workspace. Validate attribution across organizations with test backend data.
 
 Repository lint and type checking passed, along with 76 focused tests covering the home feed filter, cohort schedule status, focus comment grouping, and storage. End-to-end acceptance remains open.
