@@ -24,13 +24,19 @@ interface MobileBottomSheetProps {
   identifier: string;
   isOpen: boolean;
   onClose: () => void;
+  showLighthouseLink: boolean;
 }
 
-export function MobileBottomSheet({ identifier, isOpen, onClose }: MobileBottomSheetProps) {
+export function MobileBottomSheet({
+  identifier,
+  isOpen,
+  onClose,
+  showLighthouseLink,
+}: MobileBottomSheetProps) {
+  const lighthouseHref = useLighthouseNavEntry();
   const t = useTranslations("app_product");
   const { user } = useAuthContext();
   const logout = useLogoutAndRedirect();
-  const lighthouseHref = useLighthouseNavEntry();
   const startY = useRef(0);
 
   useEffect(() => {
@@ -116,7 +122,7 @@ export function MobileBottomSheet({ identifier, isOpen, onClose }: MobileBottomS
             {t("nav_my_island")}
           </CustomLink>
 
-          {lighthouseHref && (
+          {showLighthouseLink && lighthouseHref && (
             <CustomLink href={lighthouseHref} className={itemClass} onClick={onClose}>
               <LighthouseIcon className="size-[18px] shrink-0 opacity-50" />
               {t("nav_manage")}

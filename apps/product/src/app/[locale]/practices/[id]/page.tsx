@@ -40,6 +40,7 @@ import { PracticeDetailShell } from "@/components/practice";
 import { CohortParticipantNav } from "@/components/practice/detail/cohort-participant-nav";
 import { PracticeExpectedOutcome } from "@/components/practice/detail/practice-expected-outcome";
 import { PRACTICE_DETAIL_CLOSE_PATH } from "@/constants/home-navigation";
+import { LIGHTHOUSE_COHORT_ENTRY } from "@/constants/lighthouse-cohort-entry";
 import {
   type ExecutionTiming,
   PracticeTimePeriodToExecutionTimingMap,
@@ -51,6 +52,11 @@ import {
 } from "@/hooks/use-archive-practice-dialog";
 import { DeletePracticeResult, useDeletePracticeDialog } from "@/hooks/use-delete-practice-dialog";
 import { parseCohortParticipantRefs } from "@/lib/cohort-participant-context";
+import {
+  LIGHTHOUSE_DASHBOARD_RETURN_KEY,
+  LIGHTHOUSE_DASHBOARD_RETURN_VALUE,
+  LIGHTHOUSE_PARTICIPANTS_HEADING,
+} from "@/lib/lighthouse-dashboard-return";
 import { isPracticeCopyRestricted } from "@/lib/practice-copy-policy";
 import { runDeletePracticeFlow } from "@/lib/practice-delete/run-delete-practice-flow";
 import { useServerErrorMessage } from "@/lib/server-error/use-server-error-message";
@@ -188,8 +194,15 @@ export default function PracticeDetailPage() {
     previousParticipantCheckins.data?.data.practice.externalId;
   let cohortListingHref: string | undefined;
   if (isReadOnlyCohortView && cohortProgramId > 0 && cohortId > 0) {
+    const returnToDashboard =
+      searchParams.get(LIGHTHOUSE_DASHBOARD_RETURN_KEY) === LIGHTHOUSE_DASHBOARD_RETURN_VALUE;
+    const fromOverview =
+      searchParams.get(LIGHTHOUSE_COHORT_ENTRY.queryKey) === LIGHTHOUSE_COHORT_ENTRY.overview;
+    const overviewQuery = fromOverview ? "?from=overview" : "";
     const returnToPreview = searchParams.get("from") === "participant-preview";
-    cohortListingHref = `/cohorts/${cohortId}?programId=${cohortProgramId}${returnToPreview ? "&view=participant" : ""}`;
+    cohortListingHref = returnToDashboard
+      ? `/lighthouse/programs/${cohortProgramId}/cohorts/${cohortId}/dashboard${overviewQuery}#${LIGHTHOUSE_PARTICIPANTS_HEADING}`
+      : `/cohorts/${cohortId}?programId=${cohortProgramId}${returnToPreview ? "&view=participant" : ""}`;
   } else if (isCohortMemberView && cohortId > 0) {
     cohortListingHref = `/cohorts/${cohortId}`;
   }
@@ -390,6 +403,10 @@ export default function PracticeDetailPage() {
         .join(","),
       memberIndex: String(memberIndex),
     });
+    for (const key of [LIGHTHOUSE_DASHBOARD_RETURN_KEY, LIGHTHOUSE_COHORT_ENTRY.queryKey]) {
+      const value = searchParams.get(key);
+      if (value) nextParams.set(key, value);
+    }
     return `/practices/${externalId}?${nextParams.toString()}`;
   };
   const handleNextCohortParticipant = () => {

@@ -55,8 +55,8 @@ function useValidatedResponse<TQuery extends { data?: unknown }, TSchema extends
   };
 }
 
-export const useLighthouseOrganizations = () => {
-  const query = useQuery("/api/v1/lighthouse/organizations", EMPTY_QUERY_INIT);
+export const useLighthouseOrganizations = (enabled = true) => {
+  const query = useQuery("/api/v1/lighthouse/organizations", enabled ? EMPTY_QUERY_INIT : null);
   const validated = useValidatedResponse(query, lighthouseOrganizationListResponseSchema);
   return {
     ...validated,

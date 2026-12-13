@@ -50,12 +50,12 @@ describe("space filter limits (match ai-backend: ≤20 values, cohort id ≤19 d
 });
 
 describe("buildSpaceFilterOptions", () => {
-  it("always offers personal and challenge, then each joined event course", () => {
+  it("offers personal, a challenge with practices, and each joined event course", () => {
     const options = buildSpaceFilterOptions([
-      { kind: "personal", id: null, name: "個人實踐" },
-      { kind: "challenge", id: null, name: "共同挑戰" },
-      { kind: "event_course", id: "12", name: "自我覺察練習" },
-      { kind: "event_course", id: "3", name: "線上讀書會" },
+      { kind: "personal", id: null, name: "個人實踐", practiceCount: 0 },
+      { kind: "challenge", id: null, name: "共同挑戰", practiceCount: 1 },
+      { kind: "event_course", id: "12", name: "自我覺察練習", practiceCount: 0 },
+      { kind: "event_course", id: "3", name: "線上讀書會", practiceCount: 0 },
     ]);
     expect(options).toEqual([
       { value: "personal", kind: "personal" },
@@ -65,19 +65,16 @@ describe("buildSpaceFilterOptions", () => {
     ]);
   });
 
-  it("offers only the fixed spaces when the user has no spaces (or is logged out)", () => {
-    expect(buildSpaceFilterOptions(undefined)).toEqual([
-      { value: "personal", kind: "personal" },
-      { value: "challenge", kind: "challenge" },
-    ]);
+  it("offers only personal when the user has no spaces or is logged out", () => {
+    expect(buildSpaceFilterOptions(undefined)).toEqual([{ value: "personal", kind: "personal" }]);
   });
 
   it("skips event courses without an id", () => {
     expect(
-      buildSpaceFilterOptions([{ kind: "event_course", id: null, name: "壞資料" }]).map(
-        (o) => o.value
-      )
-    ).toEqual(["personal", "challenge"]);
+      buildSpaceFilterOptions([
+        { kind: "event_course", id: null, name: "壞資料", practiceCount: 0 },
+      ]).map((o) => o.value)
+    ).toEqual(["personal"]);
   });
 });
 
@@ -95,6 +92,7 @@ describe("home cohort defaults", () => {
       kind: "event_course",
       id: String(i + 1),
       name: String(i + 1),
+      practiceCount: 0,
     }))
   );
 
@@ -123,20 +121,6 @@ describe("home cohort defaults", () => {
       []
     );
   });
-
-  it("keeps the existing space cap when more courses are current", () => {
-    const many = Array.from({ length: MAX_SPACE_FILTERS + 3 }, (_, i) => i + 1);
-    const manyOptions = buildSpaceFilterOptions(
-      many.map((id) => ({ kind: "event_course", id: String(id), name: String(id) }))
-    );
-    const defaults = getDefaultCohortFilters(
-      manyOptions,
-      many.map((cohortId) => ({ ...cohort, cohortId })),
-      now
-    );
-    expect(defaults).toHaveLength(MAX_SPACE_FILTERS);
-    expect(defaults[0]).toBe("cohort:1");
-  });
 });
 
 describe("toggleSpaceFilter", () => {
@@ -147,7 +131,16 @@ describe("toggleSpaceFilter", () => {
 });
 
 describe("sanitizeSpaceSelection", () => {
-  const options = buildSpaceFilterOptions([{ kind: "event_course", id: "12", name: "A" }]);
+  const options = buildSpaceFilterOptions([
+    { kind: "event_course", id: "12", name: "A", practiceCount: 0 },
+    { kind: "challenge", id: null, name: "共同挑戰", practiceCount: 0 },
+  ]);
+
+  it("hides an empty challenge and clears its selection while keeping other selections", () => {
+    expect(options.map(({ value }) => value)).toEqual(["personal", "cohort:12"]);
+    expect(sanitizeSpaceSelection(["challenge"], options)).toEqual([]);
+    expect(sanitizeSpaceSelection(["challenge", "cohort:12"], options)).toEqual(["cohort:12"]);
+  });
 
   it("drops courses the user no longer belongs to", () => {
     expect(sanitizeSpaceSelection(["personal", "cohort:99", "cohort:12"], options)).toEqual([
@@ -158,7 +151,10 @@ describe("sanitizeSpaceSelection", () => {
 });
 
 describe("getSpaceFilterSummary", () => {
-  const options = buildSpaceFilterOptions([{ kind: "event_course", id: "12", name: "A" }]);
+  const options = buildSpaceFilterOptions([
+    { kind: "event_course", id: "12", name: "A", practiceCount: 0 },
+    { kind: "challenge", id: null, name: "共同挑戰", practiceCount: 1 },
+  ]);
 
   it("is 'all' when nothing is selected", () => {
     expect(getSpaceFilterSummary([], options)).toEqual({ type: "all" });

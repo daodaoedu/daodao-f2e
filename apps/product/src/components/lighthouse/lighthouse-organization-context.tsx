@@ -13,6 +13,7 @@ import { useAuth } from "@daodao/auth";
 import { useTranslations } from "@daodao/i18n";
 import { usePathname, useRouter } from "@daodao/i18n/navigation";
 import { DialogManagerProvider } from "@daodao/ui/components/animate-ui/components/radix/dialog-manager";
+import { CustomLink } from "@daodao/ui/components/custom-link";
 import { PortalScopeProvider } from "@daodao/ui/components/portal-scope";
 import {
   Select,
@@ -22,6 +23,7 @@ import {
   SelectValue,
 } from "@daodao/ui/components/select";
 import { useNavigationBlocker } from "@daodao/ui/hooks/navigation-blocker";
+import { Bell, MessageCircle } from "lucide-react";
 import { useSearchParams } from "next/navigation";
 import {
   createContext,
@@ -34,6 +36,8 @@ import {
   useState,
 } from "react";
 import { flushSync } from "react-dom";
+import { LIGHTHOUSE_COHORT_ENTRY } from "@/constants/lighthouse-cohort-entry";
+import { InboxScope, inboxHref } from "@/lib/inbox-workspace";
 import {
   createLighthousePreferenceWriter,
   interceptLighthouseTraversal,
@@ -62,6 +66,7 @@ type OrganizationContextValue = {
   registerGuard: (key: symbol, guard?: Guard) => void;
   statusContent: ReactNode;
   preserveDrafts: boolean;
+  cohortFromOverview: boolean;
 };
 const OrganizationContext = createContext<OrganizationContextValue | null>(null);
 
@@ -99,12 +104,16 @@ export function LighthouseOrganizationProvider({ children }: { children: ReactNo
 /** Shared state for all Lighthouse pages, including authorized cohort deep links. */
 function OrganizationState({ children }: { children: ReactNode }) {
   const t = useTranslations("lighthouse");
+  const app = useTranslations("app_product");
   const pathname = usePathname();
   const search = useSearchParams();
   const router = useRouter();
   const organizationsQuery = useLighthouseOrganizations();
   const preferences = useLighthousePreferences();
   const resourceMatch = pathname.match(/^\/lighthouse\/programs\/(\d+)\/cohorts\/(\d+)(?:\/|$)/);
+  const cohortFromOverview =
+    resourceMatch !== null &&
+    search.get(LIGHTHOUSE_COHORT_ENTRY.queryKey) === LIGHTHOUSE_COHORT_ENTRY.overview;
   const cohort = useLighthouseCohort(
     resourceMatch ? Number(resourceMatch[1]) : undefined,
     resourceMatch ? Number(resourceMatch[2]) : undefined
@@ -505,8 +514,17 @@ function OrganizationState({ children }: { children: ReactNode }) {
       registerGuard,
       statusContent: content,
       preserveDrafts,
+      cohortFromOverview,
     }),
-    [organization, organizationsQuery, href, registerGuard, content, preserveDrafts]
+    [
+      organization,
+      organizationsQuery,
+      href,
+      registerGuard,
+      content,
+      preserveDrafts,
+      cohortFromOverview,
+    ]
   );
 
   return (
@@ -520,37 +538,59 @@ function OrganizationState({ children }: { children: ReactNode }) {
         }}
       >
         <div className="border-b border-[#CDEBE8] bg-white px-5 py-3 md:ml-64 md:px-10">
-          <div className="mx-auto max-w-6xl">
-            {organizations.length > 1 ||
-            (!organization && organizations.some((item) => item.status === "active")) ? (
-              <Select
-                value={organizationId ? String(organizationId) : ""}
-                disabled={writing}
-                onValueChange={(id) =>
-                  navigate(href(resourceMatch ? "/lighthouse" : pathname, Number(id)))
-                }
-              >
-                <SelectTrigger
-                  aria-label={t("organization_switch")}
-                  className="w-full max-w-sm border-[#CDEBE8]"
+          <div className="mx-auto flex max-w-6xl items-center justify-between gap-3">
+            <div className="min-w-0 flex-1">
+              {organizations.length > 1 ||
+              (!organization && organizations.some((item) => item.status === "active")) ? (
+                <Select
+                  value={organizationId ? String(organizationId) : ""}
+                  disabled={writing}
+                  onValueChange={(id) =>
+                    navigate(href(resourceMatch ? "/lighthouse" : pathname, Number(id)))
+                  }
                 >
-                  <SelectValue placeholder={t("organization_switch")} />
-                </SelectTrigger>
-                <SelectContent>
-                  {organizations.map((item) => (
-                    <SelectItem
-                      key={item.id}
-                      value={String(item.id)}
-                      disabled={item.status !== "active"}
-                    >
-                      {item.name}
-                      {item.status !== "active" ? ` (${t("organization_suspended")})` : ""}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-            ) : (
-              <p className="truncate text-sm font-medium text-[#0D3036]">{organization?.name}</p>
+                  <SelectTrigger
+                    aria-label={t("organization_switch")}
+                    className="w-full max-w-sm border-[#CDEBE8]"
+                  >
+                    <SelectValue placeholder={t("organization_switch")} />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {organizations.map((item) => (
+                      <SelectItem
+                        key={item.id}
+                        value={String(item.id)}
+                        disabled={item.status !== "active"}
+                      >
+                        {item.name}
+                        {item.status !== "active" ? ` (${t("organization_suspended")})` : ""}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              ) : (
+                <p className="truncate text-sm font-medium text-[#0D3036]">{organization?.name}</p>
+              )}
+            </div>
+            {organizationId && (
+              <div className="flex shrink-0 items-center gap-1">
+                <CustomLink
+                  href={inboxHref("/messages", InboxScope.lighthouse, organizationId, true)}
+                  aria-label={app("nav_messages")}
+                  title={app("nav_messages")}
+                  className="grid size-11 place-items-center rounded-lg text-[#456B68] hover:bg-[#EDF8F6] focus-visible:outline-2 focus-visible:outline-logo-cyan"
+                >
+                  <MessageCircle className="size-5" aria-hidden="true" />
+                </CustomLink>
+                <CustomLink
+                  href={inboxHref("/notifications", InboxScope.lighthouse, organizationId, true)}
+                  aria-label={app("nav_notifications")}
+                  title={app("nav_notifications")}
+                  className="grid size-11 place-items-center rounded-lg text-[#456B68] hover:bg-[#EDF8F6] focus-visible:outline-2 focus-visible:outline-logo-cyan"
+                >
+                  <Bell className="size-5" aria-hidden="true" />
+                </CustomLink>
+              </div>
             )}
           </div>
         </div>

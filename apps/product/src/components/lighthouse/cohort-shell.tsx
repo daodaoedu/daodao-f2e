@@ -1,6 +1,6 @@
 "use client";
 
-import { useLighthouseCohort } from "@daodao/api";
+import { useLighthouseCohort, useLighthouseTemplates } from "@daodao/api";
 import { useTranslations } from "@daodao/i18n";
 import { usePathname } from "@daodao/i18n/navigation";
 import { Button } from "@daodao/ui/components/button";
@@ -8,7 +8,9 @@ import { CustomLink } from "@daodao/ui/components/custom-link";
 import { cn } from "@daodao/ui/lib/utils";
 import { ChevronDown, ChevronLeft, Pencil } from "lucide-react";
 import { useState } from "react";
+import { LIGHTHOUSE_COHORT_OVERVIEW_QUERY } from "@/constants/lighthouse-cohort-entry";
 import { CohortInfoPanel } from "./cohort-info-panel";
+import { CopyCohortCheckInLink } from "./copy-cohort-check-in-link";
 import { useLighthouseOrganization } from "./lighthouse-organization-context";
 
 interface CohortShellProps {
@@ -21,14 +23,18 @@ interface CohortShellProps {
 const sections = ["dashboard", "roster", "focus", "feed", "outcome"] as const;
 
 export function CohortShell({ programId, cohortId, children }: CohortShellProps) {
-  const { href } = useLighthouseOrganization();
+  const { href, cohortFromOverview } = useLighthouseOrganization();
   const t = useTranslations("lighthouse");
   const pathname = usePathname();
   const base = `/lighthouse/programs/${programId}/cohorts/${cohortId}`;
   const isDashboard = pathname.startsWith(`${base}/dashboard`);
   const cohort = useLighthouseCohort(programId, cohortId);
+  const templatesQuery = useLighthouseTemplates(cohort.data?.data.organizationId);
   const cohortName = cohort.data?.data.displayName;
   const isArchived = cohort.data?.data.status === "archived";
+  const returnPath = cohortFromOverview ? "/lighthouse" : "/lighthouse/programs";
+  const returnLabel = cohortFromOverview ? "cohort_back_to_overview" : "cohort_back_to_programs";
+  const entryQuery = cohortFromOverview ? LIGHTHOUSE_COHORT_OVERVIEW_QUERY : "";
   const [showCohortInfo, setShowCohortInfo] = useState(false);
 
   return (
@@ -44,7 +50,7 @@ export function CohortShell({ programId, cohortId, children }: CohortShellProps)
             return (
               <CustomLink
                 key={section}
-                href={href(sectionHref, cohort.data?.data.organizationId)}
+                href={href(`${sectionHref}${entryQuery}`, cohort.data?.data.organizationId)}
                 aria-current={isActive ? "page" : undefined}
                 className={cn(
                   "whitespace-nowrap rounded-full px-4 py-2 text-sm font-medium focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-logo-cyan",
@@ -60,16 +66,19 @@ export function CohortShell({ programId, cohortId, children }: CohortShellProps)
 
       <header className="mx-auto w-full max-w-6xl px-5 pt-8 md:px-10">
         <CustomLink
-          href={href("/lighthouse/programs", cohort.data?.data.organizationId)}
+          href={href(returnPath, cohort.data?.data.organizationId)}
           className="inline-flex items-center gap-1 rounded-full border border-[#CDEBE8] bg-white px-3 py-1.5 text-xs font-medium text-[#345E5B] hover:bg-[#EDF8F6] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-logo-cyan"
         >
           <ChevronLeft className="size-3.5" aria-hidden="true" />
-          {t("cohort_back_to_programs")}
+          {t(returnLabel)}
         </CustomLink>
         <div className="mt-4 flex flex-wrap items-center gap-3">
           <h1 className="text-2xl font-semibold leading-[1.45] tracking-[-0.04em] md:text-3xl">
             {cohortName ?? (cohort.isLoading ? t("loading") : t("cohorts_title"))}
           </h1>
+          {cohort.data?.data && (
+            <CopyCohortCheckInLink cohortId={cohortId} templates={templatesQuery.data?.data} />
+          )}
           {!isArchived && (
             <CustomLink
               href={href(

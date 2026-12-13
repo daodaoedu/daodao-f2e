@@ -3,9 +3,11 @@
 import {
   type LighthouseParticipantsSort,
   type LighthousePracticeGroup,
+  useLighthouseParticipantCheckins,
   useLighthouseParticipants,
 } from "@daodao/api";
 import { useTranslations } from "@daodao/i18n";
+import { useRouter } from "@daodao/i18n/navigation";
 import { Button } from "@daodao/ui/components/button";
 import { DatePicker } from "@daodao/ui/components/date-picker";
 import { Input } from "@daodao/ui/components/input";
@@ -18,9 +20,17 @@ import {
 } from "@daodao/ui/components/select";
 import { cn } from "@daodao/ui/lib/utils";
 import { format, parseISO } from "date-fns";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
+import { LIGHTHOUSE_COHORT_ENTRY } from "@/constants/lighthouse-cohort-entry";
+import {
+  type ILighthouseDashboardReturnFilters,
+  LIGHTHOUSE_DASHBOARD_RETURN_KEY,
+  LIGHTHOUSE_DASHBOARD_RETURN_VALUE,
+  LIGHTHOUSE_PARTICIPANTS_HEADING,
+} from "@/lib/lighthouse-dashboard-return";
 import { CohortCheckinDrawer } from "./cohort-checkin-drawer";
 import { formatDateOnly, practiceGroupOptionLabels } from "./focus-comment-logic";
+import { useLighthouseOrganization } from "./lighthouse-organization-context";
 
 interface CohortParticipantsTableProps {
   programId: number;
@@ -31,6 +41,8 @@ interface CohortParticipantsTableProps {
   appliedRange?: { from?: string; to?: string };
   /** 儀表板頂部的實踐 chip 同步套用（FR-DB-01／FR-027） */
   practiceGroup?: string;
+  restoredFilters?: ILighthouseDashboardReturnFilters["table"];
+  onOpenPractice: (filters: ILighthouseDashboardReturnFilters["table"]) => void;
 }
 
 type ColumnKey =
@@ -85,22 +97,42 @@ export function CohortParticipantsTable({
   defaultRange,
   appliedRange,
   practiceGroup,
+  restoredFilters,
+  onOpenPractice,
 }: CohortParticipantsTableProps) {
   const t = useTranslations("lighthouse");
-  const [searchInput, setSearchInput] = useState("");
-  const [search, setSearch] = useState("");
-  const [practice, setPractice] = useState<string>(ALL);
-  const [from, setFrom] = useState("");
-  const [to, setTo] = useState("");
-  const [sort, setSort] = useState<LighthouseParticipantsSort>("nickname");
-  const [order, setOrder] = useState<"asc" | "desc">("asc");
+  const router = useRouter();
+  const { cohortFromOverview } = useLighthouseOrganization();
+  const [searchInput, setSearchInput] = useState(restoredFilters?.searchInput ?? "");
+  const [search, setSearch] = useState(restoredFilters?.searchInput.trim() ?? "");
+  const [practice, setPractice] = useState(restoredFilters?.practice ?? practiceGroup ?? ALL);
+  const [from, setFrom] = useState(restoredFilters?.from ?? "");
+  const [to, setTo] = useState(restoredFilters?.to ?? "");
+  const [sort, setSort] = useState<LighthouseParticipantsSort>(restoredFilters?.sort ?? "nickname");
+  const [order, setOrder] = useState<"asc" | "desc">(restoredFilters?.order ?? "asc");
   const [widths, setWidths] = useState(DEFAULT_WIDTHS);
   const [checkinPerson, setCheckinPerson] = useState<CheckinDrawerPerson | null>(null);
 
-  // 頂部 chip 切換時同步 dropdown
+  const [opening, setOpening] = useState<{
+    userId: number;
+    practiceId: number;
+    members: string;
+    memberIndex: number;
+  } | null>(null);
+  const [openFailed, setOpenFailed] = useState(false);
+  const previousPracticeTitle = useRef(practiceGroup);
+  const headingRef = useRef<HTMLHeadingElement>(null);
+
   useEffect(() => {
+    if (previousPracticeTitle.current === practiceGroup) return;
+    previousPracticeTitle.current = practiceGroup;
     setPractice(practiceGroup ?? ALL);
   }, [practiceGroup]);
+  useEffect(() => {
+    if (window.location.hash === "#" + LIGHTHOUSE_PARTICIPANTS_HEADING) {
+      headingRef.current?.scrollIntoView();
+    }
+  }, []);
   // 搜尋輸入 300ms 後才打 API
   useEffect(() => {
     const timer = window.setTimeout(() => setSearch(searchInput.trim()), 300);
@@ -116,6 +148,47 @@ export function CohortParticipantsTable({
     order,
   });
   const data = query.data?.data;
+
+  const practiceLookup = useLighthouseParticipantCheckins(
+    programId,
+    cohortId,
+    opening?.userId,
+    opening?.practiceId
+  );
+  const externalPracticeId = practiceLookup.data?.data.practice.externalId;
+  const hasLookupError = Boolean(practiceLookup.error || practiceLookup.validationError);
+  const lookupCompleted = Boolean(practiceLookup.data);
+
+  useEffect(() => {
+    if (!opening) return;
+    if (externalPracticeId) {
+      const params = new URLSearchParams({
+        view: "cohort-admin",
+        programId: String(programId),
+        cohortId: String(cohortId),
+        members: opening.members,
+        memberIndex: String(opening.memberIndex),
+        [LIGHTHOUSE_DASHBOARD_RETURN_KEY]: LIGHTHOUSE_DASHBOARD_RETURN_VALUE,
+      });
+      if (cohortFromOverview) {
+        params.set(LIGHTHOUSE_COHORT_ENTRY.queryKey, LIGHTHOUSE_COHORT_ENTRY.overview);
+      }
+      setOpening(null);
+      router.push(`/practices/${externalPracticeId}?${params.toString()}`);
+    } else if (hasLookupError || lookupCompleted) {
+      setOpenFailed(true);
+      setOpening(null);
+    }
+  }, [
+    opening,
+    externalPracticeId,
+    programId,
+    cohortId,
+    cohortFromOverview,
+    hasLookupError,
+    lookupCompleted,
+    router,
+  ]);
 
   function toggleSort(column: LighthouseParticipantsSort) {
     if (sort === column) setOrder((current) => (current === "asc" ? "desc" : "asc"));
@@ -157,7 +230,7 @@ export function CohortParticipantsTable({
       className="mt-5 rounded-3xl border border-[#CDEBE8] bg-white p-6"
       aria-labelledby="dashboard-participants-title"
     >
-      <h2 id="dashboard-participants-title" className="text-lg font-semibold">
+      <h2 ref={headingRef} id={LIGHTHOUSE_PARTICIPANTS_HEADING} className="text-lg font-semibold">
         {t("dashboard_participants")}
       </h2>
       <div className="mt-4 flex flex-wrap items-center gap-2">
@@ -277,7 +350,32 @@ export function CohortParticipantsTable({
                   {row.nickname ?? "—"}
                 </td>
                 <td className="truncate px-3 py-3 text-[#456B68]">{row.email ?? "—"}</td>
-                <td className="truncate px-3 py-3">{row.practiceTitle}</td>
+                <td className="truncate px-3 py-3">
+                  <Button
+                    type="button"
+                    variant="link"
+                    className="h-auto max-w-full justify-start p-0 text-left text-sm font-medium text-[#0D7773] underline-offset-4"
+                    title={row.practiceTitle}
+                    disabled={opening !== null}
+                    aria-busy={
+                      opening?.userId === row.userId && opening.practiceId === row.practiceId
+                    }
+                    onClick={() => {
+                      setOpenFailed(false);
+                      onOpenPractice({ searchInput, practice, from, to, sort, order });
+                      setOpening({
+                        userId: row.userId,
+                        practiceId: row.practiceId,
+                        members: data.items
+                          .map(({ userId, practiceId }) => `${userId}:${practiceId}`)
+                          .join(","),
+                        memberIndex: index,
+                      });
+                    }}
+                  >
+                    <span className="truncate">{row.practiceTitle}</span>
+                  </Button>
+                </td>
                 <td className="px-3 py-3 text-[#456B68]">
                   {formatDateOnly(row.firstCheckinDate) || t("participants_not_checked_in")}
                 </td>
@@ -317,6 +415,11 @@ export function CohortParticipantsTable({
             ))}
           </tbody>
         </table>
+        {openFailed && (
+          <p role="alert" className="mb-2 text-sm">
+            {t("load_failed")}
+          </p>
+        )}
         {query.isLoading && !data && (
           <p className="py-6 text-center text-sm text-[#78928F]">{t("loading")}</p>
         )}

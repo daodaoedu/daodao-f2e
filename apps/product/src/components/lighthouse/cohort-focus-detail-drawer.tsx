@@ -21,6 +21,7 @@ import { Image } from "@daodao/ui/components/image";
 import { cn } from "@daodao/ui/lib/utils";
 import { MessageCircle } from "lucide-react";
 import { useEffect, useMemo, useReducer } from "react";
+import { CohortActivityReply } from "./cohort-activity-reply";
 import type { ICohortComposeTarget } from "./cohort-message-dialogs";
 import {
   checkinSelectionReducer,
@@ -39,6 +40,8 @@ export type CohortFocusDetailTarget = {
   practiceTitle: string;
   /** 後端決定的預設留言目標（FR-004）；null＝對實踐留言 */
   defaultCheckinId: number | null;
+  selectedCommentId?: number;
+  summary?: string;
 };
 
 interface CohortFocusDetailDrawerProps {
@@ -50,6 +53,7 @@ interface CohortFocusDetailDrawerProps {
   readOnly?: boolean;
   onClose: () => void;
   onCompose: (target: ICohortComposeTarget) => void;
+  onReplied?: () => void;
 }
 
 /** FR-006／007／009／014：參與者 × 實踐的完整打卡與留言紀錄、單筆打卡選取 */
@@ -61,6 +65,7 @@ export function CohortFocusDetailDrawer({
   readOnly = false,
   onClose,
   onCompose,
+  onReplied,
 }: CohortFocusDetailDrawerProps) {
   const t = useTranslations("lighthouse");
   const checkins = useLighthouseParticipantCheckinPages(
@@ -123,6 +128,8 @@ export function CohortFocusDetailDrawer({
 
   const renderComment = (item: LighthouseMessage, isReply = false) => {
     const isCoach = item.authorRole === "coach";
+    const isSelected = item.commentId !== null && item.commentId === target?.selectedCommentId;
+    const targetId = item.checkinId ? String(item.checkinId) : checkins.first?.practice.externalId;
     return (
       <article
         key={item.id}
@@ -143,6 +150,23 @@ export function CohortFocusDetailDrawer({
         <p className="mt-1 whitespace-pre-wrap break-words text-sm leading-6 text-[#0D3036]">
           {item.body}
         </p>
+        {isSelected && <p className="mt-2 text-xs font-medium">{t("activity_selected_comment")}</p>}
+        {onReplied && !readOnly && targetId && item.commentId !== null && item.targetAvailable && (
+          <CohortActivityReply
+            targetType={item.checkinId ? "checkin" : "practice"}
+            targetId={targetId}
+            reference={{
+              id: item.commentId,
+              senderUserId: item.senderUserId,
+              body: item.body,
+              sentAt: item.sentAt,
+            }}
+            onReplied={() => {
+              void messagesQuery.mutate();
+              onReplied();
+            }}
+          />
+        )}
       </article>
     );
   };
@@ -235,6 +259,7 @@ export function CohortFocusDetailDrawer({
               </Link>
             )}
           </div>
+          {target?.summary && <p className="text-sm text-[#456B68]">{target.summary}</p>}
         </SheetHeader>
 
         <section

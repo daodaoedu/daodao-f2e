@@ -1,5 +1,6 @@
 export type SidebarProps = {
   identifier: string;
+  hasLighthouseAccess: boolean;
 };
 
 export type DesktopSidebarState = {

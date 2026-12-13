@@ -2,9 +2,10 @@
 
 import { useAuth } from "@daodao/auth";
 import { getSafeLoginRedirect } from "@daodao/auth/lib/safe-redirect";
-import { useTranslations } from "@daodao/i18n";
+import { useLocale, useTranslations } from "@daodao/i18n";
 import { useSearchParams } from "next/navigation";
 import { useEffect } from "react";
+import { getProductLoginDestination } from "@/lib/auth/login-destination";
 import { shouldKeepInvitationLoginOpen } from "@/lib/auth/post-logout";
 import { isReflectionLoginRedirect } from "@/utils/practice-summary";
 
@@ -14,6 +15,7 @@ import { isReflectionLoginRedirect } from "@/utils/practice-summary";
  */
 export default function LoginPage() {
   const t = useTranslations("auth");
+  const locale = useLocale();
   const { openLoginDialog, isAuthenticated, isLoading } = useAuth();
   const searchParams = useSearchParams();
   const invitationReauthentication = shouldKeepInvitationLoginOpen(
@@ -44,9 +46,9 @@ export default function LoginPage() {
     // A failed logout may leave a valid cookie: let the recipient choose Google again.
     if (!isLoading && isAuthenticated && !invitationReauthentication) {
       const redirectUrl = getSafeLoginRedirect(searchParams.get("redirect"));
-      window.location.href = redirectUrl;
+      window.location.href = getProductLoginDestination(redirectUrl, locale);
     }
-  }, [isLoading, isAuthenticated, invitationReauthentication, searchParams]);
+  }, [isLoading, isAuthenticated, invitationReauthentication, locale, searchParams]);
 
   return (
     <div className="flex min-h-screen items-center justify-center">
