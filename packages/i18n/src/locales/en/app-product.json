@@ -600,5 +600,15 @@
   "user_enter_island": "Visit island",
   "account_follow_hub": "Follow & Connect",
   "account_archived": "Archive",
-  "account_roadmap_suggestion": "Roadmap & Suggestions"
+  "account_roadmap_suggestion": "Roadmap & Suggestions",
+  "inbox_scope_personal": "Personal",
+  "inbox_scope_lighthouse": "Lighthouse",
+  "inbox_scope_all": "All",
+  "inbox_workspace_label": "Workspace",
+  "inbox_organization_label": "Lighthouse organization",
+  "inbox_back_to_lighthouse": "Back to Lighthouse · {organization}",
+  "inbox_load_failed": "Could not load this view. Try again.",
+  "inbox_retry": "Retry",
+  "inbox_load_older": "Load older notifications",
+  "inbox_mark_visible_read": "Mark loaded notifications as read"
 }

@@ -3,16 +3,17 @@
 import { selectChatMembers, useChatMembers } from "@daodao/api";
 import { GroupSvg } from "@daodao/assets";
 import { useTranslations } from "@daodao/i18n";
+import { useRouter } from "@daodao/i18n/navigation";
 import { useIsMobile } from "@daodao/shared";
 import { Button } from "@daodao/ui/components/button";
 import { cn } from "@daodao/ui/lib/utils";
 import { ArrowLeft, Pin, Search } from "lucide-react";
-import { useRouter } from "next/navigation";
 import { getChatRoomCover } from "@/constants/chat";
 import { ChatAvatar } from "./chat-avatar";
 
 interface ChatHeaderProps {
   roomId: number;
+  returnHref: string;
   name: string;
   memberCount: number;
   colorSeed: number;
@@ -32,6 +33,7 @@ const ROUND_BUTTON =
 /** 聊天室標頭（POC 訊息.dc.html）：房間圖示、房名、成員頭像堆疊＋人數、搜尋、置頂 */
 export function ChatHeader({
   roomId,
+  returnHref,
   name,
   memberCount,
   colorSeed,
@@ -58,7 +60,7 @@ export function ChatHeader({
         <Button
           variant="ghost"
           size="icon"
-          onClick={() => router.push("/messages")}
+          onClick={() => router.push(returnHref)}
           className="-ml-3 size-9 shrink-0"
           aria-label={t("room_header_back")}
         >

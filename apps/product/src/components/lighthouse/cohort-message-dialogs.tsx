@@ -40,6 +40,7 @@ export interface ICohortComposeTarget {
   checkinId: number | null;
   /** 留言成功後刷新抽屜的留言紀錄 */
   onSent?: () => void;
+  reply?: { commentId: number; visibility: "private" | "public"; body: string };
 }
 
 interface ComposeProps {
@@ -107,6 +108,12 @@ export function CohortMessageComposeDialog({
         {
           practiceId: target.practiceId,
           ...(target.checkinId !== null ? { checkinId: target.checkinId } : {}),
+          ...(target.reply
+            ? {
+                replyToCommentId: target.reply.commentId,
+                replyToVisibility: target.reply.visibility,
+              }
+            : {}),
           body: body.trim(),
           submissionId: prepared.submissionId,
         },
@@ -130,7 +137,7 @@ export function CohortMessageComposeDialog({
       toast.error(lighthouseErrorMessage(response, t("message_send_failed")));
       return;
     }
-    toast.success(t("message_sent"));
+    toast.success(t(target.reply ? "activity_reply_sent" : "message_sent"));
     setSubmission(rotateSubmission(createSubmissionId));
     target.onSent?.();
     onSent();
@@ -144,7 +151,7 @@ export function CohortMessageComposeDialog({
       >
         <DialogHeader className="items-start text-left">
           <DialogTitle className="text-left text-xl font-semibold text-[#0D3036]">
-            {t("message_compose_title", { name })}
+            {target?.reply ? t("activity_reply") : t("message_compose_title", { name })}
           </DialogTitle>
           <DialogDescription className="text-left text-sm text-[#5A7B79]">
             {t("operation_destination", {
@@ -154,11 +161,23 @@ export function CohortMessageComposeDialog({
           </DialogDescription>
         </DialogHeader>
 
+        {target?.reply && (
+          <div id="lighthouse-reply-context" className="min-w-0 text-sm text-[#456B68]">
+            <blockquote className="line-clamp-2 break-words">{target.reply.body}</blockquote>
+            <p className="font-semibold">
+              {t(`activity_reply_visibility_${target.reply.visibility}`)}
+            </p>
+          </div>
+        )}
         <Textarea
           className="mt-3 min-h-[120px]"
-          placeholder={t("message_placeholder")}
-          aria-label={t("message_placeholder")}
-          aria-describedby="lighthouse-message-length"
+          placeholder={t(target?.reply ? "activity_reply_placeholder" : "message_placeholder")}
+          aria-label={t(target?.reply ? "activity_reply_placeholder" : "message_placeholder")}
+          aria-describedby={
+            target?.reply
+              ? "lighthouse-message-length lighthouse-reply-context"
+              : "lighthouse-message-length"
+          }
           aria-invalid={tooLong || undefined}
           disabled={busy}
           value={body}
@@ -166,7 +185,7 @@ export function CohortMessageComposeDialog({
         />
         <p
           id="lighthouse-message-length"
-          className={cn("text-right text-xs", tooLong ? "text-[#A33A3A]" : "text-[#78928F]")}
+          className={cn("text-right text-xs", tooLong ? "text-[#A33A3A]" : "text-[#456B68]")}
           aria-live="polite"
         >
           {tooLong
@@ -176,11 +195,13 @@ export function CohortMessageComposeDialog({
         <DialogFooter className="mt-2">
           <Button
             type="button"
-            className="rounded-full bg-[#16B9B3] text-white hover:bg-[#12a39e]"
+            className="rounded-full bg-[#0D7773] text-white hover:bg-[#0D5B59]"
             onClick={() => void send()}
             disabled={busy || !canSubmitComment(body) || !submission}
           >
-            {busy ? t("message_sending") : t("message_send")}
+            {busy
+              ? t("message_sending")
+              : t(target?.reply ? "activity_reply_send" : "message_send")}
           </Button>
         </DialogFooter>
       </DialogContent>

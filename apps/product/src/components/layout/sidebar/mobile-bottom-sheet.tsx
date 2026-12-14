@@ -15,7 +15,6 @@ import {
   Settings,
 } from "lucide-react";
 import { useCallback, useEffect, useRef } from "react";
-import { useLighthouseNavEntry } from "@/hooks/use-lighthouse-nav-entry";
 import { useLogoutAndRedirect } from "@/hooks/use-logout-redirect";
 import { LighthouseIcon } from "./constant";
 import { LanguagePillToggle } from "./language-pill-toggle";
@@ -24,13 +23,18 @@ interface MobileBottomSheetProps {
   identifier: string;
   isOpen: boolean;
   onClose: () => void;
+  lighthouseHref: string | null;
 }
 
-export function MobileBottomSheet({ identifier, isOpen, onClose }: MobileBottomSheetProps) {
+export function MobileBottomSheet({
+  identifier,
+  isOpen,
+  onClose,
+  lighthouseHref,
+}: MobileBottomSheetProps) {
   const t = useTranslations("app_product");
   const { user } = useAuthContext();
   const logout = useLogoutAndRedirect();
-  const lighthouseHref = useLighthouseNavEntry();
   const startY = useRef(0);
 
   useEffect(() => {

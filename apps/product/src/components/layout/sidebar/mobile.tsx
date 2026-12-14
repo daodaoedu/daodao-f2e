@@ -15,15 +15,16 @@ import { ScrollTrigger } from "gsap/ScrollTrigger";
 import { Plus, X } from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { NotificationBell } from "@/components/notifications/notification-bell";
-import { isPracticeDetailPath } from "@/lib/practice-detail-path";
 import { BreathingDot } from "./breathing-dot";
 import { ChatUnreadBadge } from "./chat-unread-badge";
+import { LighthouseShortcut } from "./lighthouse-shortcut";
 import { MobileBottomSheet } from "./mobile-bottom-sheet";
+import { PersonalHomeShortcut } from "./personal-home-shortcut";
 import type { SidebarProps } from "./type";
 
 gsap.registerPlugin(ScrollTrigger);
 
-export const MobileSidebar = ({ identifier }: SidebarProps) => {
+export const MobileSidebar = ({ identifier, lighthouseHref }: SidebarProps) => {
   const pathname = usePathname();
   const t = useTranslations("app_product");
   const tDashboard = useTranslations("dashboard");
@@ -40,8 +41,7 @@ export const MobileSidebar = ({ identifier }: SidebarProps) => {
   const isCheckInDetailPage = /^(?:\/(?:en|zh-TW))?\/practices\/[^/]+\/check-ins\/[^/]+\/?$/.test(
     pathname
   );
-  // Practice detail lets the logo scroll away so it never covers the page content.
-  const isPracticeDetailPage = isPracticeDetailPath(pathname);
+  const isPracticeDetailPage = /^(?:\/(?:en|zh-TW))?\/practices\/[^/]+\/?$/.test(pathname);
 
   useEffect(() => {
     const logoElement = logoRef.current;
@@ -94,14 +94,20 @@ export const MobileSidebar = ({ identifier }: SidebarProps) => {
       <div
         ref={logoRef}
         className={cn(
-          "left-5 z-20",
+          "z-20 flex items-center gap-1",
+          isHomePage ? "left-4" : "left-5",
           isCheckInDetailPage ? "top-0.5" : "top-5",
           isPracticeDetailPage ? "absolute" : "fixed"
         )}
       >
-        <CustomLink href="/" aria-label={t("back_to_website")}>
-          <Image src={favicon256Png.src} alt="daodao logo" width={40} height={40} />
-        </CustomLink>
+        {isHomePage ? (
+          <PersonalHomeShortcut showWorkspaceIcon={Boolean(lighthouseHref)} />
+        ) : (
+          <CustomLink href="/" aria-label={t("back_to_website")} className="shrink-0">
+            <Image src={favicon256Png.src} alt="daodao logo" width={40} height={40} />
+          </CustomLink>
+        )}
+        {isHomePage && lighthouseHref && <LighthouseShortcut href={lighthouseHref} />}
       </div>
       <nav
         className="fixed bottom-0 left-0 right-0 z-30 rounded-t-3xl border-2 border-b-0 border-[#C1ECFF] bg-[#F9FEFF]/90 backdrop-blur-[15px]"
@@ -328,7 +334,12 @@ export const MobileSidebar = ({ identifier }: SidebarProps) => {
         </ul>
       </nav>
 
-      <MobileBottomSheet identifier={identifier} isOpen={isSheetOpen} onClose={handleSheetClose} />
+      <MobileBottomSheet
+        identifier={identifier}
+        isOpen={isSheetOpen}
+        onClose={handleSheetClose}
+        lighthouseHref={isHomePage ? null : lighthouseHref}
+      />
     </>
   );
 };

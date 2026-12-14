@@ -600,5 +600,15 @@
   "user_enter_island": "上島",
   "account_follow_hub": "關注與連結",
   "account_archived": "封存",
-  "account_roadmap_suggestion": "Roadmap & 建議"
+  "account_roadmap_suggestion": "Roadmap & 建議",
+  "inbox_scope_personal": "個人",
+  "inbox_scope_lighthouse": "燈塔",
+  "inbox_scope_all": "全部",
+  "inbox_workspace_label": "工作區",
+  "inbox_organization_label": "燈塔組織",
+  "inbox_back_to_lighthouse": "返回燈塔 · {organization}",
+  "inbox_load_failed": "暫時無法載入，請稍後再試。",
+  "inbox_retry": "重試",
+  "inbox_load_older": "載入較早的通知",
+  "inbox_mark_visible_read": "將已載入的通知標為已讀"
 }
