@@ -24,3 +24,19 @@ export function parseCohortParticipantRefs(value: string | null): CohortParticip
   }
   return result;
 }
+
+/** The dashboard lists practices, but previous/next navigation steps through people. */
+export function dashboardParticipantContext(
+  rows: readonly CohortParticipantPracticeRef[],
+  selected: CohortParticipantPracticeRef
+) {
+  const practices = new Map<number, number>();
+  for (const { userId, practiceId } of rows) {
+    if (!practices.has(userId)) practices.set(userId, practiceId);
+  }
+  practices.set(selected.userId, selected.practiceId);
+  return {
+    members: Array.from(practices, ([userId, practiceId]) => `${userId}:${practiceId}`).join(","),
+    memberIndex: Array.from(practices.keys()).indexOf(selected.userId),
+  };
+}

@@ -36,7 +36,7 @@ import { PinBanner, usePinBannerState } from "@/components/chat/pin-banner";
 import { PinPanel } from "@/components/chat/pin-panel";
 import { SearchBar } from "@/components/chat/search-bar";
 import { useChatTimeline } from "@/hooks/use-chat-timeline";
-import { inboxHref, InboxScope, isLighthouseInbox, readInboxOrganizationId } from "@/lib/inbox-workspace";
+import { roomListHref } from "@/lib/inbox-workspace";
 import { useServerErrorMessage } from "@/lib/server-error/use-server-error-message";
 import { runOptimisticDelete } from "@/utils/chat-optimistic-delete";
 import { CHAT_UNREAD_HISTORY_LIMIT } from "@/utils/chat-scroll";
@@ -47,10 +47,7 @@ export default function ChatRoomPage() {
   const params = useParams<{ roomId: string }>();
   const roomId = Number(params.roomId);
   const search = useSearchParams();
-  const inboxOrganizationId = readInboxOrganizationId(search);
-  const returnHref = isLighthouseInbox("/messages", search) && inboxOrganizationId
-    ? inboxHref("/messages", InboxScope.lighthouse, inboxOrganizationId, true)
-    : "/messages";
+  const returnHref = roomListHref(search);
 
   const {
     data: roomData,
@@ -237,6 +234,7 @@ export default function ChatRoomPage() {
       ) : (
         <div className="relative flex flex-col flex-1 min-h-0">
           <ChatHeader
+            returnHref={returnHref}
             roomId={roomId}
             name={room.name}
             memberCount={room.memberCount}

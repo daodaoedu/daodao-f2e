@@ -1,9 +1,9 @@
 "use client";
 
 import {
+  getLighthouseParticipantPracticeId,
   type LighthouseParticipantsSort,
   type LighthousePracticeGroup,
-  useLighthouseParticipantCheckins,
   useLighthouseParticipants,
 } from "@daodao/api";
 import { useTranslations } from "@daodao/i18n";
@@ -22,6 +22,7 @@ import { cn } from "@daodao/ui/lib/utils";
 import { format, parseISO } from "date-fns";
 import { useEffect, useRef, useState } from "react";
 import { LIGHTHOUSE_COHORT_ENTRY } from "@/constants/lighthouse-cohort-entry";
+import { dashboardParticipantContext } from "@/lib/cohort-participant-context";
 import {
   type ILighthouseDashboardReturnFilters,
   LIGHTHOUSE_DASHBOARD_RETURN_KEY,
@@ -149,46 +150,40 @@ export function CohortParticipantsTable({
   });
   const data = query.data?.data;
 
-  const practiceLookup = useLighthouseParticipantCheckins(
-    programId,
-    cohortId,
-    opening?.userId,
-    opening?.practiceId
-  );
-  const externalPracticeId = practiceLookup.data?.data.practice.externalId;
-  const hasLookupError = Boolean(practiceLookup.error || practiceLookup.validationError);
-  const lookupCompleted = Boolean(practiceLookup.data);
-
   useEffect(() => {
     if (!opening) return;
-    if (externalPracticeId) {
+    const controller = new AbortController();
+    const { signal } = controller;
+    async function navigate(row: NonNullable<typeof opening>) {
+      const externalPracticeId = await getLighthouseParticipantPracticeId(
+        programId,
+        cohortId,
+        row.userId,
+        row.practiceId,
+        signal
+      ).catch(() => null);
+      if (signal.aborted) return;
+      setOpening(null);
+      if (!externalPracticeId) {
+        setOpenFailed(true);
+        return;
+      }
       const params = new URLSearchParams({
         view: "cohort-admin",
         programId: String(programId),
         cohortId: String(cohortId),
-        members: opening.members,
-        memberIndex: String(opening.memberIndex),
+        members: row.members,
+        memberIndex: String(row.memberIndex),
         [LIGHTHOUSE_DASHBOARD_RETURN_KEY]: LIGHTHOUSE_DASHBOARD_RETURN_VALUE,
       });
       if (cohortFromOverview) {
         params.set(LIGHTHOUSE_COHORT_ENTRY.queryKey, LIGHTHOUSE_COHORT_ENTRY.overview);
       }
-      setOpening(null);
       router.push(`/practices/${externalPracticeId}?${params.toString()}`);
-    } else if (hasLookupError || lookupCompleted) {
-      setOpenFailed(true);
-      setOpening(null);
     }
-  }, [
-    opening,
-    externalPracticeId,
-    programId,
-    cohortId,
-    cohortFromOverview,
-    hasLookupError,
-    lookupCompleted,
-    router,
-  ]);
+    void navigate(opening);
+    return () => controller.abort();
+  }, [opening, programId, cohortId, cohortFromOverview, router]);
 
   function toggleSort(column: LighthouseParticipantsSort) {
     if (sort === column) setOrder((current) => (current === "asc" ? "desc" : "asc"));
@@ -366,10 +361,7 @@ export function CohortParticipantsTable({
                       setOpening({
                         userId: row.userId,
                         practiceId: row.practiceId,
-                        members: data.items
-                          .map(({ userId, practiceId }) => `${userId}:${practiceId}`)
-                          .join(","),
-                        memberIndex: index,
+                        ...dashboardParticipantContext(rows, row),
                       });
                     }}
                   >

@@ -21,7 +21,6 @@ import { Image } from "@daodao/ui/components/image";
 import { cn } from "@daodao/ui/lib/utils";
 import { MessageCircle } from "lucide-react";
 import { useEffect, useMemo, useReducer } from "react";
-import { CohortActivityReply } from "./cohort-activity-reply";
 import type { ICohortComposeTarget } from "./cohort-message-dialogs";
 import {
   checkinSelectionReducer,
@@ -53,7 +52,7 @@ interface CohortFocusDetailDrawerProps {
   readOnly?: boolean;
   onClose: () => void;
   onCompose: (target: ICohortComposeTarget) => void;
-  onReplied?: () => void;
+  allowReplies?: boolean;
 }
 
 /** FR-006／007／009／014：參與者 × 實踐的完整打卡與留言紀錄、單筆打卡選取 */
@@ -65,7 +64,7 @@ export function CohortFocusDetailDrawer({
   readOnly = false,
   onClose,
   onCompose,
-  onReplied,
+  allowReplies,
 }: CohortFocusDetailDrawerProps) {
   const t = useTranslations("lighthouse");
   const checkins = useLighthouseParticipantCheckinPages(
@@ -129,7 +128,6 @@ export function CohortFocusDetailDrawer({
   const renderComment = (item: LighthouseMessage, isReply = false) => {
     const isCoach = item.authorRole === "coach";
     const isSelected = item.commentId !== null && item.commentId === target?.selectedCommentId;
-    const targetId = item.checkinId ? String(item.checkinId) : checkins.first?.practice.externalId;
     return (
       <article
         key={item.id}
@@ -151,22 +149,36 @@ export function CohortFocusDetailDrawer({
           {item.body}
         </p>
         {isSelected && <p className="mt-2 text-xs font-medium">{t("activity_selected_comment")}</p>}
-        {onReplied && !readOnly && targetId && item.commentId !== null && item.targetAvailable && (
-          <CohortActivityReply
-            targetType={item.checkinId ? "checkin" : "practice"}
-            targetId={targetId}
-            reference={{
-              id: item.commentId,
-              senderUserId: item.senderUserId,
-              body: item.body,
-              sentAt: item.sentAt,
-            }}
-            onReplied={() => {
-              void messagesQuery.mutate();
-              onReplied();
-            }}
-          />
-        )}
+        {allowReplies &&
+          !readOnly &&
+          target &&
+          item.commentId !== null &&
+          item.targetAvailable &&
+          item.visibility && (
+            <Button
+              type="button"
+              variant="ghost"
+              size="sm"
+              className="mt-2 min-h-11 text-[#0D7773]"
+              onClick={() => {
+                if (!item.visibility || item.commentId === null) return;
+                onCompose({
+                  userId: target.userId,
+                  nickname: target.nickname,
+                  practiceId: target.practiceId,
+                  checkinId: item.checkinId,
+                  reply: {
+                    commentId: item.commentId,
+                    visibility: item.visibility,
+                    body: item.body,
+                  },
+                  onSent: () => void messagesQuery.mutate(),
+                });
+              }}
+            >
+              {isReply ? t("activity_reply_to_thread") : t("activity_reply")}
+            </Button>
+          )}
       </article>
     );
   };

@@ -57,7 +57,7 @@ describe("Lighthouse comment target contract (FR-011／FR-023)", () => {
         practiceId: 4,
         total: 3,
         items: [
-          { ...entry, id: "c:10", source: "lighthouse", checkinId: 5 },
+          { ...entry, id: "c:10", visibility: "private", source: "lighthouse", checkinId: 5 },
           {
             ...entry,
             id: "c:11",
@@ -79,6 +79,11 @@ describe("Lighthouse comment target contract (FR-011／FR-023)", () => {
         ],
       },
     });
+    expect(result.data.items.map((item) => item.visibility)).toEqual([
+      "private",
+      undefined,
+      undefined,
+    ]);
     expect(
       result.data.items.map(({ id, source, checkinId, authorRole, targetAvailable }) => ({
         id,

@@ -24097,6 +24097,11 @@ export interface paths {
                                     practiceId: number;
                                     /** @description 打卡留言的目標打卡；實踐留言為 null */
                                     checkinId: number | null;
+                                    /**
+                                     * @description 留言可見性，無法判定時不得回覆
+                                     * @enum {string|null}
+                                     */
+                                    visibility: "public" | "private" | null;
                                     /** @description 回覆的父留言 commentId */
                                     parentId: number | null;
                                     body: string;
@@ -24203,6 +24208,13 @@ export interface paths {
                          * @example 9
                          */
                         checkinId?: number;
+                        /** @description 所選可見留言或回覆的 ID。回覆沿用該筆可見性並掛在原始留言下 */
+                        replyToCommentId?: number;
+                        /**
+                         * @description 畫面顯示的所選留言可見性，已變更時回 409
+                         * @enum {string}
+                         */
+                        replyToVisibility?: "public" | "private";
                         /**
                          * @description 留言內容（去除首尾空白後 1～5000 字）
                          * @example 看到你這週又回來打卡了，真好。
@@ -24247,6 +24259,11 @@ export interface paths {
                                 practiceId: number;
                                 /** @description 打卡留言的目標打卡；實踐留言為 null */
                                 checkinId: number | null;
+                                /**
+                                 * @description 留言可見性，無法判定時不得回覆
+                                 * @enum {string|null}
+                                 */
+                                visibility: "public" | "private" | null;
                                 /** @description 回覆的父留言 commentId */
                                 parentId: number | null;
                                 body: string;
@@ -24349,6 +24366,11 @@ export interface paths {
                                 practiceId: number;
                                 /** @description 打卡留言的目標打卡；實踐留言為 null */
                                 checkinId: number | null;
+                                /**
+                                 * @description 留言可見性，無法判定時不得回覆
+                                 * @enum {string|null}
+                                 */
+                                visibility: "public" | "private" | null;
                                 /** @description 回覆的父留言 commentId */
                                 parentId: number | null;
                                 body: string;

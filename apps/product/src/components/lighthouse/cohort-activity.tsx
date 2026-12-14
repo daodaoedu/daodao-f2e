@@ -184,7 +184,7 @@ export function CohortActivity({ programId, cohortId, initialCheckinId }: Cohort
         readOnly={readOnly}
         onClose={() => setHistory(null)}
         onCompose={setCompose}
-        onReplied={() => void feed.mutate()}
+        allowReplies
       />
       <CohortMessageComposeDialog
         programId={programId}

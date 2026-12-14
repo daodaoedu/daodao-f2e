@@ -52,3 +52,15 @@ export function getInboxRoomOrganization(
 ) {
   return room ? cohortOrganizations.get(room.cohortId) : undefined;
 }
+
+export function roomListHref(search: InboxSearchParamsType) {
+  const scope = readInboxScope(search);
+  if (!scope || scope === InboxScope.all) return "/messages";
+  return inboxHref(
+    "/messages",
+    scope,
+    readInboxOrganizationId(search),
+    scope === InboxScope.lighthouse ||
+      search.get(InboxWorkspaceQuery.entry) === InboxScope.lighthouse
+  );
+}

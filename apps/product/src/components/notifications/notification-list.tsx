@@ -1,6 +1,7 @@
 "use client";
 
 import { getNotifications, selectChatRoomList, useMyChatRooms } from "@daodao/api";
+import { useAuthContext } from "@daodao/auth";
 import { useLocale } from "@daodao/i18n";
 import { useRouter } from "@daodao/i18n/navigation";
 import { Button } from "@daodao/ui/components/button";
@@ -18,7 +19,12 @@ import {
   useNotifications,
 } from "@/hooks/use-notifications";
 import { getInboxRoomOrganization, InboxScope, inboxHref } from "@/lib/inbox-workspace";
-import { getNotificationWorkspace, isNotificationInScope } from "@/lib/notification-workspace";
+import {
+  confirmNotificationRead,
+  getNotificationWorkspace,
+  isNotificationInScope,
+  notificationHistoryKey,
+} from "@/lib/notification-workspace";
 import { useServerErrorMessage } from "@/lib/server-error/use-server-error-message";
 import { apiItemToDisplay } from "@/utils/notification-display";
 import { buildNotificationDeepLink } from "@/utils/notification-link";
@@ -82,13 +88,20 @@ const revalidateAllNotifications = () =>
   );
 
 export function NotificationList() {
+  const { user } = useAuthContext();
+  const chatRooms = useMyChatRooms();
+  // 舊頁不跟著首頁輪詢。帳號或可讀聊天室變動時，連同游標和進行中的舊頁請求一起失效。
+  const key = notificationHistoryKey(user?.id, selectChatRoomList(chatRooms.data).items);
+  return <NotificationHistory key={key} chatRooms={chatRooms} />;
+}
+
+function NotificationHistory({ chatRooms }: { chatRooms: ReturnType<typeof useMyChatRooms> }) {
   const t = useTranslations("app_product");
   const { errorMessage } = useServerErrorMessage();
   const locale = useLocale();
   const router = useRouter();
   const { data, isLoading, error, mutate } = useNotifications();
   const workspace = useInboxWorkspaces();
-  const chatRooms = useMyChatRooms();
   const rooms = selectChatRoomList(chatRooms.data).items;
   const scope = workspace.organization ? (workspace.scope ?? InboxScope.personal) : InboxScope.all;
   const [extraNotifications, setExtraNotifications] = useState<NotificationApiItem[]>([]);
@@ -198,11 +211,15 @@ export function NotificationList() {
   const handleClick = async (notification: INotificationData) => {
     // mark as read
     if (!notification.isRead) {
-      setLocalOverrides((prev) => ({
-        ...prev,
-        [notification.id]: { isRead: true },
-      }));
-      await markNotificationRead(Number(notification.id)).catch(() => {});
+      try {
+        const id = await confirmNotificationRead(notification.id, markNotificationRead);
+        setLocalOverrides((prev) => ({
+          ...prev,
+          [id]: { ...prev[id], isRead: true },
+        }));
+      } catch (err) {
+        toast.error(errorMessage(err, t("operation_failed_retry")));
+      }
       await revalidateAllNotifications();
     }
 
@@ -236,11 +253,7 @@ export function NotificationList() {
       const results = await Promise.allSettled(
         notifications
           .filter((item) => !item.isRead)
-          .map(async (item) => {
-            const response = await markNotificationRead(Number(item.id));
-            if (response.error) throw response.error;
-            return item.id;
-          })
+          .map((item) => confirmNotificationRead(item.id, markNotificationRead))
       );
       const read = results.flatMap((result) =>
         result.status === "fulfilled" ? [result.value] : []

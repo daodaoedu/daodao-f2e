@@ -41,3 +41,19 @@ export function isNotificationInScope(
   if (scope === InboxScope.personal) return attribution === InboxScope.personal;
   return organizationId !== undefined && attribution === organizationId;
 }
+
+export function notificationHistoryKey(
+  userId: string | undefined,
+  rooms: readonly { id: number }[]
+) {
+  return JSON.stringify([userId, rooms.map(({ id }) => id).sort((a, b) => a - b)]);
+}
+
+export async function confirmNotificationRead(
+  id: string,
+  request: (id: number) => Promise<{ error?: unknown }>
+) {
+  const response = await request(Number(id));
+  if (response.error) throw response.error;
+  return id;
+}
