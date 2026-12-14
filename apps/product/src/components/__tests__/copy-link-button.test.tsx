@@ -90,3 +90,25 @@ it("shows failure feedback and keeps the menu available for retry", async () => 
   expect(toast.success).not.toHaveBeenCalled();
   expect(onCopied).not.toHaveBeenCalled();
 });
+
+it.each([
+  true,
+  false,
+])("reports the actual legacy copy result (%s) without Clipboard API", async (success) => {
+  vi.stubGlobal("navigator", {});
+  const field = { style: {}, value: "", setAttribute() {}, select() {}, remove() {} };
+  const execCommand = vi.fn(() => success);
+  vi.stubGlobal("document", {
+    createElement: () => field,
+    body: { appendChild() {} },
+    execCommand,
+  });
+  const onCopied = vi.fn();
+  renderToStaticMarkup(createElement(CopyLinkButton, { href: "/activities/64", onCopied }));
+  await click.handler({ preventDefault: vi.fn(), stopPropagation: vi.fn() });
+  expect(field.value).toBe("https://learn.example/activities/64");
+  expect(execCommand).toHaveBeenCalledWith("copy");
+  expect(onCopied).toHaveBeenCalledTimes(success ? 1 : 0);
+  expect(toast.success).toHaveBeenCalledTimes(success ? 1 : 0);
+  expect(toast.error).toHaveBeenCalledTimes(success ? 0 : 1);
+});

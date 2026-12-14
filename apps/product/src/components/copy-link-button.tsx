@@ -10,6 +10,8 @@ import { cn } from "@daodao/ui/lib/utils";
 import { Link, MoreHorizontal } from "lucide-react";
 import { type ReactNode, useState } from "react";
 
+import { copyToClipboard } from "@/utils/copy-to-clipboard";
+
 function useCopyLink() {
   const t = useTranslations("app_product");
   const locale = useLocale();
@@ -19,10 +21,17 @@ function useCopyLink() {
     setCopying(true);
     try {
       const url = href ? getPathname({ locale, href }) : window.location.pathname;
-      const copied = await getShareAPI({ url }).copyLink?.();
+      // Never retry a denied clipboard permission through the legacy API.
+      const copied =
+        typeof navigator.clipboard?.writeText === "function"
+          ? await getShareAPI({ url }).copyLink?.()
+          : await copyToClipboard(new URL(url, window.location.origin).href);
       if (copied) toast.success(t("share_link_copy_success"));
       else toast.error(t("share_link_copy_failed"));
       return Boolean(copied);
+    } catch {
+      toast.error(t("share_link_copy_failed"));
+      return false;
     } finally {
       setCopying(false);
     }

@@ -61,7 +61,7 @@ export const ActivityCard = ({ activity, onHostClick }: ActivityCardProps) => {
   return (
     <article
       className={cn(
-        "group relative flex flex-col overflow-hidden rounded-[20px] border border-[#E4EAE9] bg-white transition-all duration-160",
+        "group relative flex min-w-0 flex-col wrap-anywhere overflow-hidden rounded-[20px] border border-[#E4EAE9] bg-white transition-all duration-160",
         "hover:-translate-y-[3px] hover:border-logo-cyan/50 hover:shadow-[0_12px_26px_rgba(15,48,54,0.09)]"
       )}
     >
@@ -134,7 +134,7 @@ export const ActivityCard = ({ activity, onHostClick }: ActivityCardProps) => {
 
           {/* Separator + host + fee row */}
           <div className="mt-1.5 flex min-h-14 items-center justify-between border-t border-[#EEF3F3] pt-3">
-            <span className="flex items-center gap-1.5 text-xs text-text-dark/60">
+            <span className="flex min-w-0 flex-wrap items-center gap-1.5 text-xs text-text-dark/60">
               {activity.host.avatar ? (
                 <img
                   src={activity.host.avatar}
@@ -166,7 +166,7 @@ export const ActivityCard = ({ activity, onHostClick }: ActivityCardProps) => {
                   : null}
             </span>
 
-            <div className="flex items-center gap-2 pr-14">
+            <div className="flex shrink-0 items-center gap-2 pr-14">
               {/* Fee badge */}
               {activity.feeType === "free" ? (
                 <span

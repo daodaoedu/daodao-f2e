@@ -395,7 +395,7 @@ export const CheckInDetail = ({
     : pathname;
   const handleOpenComments = useCallback(
     (focusedCommentId?: string) => {
-      openSheet({
+      return openSheet({
         title: t("sheet_comment"),
         headerActions: (
           <CopyLinkButton href={getCheckInCommentsHref(checkInHref)} className="text-light-gray" />
@@ -419,20 +419,25 @@ export const CheckInDetail = ({
   );
 
   const focusedCommentId = searchParams.get("commentId") || undefined;
-  const sharedThreadKey =
-    searchParams.get("comments") === "1" || focusedCommentId
-      ? `${checkInId}:${focusedCommentId ?? "thread"}`
-      : null;
-  const openedSharedThreadRef = React.useRef<string | null>(null);
+  const sharedCheckInId =
+    searchParams.get("comments") === "1" || focusedCommentId ? checkInId : null;
+  // Keep the current opener without reopening a dismissed sheet on profile refresh.
+  const openSharedThread = React.useRef(handleOpenComments);
   React.useEffect(() => {
-    if (!sharedThreadKey) {
-      openedSharedThreadRef.current = null;
-      return;
-    }
-    if (openedSharedThreadRef.current === sharedThreadKey) return;
-    openedSharedThreadRef.current = sharedThreadKey;
-    handleOpenComments(focusedCommentId);
-  }, [sharedThreadKey, focusedCommentId, handleOpenComments]);
+    openSharedThread.current = handleOpenComments;
+  }, [handleOpenComments]);
+  React.useEffect(() => {
+    if (!sharedCheckInId) return;
+    // The sheet provider outlives this route. Only dismiss the sheet this URL opened.
+    let close: (() => void) | undefined;
+    const frame = requestAnimationFrame(() => {
+      close = openSharedThread.current(focusedCommentId).close;
+    });
+    return () => {
+      cancelAnimationFrame(frame);
+      close?.();
+    };
+  }, [sharedCheckInId, focusedCommentId]);
 
   // ── Browse Activity ────────────────────────────────────────────────────────
   const handleOpenBrowseActivity = useCallback(() => {

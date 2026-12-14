@@ -289,7 +289,7 @@ function CommentBubble({
       id={copyHref ? `comment-${comment.id}` : undefined}
       tabIndex={copyHref ? -1 : undefined}
       className={cn(
-        "flex gap-[11px] items-start scroll-mt-20 focus:outline-none",
+        "flex gap-[11px] items-start scroll-mt-20 focus:outline-2 focus:outline-offset-2 focus:outline-text-dark",
         isReply && "py-1",
         // FR-008：帶領人留言跨入口一致採淡綠背景＋側邊標示；學員與身分未知維持原樣
         comment.isCoach && "rounded-lg border-l-4 border-[#16B9B3] bg-[#EAF7F5] px-2 py-2"
@@ -749,7 +749,7 @@ export function CommentSection({
             placeholder={t("comments_placeholder")}
             rows={1}
             participants={participants}
-            className="flex-1 resize-none overflow-hidden rounded-lg border border-[#E4EAE9] bg-white px-4 py-2 text-sm text-[#295E5C] placeholder:text-[#9FB5B8] focus:outline-none focus:border-logo-cyan transition-colors min-h-[40px] w-full"
+            className="flex-1 resize-none overflow-hidden rounded-lg border border-[#E4EAE9] bg-white px-4 py-2 text-sm text-[#295E5C] placeholder:text-[#9FB5B8] focus:outline-none focus:border-logo-cyan transition-colors min-h-[40px] w-full supports-[field-sizing:content]:placeholder-shown:field-sizing-content supports-[field-sizing:content]:placeholder-shown:h-auto!"
             onMentionSelect={(candidate) => {
               if (!candidate.numericUserId) return;
               const pid = String(comment.id);
@@ -799,7 +799,7 @@ export function CommentSection({
           rows={1}
           inputRef={ref}
           participants={participants}
-          className="flex-1 resize-none overflow-hidden rounded-lg border border-[#E4EAE9] bg-white px-4 py-2 text-sm text-[#295E5C] placeholder:text-[#9FB5B8] focus:outline-none focus:border-logo-cyan transition-colors min-h-[40px] w-full"
+          className="flex-1 resize-none overflow-hidden rounded-lg border border-[#E4EAE9] bg-white px-4 py-2 text-sm text-[#295E5C] placeholder:text-[#9FB5B8] focus:outline-none focus:border-logo-cyan transition-colors min-h-[40px] w-full supports-[field-sizing:content]:placeholder-shown:field-sizing-content supports-[field-sizing:content]:placeholder-shown:h-auto!"
           onMentionSelect={handleMentionSelect}
         />
 
