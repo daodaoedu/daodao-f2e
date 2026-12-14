@@ -145,7 +145,7 @@ export default function PublicInfoSettingsScreen() {
   const t = useMobileTranslation("mobile.publicInfoSettings");
   const tCommon = useMobileTranslation("common");
   const { user, isLoading, mutate } = useCurrentUser();
-  const { updateCurrentUser, updateCurrentUserWithFormData } = useUserMutations();
+  const { updateCurrentUserWithFormData } = useUserMutations();
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [selectedPhotoUri, setSelectedPhotoUri] = useState<string | null>(null);
   const [selectedPhotoFile, setSelectedPhotoFile] = useState<File | null>(null);
@@ -160,13 +160,16 @@ export default function PublicInfoSettingsScreen() {
   const [personalSlogan, setPersonalSlogan] = useState("");
   const [selfIntroduction, setSelfIntroduction] = useState("");
   const [hideConnectionsCount, setHideConnectionsCount] = useState(false);
+  const [professionalTitle, setProfessionalTitle] = useState("");
+  const [contactEmail, setContactEmail] = useState("");
+  const supportsContactEmail =
+    user?.contactEmail === null || typeof user?.contactEmail === "string";
+  const [isEmailPublic, setIsEmailPublic] = useState(false);
 
-  const [facebook, setFacebook] = useState("");
+  const [x, setX] = useState("");
   const [instagram, setInstagram] = useState("");
   const [linkedin, setLinkedin] = useState("");
   const [github, setGithub] = useState("");
-  const [discord, setDiscord] = useState("");
-  const [line, setLine] = useState("");
   const [threads, setThreads] = useState("");
   const [personalUrl, setPersonalUrl] = useState("");
 
@@ -225,12 +228,13 @@ export default function PublicInfoSettingsScreen() {
       personalSlogan: (u.personalSlogan as string) || "",
       selfIntroduction: (u.selfIntroduction as string) || "",
       hideConnectionsCount: (u.hideConnectionsCount as boolean) ?? false,
-      facebook: contactList.facebook || "",
+      contactEmail: user.contactEmail ?? "",
+      professionalTitle: user.professionalTitle ?? "",
+      isEmailPublic: user.isEmailPublic ?? false,
+      x: contactList.x || "",
       instagram: contactList.instagram || "",
       linkedin: contactList.linkedin || "",
       github: contactList.github || "",
-      discord: contactList.discord || "",
-      line: contactList.line || "",
       threads: contactList.threads || "",
       personalUrl: contactList.website || "",
     };
@@ -245,24 +249,26 @@ export default function PublicInfoSettingsScreen() {
       personalSlogan,
       selfIntroduction,
       hideConnectionsCount,
-      facebook,
+      professionalTitle,
+      contactEmail,
+      isEmailPublic,
+      x,
       instagram,
       linkedin,
       github,
-      discord,
-      line,
       threads,
       personalUrl,
     }),
     [
       country,
       customId,
-      discord,
-      facebook,
+      x,
       github,
       hideConnectionsCount,
       instagram,
-      line,
+      professionalTitle,
+      contactEmail,
+      isEmailPublic,
       linkedin,
       location,
       name,
@@ -273,9 +279,12 @@ export default function PublicInfoSettingsScreen() {
     ]
   );
 
-  const isDirty =
-    Boolean(selectedPhotoUri) ||
-    (initialSnapshot ? JSON.stringify(initialSnapshot) !== JSON.stringify(currentSnapshot) : false);
+  const changedFields = initialSnapshot
+    ? (Object.keys(currentSnapshot) as Array<keyof typeof currentSnapshot>).filter(
+        (key) => currentSnapshot[key] !== initialSnapshot[key]
+      )
+    : [];
+  const isDirty = Boolean(selectedPhotoUri) || changedFields.length > 0;
 
   useEffect(() => {
     if (user && (!userLocation || !isSelectedLocationLoading)) {
@@ -288,12 +297,13 @@ export default function PublicInfoSettingsScreen() {
       setPersonalSlogan((u.personalSlogan as string) || "");
       setSelfIntroduction((u.selfIntroduction as string) || "");
       setHideConnectionsCount((u.hideConnectionsCount as boolean) ?? false);
-      setFacebook(contactList.facebook || "");
+      setProfessionalTitle(user.professionalTitle ?? "");
+      setContactEmail(user.contactEmail ?? "");
+      setIsEmailPublic(user.isEmailPublic ?? false);
+      setX(contactList.x || "");
       setInstagram(contactList.instagram || "");
       setLinkedin(contactList.linkedin || "");
       setGithub(contactList.github || "");
-      setDiscord(contactList.discord || "");
-      setLine(contactList.line || "");
       setThreads(contactList.threads || "");
       setPersonalUrl(contactList.website || "");
       setSelectedPhotoUri(null);
@@ -353,8 +363,15 @@ export default function PublicInfoSettingsScreen() {
   };
 
   const handleSave = async () => {
+    const onlyContactOrPrivacyChanged =
+      !selectedPhotoFile &&
+      changedFields.length > 0 &&
+      changedFields.every(
+        (field) =>
+          field === "hideConnectionsCount" || field === "isEmailPublic" || field === "contactEmail"
+      );
     setFieldErrors({});
-    if (!name.trim()) {
+    if (!onlyContactOrPrivacyChanged && !name.trim()) {
       setFieldErrors({ name: t("nameRequired") });
       Alert.alert(t("errorTitle"), t("nameRequired"));
       return;
@@ -363,42 +380,37 @@ export default function PublicInfoSettingsScreen() {
     try {
       const currentCustomId =
         ((user as unknown as Record<string, unknown>)?.customId as string) || "";
-      const jsonUpdate = {
-        name,
-        ...(customId !== currentCustomId ? { customId } : {}),
-        ...(location ? { location } : {}),
-        personalSlogan,
-        selfIntroduction,
-        hideConnectionsCount,
-        contactList: {
-          facebook,
-          instagram,
-          linkedin,
-          github,
-          discord,
-          line,
-          threads,
-          website: personalUrl,
-        },
+      const privacyUpdate = {
+        ...(changedFields.includes("hideConnectionsCount") ? { hideConnectionsCount } : {}),
+        ...(changedFields.includes("isEmailPublic") ? { isEmailPublic } : {}),
+        ...(supportsContactEmail && changedFields.includes("contactEmail")
+          ? { contactEmail: contactEmail.trim() }
+          : {}),
       };
-
-      if (selectedPhotoFile) {
-        await updateCurrentUserWithFormData(
-          {
-            name,
-            ...(customId !== currentCustomId ? { customId } : {}),
-            ...(location ? { location } : {}),
-            personalSlogan,
-            selfIntroduction,
-            contactList: jsonUpdate.contactList,
-          },
-          selectedPhotoFile
-        );
-      }
-
-      const response = await updateCurrentUser(jsonUpdate);
-      if (response.error) {
-        throw response.error;
+      const response = await updateCurrentUserWithFormData(
+        onlyContactOrPrivacyChanged
+          ? privacyUpdate
+          : {
+              ...privacyUpdate,
+              name,
+              ...(changedFields.includes("professionalTitle")
+                ? { professionalTitle: professionalTitle.trim() }
+                : {}),
+              ...(customId !== currentCustomId ? { customId } : {}),
+              ...(location ? { location } : {}),
+              personalSlogan,
+              selfIntroduction,
+              contactList: { x, instagram, linkedin, github, threads, website: personalUrl },
+            },
+        selectedPhotoFile ?? undefined
+      );
+      if (
+        privacyUpdate.contactEmail !== undefined &&
+        (!response.data ||
+          !("contactEmail" in response.data) ||
+          (response.data.contactEmail ?? "") !== privacyUpdate.contactEmail)
+      ) {
+        throw new Error(t("saveError"));
       }
       await mutate();
       setSelectedPhotoUri(null);
@@ -517,6 +529,18 @@ export default function PublicInfoSettingsScreen() {
                       {fieldErrors.name}
                     </Text>
                   ) : null}
+                </YStack>
+                <YStack gap="$2">
+                  <Text fontSize={13} fontWeight="500" color="$color">
+                    {t("professionalTitle")}
+                  </Text>
+                  <Input
+                    value={professionalTitle}
+                    onChangeText={setProfessionalTitle}
+                    placeholder={t("professionalTitlePlaceholder")}
+                    maxLength={80}
+                    accessibilityLabel={t("professionalTitle")}
+                  />
                 </YStack>
                 <YStack gap="$2">
                   <Text fontSize={13} fontWeight="500" color="$color" opacity={0.6}>
@@ -662,12 +686,10 @@ export default function PublicInfoSettingsScreen() {
                 </Text>
                 {[
                   { label: t("personalWebsite"), value: personalUrl, setter: setPersonalUrl },
-                  { label: "Facebook", value: facebook, setter: setFacebook },
+                  { label: "X", value: x, setter: setX },
                   { label: "Instagram", value: instagram, setter: setInstagram },
                   { label: "LinkedIn", value: linkedin, setter: setLinkedin },
                   { label: "Github", value: github, setter: setGithub },
-                  { label: "Discord", value: discord, setter: setDiscord },
-                  { label: "Line", value: line, setter: setLine },
                   { label: "Threads", value: threads, setter: setThreads },
                 ].map(({ label, value, setter }) => (
                   <YStack key={label} gap="$1">
@@ -695,6 +717,23 @@ export default function PublicInfoSettingsScreen() {
               borderWidth={1}
               borderColor="$borderColor"
             >
+              <YStack gap="$2" marginBottom="$4">
+                <Text fontSize={15} color="$color">
+                  {t("contactEmail")}
+                </Text>
+                <Input
+                  value={contactEmail}
+                  onChangeText={setContactEmail}
+                  keyboardType="email-address"
+                  autoCorrect={false}
+                  autoCapitalize="none"
+                  disabled={!supportsContactEmail || isSubmitting}
+                  accessibilityLabel={t("contactEmail")}
+                />
+                <Text fontSize={12} color="$color" opacity={0.8}>
+                  {t(supportsContactEmail ? "contactEmailDescription" : "contactEmailUnavailable")}
+                </Text>
+              </YStack>
               <XStack alignItems="center" justifyContent="space-between">
                 <YStack flex={1} gap="$1">
                   <Text fontSize={15} color="$color">
@@ -708,6 +747,26 @@ export default function PublicInfoSettingsScreen() {
                   checked={hideConnectionsCount}
                   onCheckedChange={setHideConnectionsCount}
                   backgroundColor={hideConnectionsCount ? colors.primary.base : colors.basic[300]}
+                >
+                  <Switch.Thumb />
+                </Switch>
+              </XStack>
+              <XStack alignItems="center" justifyContent="space-between" gap="$3" marginTop="$4">
+                <YStack flex={1} gap="$1">
+                  <Text fontSize={15} color="$color">
+                    {t("showEmailTitle")}
+                  </Text>
+                  <Text fontSize={12} color="$color" opacity={0.5}>
+                    {t("showEmailDescription")}
+                  </Text>
+                </YStack>
+                <Switch
+                  checked={isEmailPublic}
+                  onCheckedChange={setIsEmailPublic}
+                  disabled={isSubmitting || (!supportsContactEmail && user?.isEmailPublic !== true)}
+                  accessibilityLabel={t("showEmailTitle")}
+                  accessibilityHint={t("showEmailDescription")}
+                  backgroundColor={isEmailPublic ? colors.primary.base : colors.basic[300]}
                 >
                   <Switch.Thumb />
                 </Switch>

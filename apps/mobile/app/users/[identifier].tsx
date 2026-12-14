@@ -155,13 +155,16 @@ export default function UserProfileRoute() {
       profile
         ? [
             { label: t("followers"), value: formatCount(profile.followersCount), hidden: false },
-            {
-              label: t("connections"),
-              value: profile.hideConnectionsCount
-                ? t("hidden_count")
-                : formatCount(profile.connectionsCount),
-              hidden: profile.hideConnectionsCount,
-            },
+            ...(profileCounts?.hideConnectionsCount === false &&
+            typeof profileCounts.connectionsCount === "number"
+              ? [
+                  {
+                    label: t("connections"),
+                    value: formatCount(profileCounts.connectionsCount),
+                    hidden: false,
+                  },
+                ]
+              : []),
             {
               label: t("recent_practices"),
               value: formatCount(profile.recentPracticeCount),
@@ -174,7 +177,7 @@ export default function UserProfileRoute() {
             },
           ]
         : [],
-    [profile, t]
+    [profile, profileCounts, t]
   );
 
   const handleRefresh = useCallback(() => {
@@ -581,7 +584,9 @@ export default function UserProfileRoute() {
                 selfIntroduction={profile.selfIntroduction}
                 photoURL={profile.photoURL}
                 personalSlogan={profile.personalSlogan}
-                contactList={profile.contactList}
+                professionalTitle={profileCounts?.professionalTitle}
+                contactList={profileCounts?.contactList ?? profile.contactList}
+                publicEmail={profileCountsRes?.data.publicEmail}
               />
 
               <Card

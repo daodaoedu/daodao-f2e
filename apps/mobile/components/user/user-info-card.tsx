@@ -1,9 +1,9 @@
-import FacebookSvg from "@daodao/assets/images/social-icons/facebook-filled.svg";
 import GithubSvg from "@daodao/assets/images/social-icons/github.svg";
 import InstagramSvg from "@daodao/assets/images/social-icons/instagram-filled.svg";
 import LinkedInSvg from "@daodao/assets/images/social-icons/linkedin-filled.svg";
 import ThreadsSvg from "@daodao/assets/images/social-icons/threads-filled.svg";
-import { Globe, MapPin, Pencil, Users } from "@tamagui/lucide-icons";
+import XSvg from "@daodao/assets/images/social-icons/x-filled.svg";
+import { Globe, Mail, MapPin, Pencil, Users } from "@tamagui/lucide-icons";
 import { Linking, Pressable } from "react-native";
 import { Avatar, Card, Text, XStack, YStack } from "tamagui";
 import { colors } from "@/generated/design-tokens";
@@ -12,33 +12,14 @@ import type { IContactList } from "@/types/user";
 
 // ── Social link helpers ──
 
-type SocialPlatformType =
-  | "line"
-  | "facebook"
-  | "instagram"
-  | "threads"
-  | "linkedin"
-  | "github"
-  | "website"
-  | "discord";
+type SocialPlatformType = "x" | "instagram" | "threads" | "linkedin" | "github" | "website";
 
 const SOCIAL_DISPLAY_ORDER: SocialPlatformType[] = [
   "website",
   "github",
   "threads",
-  "facebook",
+  "x",
   "instagram",
-  "linkedin",
-  "line",
-  "discord",
-];
-
-const PLATFORMS_WITH_ICON: SocialPlatformType[] = [
-  "website",
-  "github",
-  "facebook",
-  "instagram",
-  "threads",
   "linkedin",
 ];
 
@@ -46,10 +27,8 @@ const PLATFORMS_WITH_ICON: SocialPlatformType[] = [
 // website 的顯示名 mobile i18n 目前無對應 key，暫用合理 fallback（見報告）。
 function getPlatformDisplayName(platform: SocialPlatformType): string {
   switch (platform) {
-    case "line":
-      return "LINE";
-    case "facebook":
-      return "Facebook";
+    case "x":
+      return "X";
     case "instagram":
       return "Instagram";
     case "threads":
@@ -58,8 +37,6 @@ function getPlatformDisplayName(platform: SocialPlatformType): string {
       return "LinkedIn";
     case "github":
       return "GitHub";
-    case "discord":
-      return "Discord";
     case "website":
       return "個人網站";
     default:
@@ -73,8 +50,8 @@ const SOCIAL_ICON_SIZE = 32;
 
 function getSocialIcon(platform: SocialPlatformType) {
   switch (platform) {
-    case "facebook":
-      return <FacebookSvg width={SOCIAL_ICON_SIZE} height={SOCIAL_ICON_SIZE} />;
+    case "x":
+      return <XSvg width={SOCIAL_ICON_SIZE} height={SOCIAL_ICON_SIZE} />;
     case "instagram":
       return <InstagramSvg width={SOCIAL_ICON_SIZE} height={SOCIAL_ICON_SIZE} />;
     case "threads":
@@ -101,6 +78,8 @@ interface UserInfoCardProps {
   photoURL?: string | null;
   personalSlogan?: string | null;
   contactList?: IContactList | null;
+  professionalTitle?: string | null;
+  publicEmail?: string | null;
   followersCount?: number;
   connectionsCount?: number;
   hideConnectionsCount?: boolean;
@@ -117,6 +96,8 @@ export function UserInfoCard({
   photoURL,
   personalSlogan,
   contactList,
+  professionalTitle,
+  publicEmail,
   followersCount,
   connectionsCount,
   hideConnectionsCount,
@@ -134,16 +115,12 @@ export function UserInfoCard({
   const socialLinks = contactList
     ? SOCIAL_DISPLAY_ORDER.filter((p) => {
         const val = contactList[p as keyof IContactList];
-        return val != null && val !== "";
+        return typeof val === "string" && /^https?:\/\//i.test(val);
       }).map((p) => ({
         platform: p,
         value: contactList[p as keyof IContactList] as string,
-        hasIcon: PLATFORMS_WITH_ICON.includes(p),
       }))
     : [];
-
-  const linksWithIcon = socialLinks.filter((l) => l.hasIcon);
-  const linksWithoutIcon = socialLinks.filter((l) => !l.hasIcon);
 
   return (
     <Card
@@ -202,6 +179,11 @@ export function UserInfoCard({
           <Text fontSize={22} fontWeight="500" color={colors.basic.black} numberOfLines={1}>
             {displayName}
           </Text>
+          {professionalTitle ? (
+            <Text color={colors.text.dark} marginTop="$2">
+              {professionalTitle}
+            </Text>
+          ) : null}
           {customId ? (
             <Text fontSize={13} color={colors.text.muted} numberOfLines={1}>
               @{customId}
@@ -224,12 +206,11 @@ export function UserInfoCard({
           {/* Connections & Followers 數量 */}
           {showCounts ? (
             <XStack alignItems="center" gap={16} marginTop={4}>
-              {connectionsCount !== undefined ? (
+              {!hideConnectionsCount && connectionsCount !== undefined ? (
                 <XStack alignItems="center" gap={4}>
                   <Users size={14} color={colors.text.dark} />
                   <Text fontSize={12} color={colors.text.dark}>
-                    <Text fontWeight="500">{hideConnectionsCount ? "—" : connectionsCount}</Text>{" "}
-                    {tp("connections")}
+                    <Text fontWeight="500">{connectionsCount}</Text> {tp("connections")}
                   </Text>
                 </XStack>
               ) : null}
@@ -257,10 +238,19 @@ export function UserInfoCard({
         </Text>
       ) : null}
 
+      {publicEmail ? (
+        <XStack alignItems="center" gap={8} marginTop={16}>
+          <Mail size={14} color={colors.text.dark} aria-hidden />
+          <Text flex={1} fontSize={12} color={colors.text.dark} selectable>
+            {publicEmail}
+          </Text>
+        </XStack>
+      ) : null}
+
       {/* 社群媒體連結 — 有圖示的 */}
-      {linksWithIcon.length > 0 && (
-        <XStack gap={12} marginTop={16}>
-          {linksWithIcon.map((link) => (
+      {socialLinks.length > 0 && (
+        <XStack flexWrap="wrap" gap={12} marginTop={16}>
+          {socialLinks.map((link) => (
             <Pressable
               key={link.platform}
               onPress={() => Linking.openURL(link.value)}
@@ -272,22 +262,6 @@ export function UserInfoCard({
             </Pressable>
           ))}
         </XStack>
-      )}
-
-      {/* 沒有圖示的連結（LINE, Discord 等） */}
-      {linksWithoutIcon.length > 0 && (
-        <YStack gap={8} marginTop={linksWithIcon.length > 0 ? 12 : 16}>
-          {linksWithoutIcon.map((link) => (
-            <XStack key={link.platform} alignItems="center" gap={8}>
-              <Text fontSize={12} color={colors.text.dark} fontWeight="500">
-                {getPlatformDisplayName(link.platform)}
-              </Text>
-              <Text fontSize={12} color={colors.text.muted}>
-                {link.value}
-              </Text>
-            </XStack>
-          ))}
-        </YStack>
       )}
     </Card>
   );
