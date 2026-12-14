@@ -46,6 +46,7 @@ type ExploreActivitiesT = ReturnType<typeof useTranslations<"explore_activities"
 
 export default function ExploreActivitiesPage() {
   const t = useTranslations("explore_activities");
+  const commonT = useTranslations("common");
   const tAuth = useTranslations("auth.privateAccessUnavailable");
   const {
     user,
@@ -104,6 +105,7 @@ export default function ExploreActivitiesPage() {
       title={t("page_title")}
       subtitle={t("page_subtitle")}
       guestRedirect="/activities"
+      back={{ href: "/", label: commonT("back") }}
       actions={<CopyLinkButton href="/activities" className="text-light-gray" />}
     >
       <ExploreToolbar
