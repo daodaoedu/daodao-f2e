@@ -399,7 +399,7 @@ export default function PublicInfoSettingsScreen() {
               ...(customId !== currentCustomId ? { customId } : {}),
               ...(location ? { location } : {}),
               personalSlogan,
-              selfIntroduction,
+              ...(changedFields.includes("selfIntroduction") ? { selfIntroduction } : {}),
               contactList: { x, instagram, linkedin, github, threads, website: personalUrl },
             },
         selectedPhotoFile ?? undefined

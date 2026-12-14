@@ -101,3 +101,17 @@ describe("public profile contact privacy", () => {
     expect(data.contactList).toEqual({ x: "https://x.com/test" });
   });
 });
+
+describe("profile introduction updates", () => {
+  it.each([
+    [undefined, null],
+    ["", ""],
+    ["New introduction", "New introduction"],
+  ])("sends an explicit edit and preserves omission for %j", async (selfIntroduction, expected) => {
+    wrapFetch.mockReset();
+    wrapFetch.mockResolvedValue(Response.json({ success: true, data: {} }));
+    await updateCurrentUserWithFormData({ selfIntroduction });
+    const body = wrapFetch.mock.calls[0]?.[1].body as FormData;
+    expect(body.get("selfIntroduction")).toBe(expected);
+  });
+});

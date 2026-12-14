@@ -289,7 +289,9 @@ const buildUserFormData = (data: UpdateUserFormDataRequest, photoFile?: File): F
   if (data.location) formData.append("location", data.location);
   if (data.gender) formData.append("gender", data.gender);
   if (data.birthDay) formData.append("birthDay", data.birthDay);
-  if (data.selfIntroduction) formData.append("selfIntroduction", data.selfIntroduction);
+  if (data.selfIntroduction !== undefined) {
+    formData.append("selfIntroduction", data.selfIntroduction);
+  }
   if (data.personalSlogan) formData.append("personalSlogan", data.personalSlogan);
 
   // Boolean 欄位需轉成字串
