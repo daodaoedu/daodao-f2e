@@ -11,16 +11,17 @@ import {
 import { ArrowLeftOutlineSvg, ArrowRightOutlineSvg, DefaultAvatarSvg } from "@daodao/assets";
 // VerifiedSvg 不在 barrel 匯出，改用 path import
 import VerifiedSvg from "@daodao/assets/images/landing-page/verified.svg";
-import { useLocale, useTranslations } from "@daodao/i18n";
+import { useTranslations } from "@daodao/i18n";
 import { useRouter } from "@daodao/i18n/navigation";
 import { Avatar, AvatarFallback, AvatarImage } from "@daodao/ui/components/avatar";
 import { Button } from "@daodao/ui/components/button";
 import { ConfettiAnimation } from "@daodao/ui/components/confetti-animation";
 import { toast } from "@daodao/ui/components/sonner";
-import { Copy, Eye, Lock, Unlock, X } from "lucide-react";
+import { Eye, Lock, Unlock, X } from "lucide-react";
 import { motion, useReducedMotion } from "motion/react";
 import { useMemo, useState } from "react";
 import type { KeyedMutator } from "swr";
+import { CopyLinkButton } from "@/components/copy-link-button";
 import { BackgroundAnimation } from "@/components/layout";
 import { WithLayoutFrame } from "@/components/layout/with-layout-frame";
 import { useServerErrorMessage } from "@/lib/server-error/use-server-error-message";
@@ -106,7 +107,6 @@ export function PracticeSummaryPage({
 }: PracticeSummaryPageProps) {
   const t = useTranslations("practice.summary_view");
   const commonT = useTranslations("common");
-  const locale = useLocale();
   const router = useRouter();
   const prefersReducedMotion = useReducedMotion();
   const { errorMessage } = useServerErrorMessage();
@@ -164,29 +164,6 @@ export function PracticeSummaryPage({
       showServerError(error, t("summary_page_visibility_failed"));
     } finally {
       setIsUpdatingVisibility(false);
-    }
-  };
-
-  const handleCopyShareLink = async () => {
-    if (!owner?.summaryPublic) {
-      toast.error(t("summary_page_share_publish_first"));
-      return;
-    }
-    try {
-      await navigator.clipboard.writeText(
-        new URL(`/${locale}/practices/${practiceId}/summary`, window.location.origin).href
-      );
-      toast.success(t("summary_page_link_copied"));
-    } catch (error) {
-      console.error("Failed to copy summary link:", error);
-      toast.error(t("summary_page_copy_failed"), {
-        action: {
-          label: t("summary_page_retry"),
-          onClick: () => {
-            void handleCopyShareLink();
-          },
-        },
-      });
     }
   };
 
@@ -282,17 +259,6 @@ export function PracticeSummaryPage({
                   className="size-10"
                 >
                   <Eye className="size-4" />
-                </Button>
-                <Button
-                  type="button"
-                  variant="outline"
-                  size="icon"
-                  onClick={handleCopyShareLink}
-                  aria-label={t("summary_page_copy_link")}
-                  title={t("summary_page_copy_link")}
-                  className="size-10"
-                >
-                  <Copy className="size-4" />
                 </Button>
               </div>
             )}
@@ -393,7 +359,17 @@ export function PracticeSummaryPage({
             />
           )}
 
-          {owner && <PracticeSummaryShareImage summary={summary} shareableNotes={shareableNotes} />}
+          {owner && (
+            <PracticeSummaryShareImage
+              summary={summary}
+              shareableNotes={shareableNotes}
+              headerAction={
+                owner.summaryPublic ? (
+                  <CopyLinkButton href={`/practices/${practiceId}/summary`} />
+                ) : undefined
+              }
+            />
+          )}
 
           {!isPreview && (
             <div className="pt-6 text-center">

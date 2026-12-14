@@ -16,7 +16,7 @@ import {
   MapPin,
   PencilRuler,
 } from "lucide-react";
-import { cloneElement } from "react";
+import { cloneElement, type ReactNode } from "react";
 import { CohortSessionSchedule } from "@/components/cohort/cohort-session-schedule";
 import { UserStar, UsersCollaboration } from "@/components/icons/lucide-extra";
 import { type ActivityDetailCta, resolveActivityDetailCta } from "@/constants/activity-detail-cta";
@@ -38,6 +38,7 @@ type ExploreT = ReturnType<typeof useTranslations<"explore_activities">>;
 
 interface ActivityDetailViewProps {
   activity: ActivityDetailType;
+  headerActions?: ReactNode;
   /**
    * 發布前預覽（daodao#543）：隱藏狀態與「返回探索活動」，加入按鈕與發起人連結不可操作，
    * 不觸發報名、加入或頁面跳轉；其餘資訊與正式活動詳情頁共用同一份版面。
@@ -52,6 +53,7 @@ interface ActivityDetailViewProps {
  */
 export function ActivityDetailView({
   activity,
+  headerActions,
   preview = false,
   className,
 }: Readonly<ActivityDetailViewProps>) {
@@ -79,15 +81,17 @@ export function ActivityDetailView({
         className
       )}
     >
-      {/* 返回連結 */}
       {!preview && (
-        <Link
-          href="/activities"
-          className="flex items-center gap-1.5 text-sm text-text-dark/70 hover:text-text-dark"
-        >
-          <ArrowLeft className="size-4" />
-          {t("detail_back")}
-        </Link>
+        <header className="flex items-center justify-between gap-3">
+          <Link
+            href="/activities"
+            className="flex items-center gap-1.5 text-sm text-text-dark/70 hover:text-text-dark"
+          >
+            <ArrowLeft className="size-4" />
+            {t("detail_back")}
+          </Link>
+          {headerActions}
+        </header>
       )}
 
       {/* 狀態 + 標題 */}

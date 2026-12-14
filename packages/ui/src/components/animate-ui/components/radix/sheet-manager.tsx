@@ -8,6 +8,8 @@ import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "
 export interface SheetConfig {
   /** 標題 */
   title: React.ReactNode;
+  /** Controls displayed beside the close button. */
+  headerActions?: React.ReactNode;
   /** 描述文字 */
   description?: React.ReactNode;
   /** 自訂內容 */
@@ -167,7 +169,12 @@ export function SheetManagerProvider({ children }: React.PropsWithChildren) {
           {...commonProps}
         >
           <SheetHeader showCloseButton={config.showCloseButton ?? true}>
-            <SheetTitle>{config.title}</SheetTitle>
+            <SheetTitle className={cn(config.headerActions && "px-24")}>{config.title}</SheetTitle>
+            {config.headerActions && (
+              <section className="absolute right-14 top-1.5 flex items-center gap-1">
+                {config.headerActions}
+              </section>
+            )}
             <SheetDescription className="sr-only" aria-hidden="true">
               {config.description ?? (typeof config.title === "string" ? config.title : "")}
             </SheetDescription>
