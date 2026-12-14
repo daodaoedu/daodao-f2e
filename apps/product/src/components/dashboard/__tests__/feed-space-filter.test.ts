@@ -115,6 +115,25 @@ describe("home cohort defaults", () => {
     ).toEqual(["cohort:1", "cohort:2"]);
   });
 
+  it.each([
+    MAX_SPACE_FILTERS,
+    MAX_SPACE_FILTERS + 3,
+  ])("keeps the first allowed courses in space order with %i current cohorts", (count) => {
+    const ids = Array.from({ length: count }, (_, index) => index + 1);
+    const spaces = buildSpaceFilterOptions(
+      ids.map((id) => ({
+        kind: "event_course",
+        id: String(id),
+        name: String(id),
+        practiceCount: 0,
+      }))
+    );
+    const memberships = ids.map((cohortId) => ({ ...cohort, cohortId })).reverse();
+    expect(getDefaultCohortFilters(spaces, memberships, now)).toEqual(
+      ids.slice(0, MAX_SPACE_FILTERS).map((id) => `cohort:${id}`)
+    );
+  });
+
   it("defaults to All when none qualify, even if the user manages course spaces", () => {
     expect(getDefaultCohortFilters(options, [], now)).toEqual([]);
     expect(getDefaultCohortFilters(options, [cohort], new Date("2026-11-30T16:00:00Z"))).toEqual(

@@ -8,6 +8,15 @@ describe("notification history", () => {
     expect(notificationHistoryKey("a", [{ id: 12 }, { id: 42 }])).not.toBe(access);
     expect(notificationHistoryKey("b", [{ id: 12 }, { id: 41 }])).not.toBe(access);
   });
+  it("invalidates the old last page when polling shifts the first page boundary", () => {
+    const rooms = [{ id: 12 }];
+    expect(notificationHistoryKey("a", rooms, "after-22")).not.toBe(
+      notificationHistoryKey("a", rooms, "after-21")
+    );
+    expect(notificationHistoryKey("a", rooms, null)).not.toBe(
+      notificationHistoryKey("a", rooms, "after-21")
+    );
+  });
   it("retains loaded pages when activity only changes room order", () => {
     expect(notificationHistoryKey("a", [{ id: 41 }, { id: 12 }])).toBe(access);
   });

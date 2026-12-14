@@ -90,17 +90,28 @@ const revalidateAllNotifications = () =>
 export function NotificationList() {
   const { user } = useAuthContext();
   const chatRooms = useMyChatRooms();
-  // 舊頁不跟著首頁輪詢。帳號或可讀聊天室變動時，連同游標和進行中的舊頁請求一起失效。
-  const key = notificationHistoryKey(user?.id, selectChatRoomList(chatRooms.data).items);
-  return <NotificationHistory key={key} chatRooms={chatRooms} />;
+  const query = useNotifications();
+  // 首頁邊界或存取權限改變時，舊頁游標和進行中的請求不能再接到新的清單。
+  const key = notificationHistoryKey(
+    user?.id,
+    selectChatRoomList(chatRooms.data).items,
+    query.data?.data?.nextCursor
+  );
+  return <NotificationHistory key={key} chatRooms={chatRooms} query={query} />;
 }
 
-function NotificationHistory({ chatRooms }: { chatRooms: ReturnType<typeof useMyChatRooms> }) {
+function NotificationHistory({
+  chatRooms,
+  query,
+}: {
+  chatRooms: ReturnType<typeof useMyChatRooms>;
+  query: ReturnType<typeof useNotifications>;
+}) {
   const t = useTranslations("app_product");
   const { errorMessage } = useServerErrorMessage();
   const locale = useLocale();
   const router = useRouter();
-  const { data, isLoading, error, mutate } = useNotifications();
+  const { data, isLoading, error, mutate } = query;
   const workspace = useInboxWorkspaces();
   const rooms = selectChatRoomList(chatRooms.data).items;
   const scope = workspace.organization ? (workspace.scope ?? InboxScope.personal) : InboxScope.all;

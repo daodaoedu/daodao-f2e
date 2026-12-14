@@ -44,9 +44,10 @@ export function isNotificationInScope(
 
 export function notificationHistoryKey(
   userId: string | undefined,
-  rooms: readonly { id: number }[]
+  rooms: readonly { id: number }[],
+  firstPageCursor?: string | null
 ) {
-  return JSON.stringify([userId, rooms.map(({ id }) => id).sort((a, b) => a - b)]);
+  return JSON.stringify([userId, firstPageCursor, rooms.map(({ id }) => id).sort((a, b) => a - b)]);
 }
 
 export async function confirmNotificationRead(

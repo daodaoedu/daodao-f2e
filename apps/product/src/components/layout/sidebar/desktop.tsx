@@ -18,7 +18,7 @@ import type { DesktopSidebarState, SidebarProps } from "./type";
 
 export const DesktopSidebar = ({
   identifier,
-  hasLighthouseAccess,
+  lighthouseHref,
   isCollapsed,
   onToggleSidebar,
 }: SidebarProps & DesktopSidebarState) => {
@@ -62,14 +62,14 @@ export const DesktopSidebar = ({
       </Button>
 
       <div className="mb-4">
-        {hasLighthouseAccess ? (
+        {lighthouseHref ? (
           <div
             className={cn("flex flex-col gap-2", isCollapsed ? "items-center" : "items-start px-4")}
           >
             <DaoDaoIslandMark size={isCollapsed ? 32 : 48} alt="DaoDao" />
             <div className={cn("flex items-center justify-center", !isCollapsed && "gap-1")}>
               <PersonalHomeShortcut className="size-8" showWorkspaceIcon />
-              <LighthouseShortcut className="size-8" />
+              <LighthouseShortcut href={lighthouseHref} className="size-8" />
             </div>
           </div>
         ) : (
@@ -82,7 +82,7 @@ export const DesktopSidebar = ({
       {/* Nav items */}
       <ul className="flex flex-col gap-[10px] flex-1">
         {menuItems.map((item) => {
-          if (hasLighthouseAccess && item.href === "/") return null;
+          if (lighthouseHref && item.href === "/") return null;
           const isActive = item.isMatch(pathname, identifier);
           const Icon = isActive ? item.activeIcon : item.icon;
           const label = t(item.labelKey);

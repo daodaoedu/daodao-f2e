@@ -4,12 +4,10 @@ import { useTranslations } from "@daodao/i18n";
 import { usePathname, useSearchParams } from "@daodao/i18n/navigation";
 import { CustomLink } from "@daodao/ui/components/custom-link";
 import { cn } from "@daodao/ui/lib/utils";
-import { useLighthouseNavEntry } from "@/hooks/use-lighthouse-nav-entry";
 import { isLighthouseInbox } from "@/lib/inbox-workspace";
 import { CURRENT_WORKSPACE_ICON_STYLE, LighthouseIcon } from "./constant";
 
-export function LighthouseShortcut({ className }: { className?: string }) {
-  const lighthouseHref = useLighthouseNavEntry();
+export function LighthouseShortcut({ href, className }: { href: string; className?: string }) {
   const t = useTranslations("app_product");
   const pathname = usePathname();
   const searchParams = useSearchParams();
@@ -18,7 +16,7 @@ export function LighthouseShortcut({ className }: { className?: string }) {
     isLighthouseInbox(pathname, searchParams);
   return (
     <CustomLink
-      href={lighthouseHref ?? "/lighthouse"}
+      href={href}
       aria-label={t("nav_manage")}
       aria-current={isCurrent ? "location" : undefined}
       title={t("nav_manage")}

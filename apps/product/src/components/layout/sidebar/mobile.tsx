@@ -24,7 +24,7 @@ import type { SidebarProps } from "./type";
 
 gsap.registerPlugin(ScrollTrigger);
 
-export const MobileSidebar = ({ identifier, hasLighthouseAccess }: SidebarProps) => {
+export const MobileSidebar = ({ identifier, lighthouseHref }: SidebarProps) => {
   const pathname = usePathname();
   const t = useTranslations("app_product");
   const tDashboard = useTranslations("dashboard");
@@ -101,13 +101,13 @@ export const MobileSidebar = ({ identifier, hasLighthouseAccess }: SidebarProps)
         )}
       >
         {isHomePage ? (
-          <PersonalHomeShortcut showWorkspaceIcon={hasLighthouseAccess} />
+          <PersonalHomeShortcut showWorkspaceIcon={Boolean(lighthouseHref)} />
         ) : (
           <CustomLink href="/" aria-label={t("back_to_website")} className="shrink-0">
             <Image src={favicon256Png.src} alt="daodao logo" width={40} height={40} />
           </CustomLink>
         )}
-        {isHomePage && hasLighthouseAccess && <LighthouseShortcut />}
+        {isHomePage && lighthouseHref && <LighthouseShortcut href={lighthouseHref} />}
       </div>
       <nav
         className="fixed bottom-0 left-0 right-0 z-30 rounded-t-3xl border-2 border-b-0 border-[#C1ECFF] bg-[#F9FEFF]/90 backdrop-blur-[15px]"
@@ -338,7 +338,7 @@ export const MobileSidebar = ({ identifier, hasLighthouseAccess }: SidebarProps)
         identifier={identifier}
         isOpen={isSheetOpen}
         onClose={handleSheetClose}
-        showLighthouseLink={hasLighthouseAccess && !isHomePage}
+        lighthouseHref={isHomePage ? null : lighthouseHref}
       />
     </>
   );

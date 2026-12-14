@@ -15,7 +15,6 @@ import {
   Settings,
 } from "lucide-react";
 import { useCallback, useEffect, useRef } from "react";
-import { useLighthouseNavEntry } from "@/hooks/use-lighthouse-nav-entry";
 import { useLogoutAndRedirect } from "@/hooks/use-logout-redirect";
 import { LighthouseIcon } from "./constant";
 import { LanguagePillToggle } from "./language-pill-toggle";
@@ -24,16 +23,15 @@ interface MobileBottomSheetProps {
   identifier: string;
   isOpen: boolean;
   onClose: () => void;
-  showLighthouseLink: boolean;
+  lighthouseHref: string | null;
 }
 
 export function MobileBottomSheet({
   identifier,
   isOpen,
   onClose,
-  showLighthouseLink,
+  lighthouseHref,
 }: MobileBottomSheetProps) {
-  const lighthouseHref = useLighthouseNavEntry();
   const t = useTranslations("app_product");
   const { user } = useAuthContext();
   const logout = useLogoutAndRedirect();
@@ -122,7 +120,7 @@ export function MobileBottomSheet({
             {t("nav_my_island")}
           </CustomLink>
 
-          {showLighthouseLink && lighthouseHref && (
+          {lighthouseHref && (
             <CustomLink href={lighthouseHref} className={itemClass} onClick={onClose}>
               <LighthouseIcon className="size-[18px] shrink-0 opacity-50" />
               {t("nav_manage")}

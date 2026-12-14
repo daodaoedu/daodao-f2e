@@ -76,11 +76,6 @@ export const LoginDialog = ({
   const isMobile = useIsMobile();
   const termsOfServiceUrl = getTermsUrl(websiteUrl, locale, "service");
   const privacyPolicyUrl = getTermsUrl(websiteUrl, locale, "privacy-policy");
-  const showLocalTestLogin =
-    process.env.NODE_ENV === "development" &&
-    typeof window !== "undefined" &&
-    ["localhost", "127.0.0.1"].includes(window.location.hostname);
-  const localTestLoginUrl = `/api/local-test-login${redirectUrl ? `?redirect=${encodeURIComponent(redirectUrl)}` : ""}`;
 
   const handleGoogleLogin = () => {
     if (onLogin) {
@@ -154,15 +149,6 @@ export const LoginDialog = ({
               </span>
             </Button>
 
-            {showLocalTestLogin && (
-              <a
-                href={localTestLoginUrl}
-                className="-mt-5 text-center text-sm text-text-dark underline underline-offset-2 hover:text-logo-cyan"
-              >
-                Use local test account
-              </a>
-            )}
-
             {/* 服務條款連結 */}
             <div className="text-sm text-text-dark text-center">
               <span>{t("login_dialog_terms_prefix")}</span>
@@ -233,15 +219,6 @@ export const LoginDialog = ({
                   {t("login_dialog_google_button_text")}
                 </span>
               </Button>
-
-              {showLocalTestLogin && (
-                <a
-                  href={localTestLoginUrl}
-                  className="-mt-5 text-center text-sm text-text-dark underline underline-offset-2 hover:text-logo-cyan"
-                >
-                  Use local test account
-                </a>
-              )}
             </div>
 
             {/* 服務條款連結 */}
