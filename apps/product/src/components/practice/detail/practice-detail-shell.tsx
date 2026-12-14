@@ -46,6 +46,7 @@ import {
 } from "lucide-react";
 import type React from "react";
 import { useCallback, useEffect, useRef, useState, useTransition } from "react";
+import { createPortal } from "react-dom";
 import { CheckInRecordCard, CheckInStack } from "@/components/check-in";
 import { CheckInList } from "@/components/check-in/display";
 import {
@@ -133,6 +134,7 @@ interface IBrowseActivityData {
 }
 
 interface IPracticeDetailShellProps {
+  headerActionsContainer?: HTMLElement | null;
   practice: IPracticeDetailViewModel;
   practiceId: string;
   isOwner: boolean;
@@ -272,6 +274,7 @@ function PracticeResourceListCard({ startDate, resource }: IPracticeResourceList
 }
 
 export function PracticeDetailShell({
+  headerActionsContainer,
   practice,
   practiceId,
   isOwner,
@@ -312,6 +315,7 @@ export function PracticeDetailShell({
   browseActivity,
 }: IPracticeDetailShellProps) {
   const t = useTranslations("practice");
+  const checkInT = useTranslations("check_in");
   const cohortT = useTranslations("cohort");
   const router = useRouter();
   const pathname = usePathname();
@@ -533,6 +537,141 @@ export function PracticeDetailShell({
     }
   };
 
+  const practiceActions = (
+    <div ref={practiceMenuRef} className="relative">
+      {!readOnly && (
+        <Button
+          type="button"
+          size="icon"
+          variant="ghost"
+          aria-label={checkInT("more_options")}
+          aria-expanded={practiceMenuOpen}
+          onClick={() => setPracticeMenuOpen((value) => !value)}
+          className={cn("size-11", practiceMenuOpen ? "bg-[#E4EAE9]" : "hover:bg-[#E4EAE9]")}
+        >
+          <MoreHorizontal className="size-5" />
+        </Button>
+      )}
+
+      {!readOnly && practiceMenuOpen && isOwner && (
+        <div className="absolute right-0 top-full mt-1 bg-white rounded-2xl shadow-lg border border-[#E4EAE9] py-2 z-20 min-w-[140px]">
+          <Button
+            type="button"
+            variant="ghost"
+            onClick={() => {
+              setPracticeMenuOpen(false);
+              onEditPractice();
+            }}
+            className="w-full h-auto justify-start rounded-none gap-3 px-4 py-3 text-sm text-[#295E5C] hover:bg-[#F0F9F8] transition-colors cursor-pointer"
+          >
+            <Pencil className="size-[18px] shrink-0" />
+            <span>{t("action_edit")}</span>
+          </Button>
+          {!practice.isCopyRestricted && !practice.isCohortPractice && !practice.isChallenge && (
+            <Button
+              type="button"
+              variant="ghost"
+              onClick={async () => {
+                setPracticeMenuOpen(false);
+                try {
+                  setIsCopying(true);
+                  const { id } = await copyPractice(practiceId);
+                  router.push(`/practices/copy-success?practiceId=${id}`);
+                } catch {
+                  toast.error(t("copy_failed"));
+                } finally {
+                  setIsCopying(false);
+                }
+              }}
+              disabled={isCopying}
+              className="w-full h-auto justify-start rounded-none gap-3 px-4 py-3 text-sm text-[#295E5C] hover:bg-[#F0F9F8] transition-colors cursor-pointer"
+            >
+              <Copy className="size-[18px] shrink-0" />
+              <span>{t("action_copy")}</span>
+            </Button>
+          )}
+          <Button
+            type="button"
+            variant="ghost"
+            onClick={() => {
+              setPracticeMenuOpen(false);
+              onArchivePractice();
+            }}
+            className="w-full h-auto justify-start rounded-none gap-3 px-4 py-3 text-sm text-[#295E5C] hover:bg-[#F0F9F8] transition-colors cursor-pointer"
+          >
+            <Archive className="size-[18px] shrink-0" />
+            <span>{t("action_archive")}</span>
+          </Button>
+          <Button
+            type="button"
+            variant="ghost"
+            onClick={openBrowseActivity}
+            className="w-full h-auto justify-start rounded-none gap-3 px-4 py-3 text-sm text-[#295E5C] hover:bg-[#F0F9F8] transition-colors cursor-pointer"
+          >
+            <ChartColumnIncreasingSvg className="size-[18px] shrink-0" />
+            <span>{t("action_browse_activity")}</span>
+          </Button>
+          <Button
+            type="button"
+            variant="ghost"
+            onClick={() => {
+              setPracticeMenuOpen(false);
+              // 確認框由 onDeletePractice（頁面的 useDeletePracticeDialog）負責，這裡不再自帶一層（daodao#369）
+              onDeletePractice();
+            }}
+            className="w-full h-auto justify-start rounded-none gap-3 px-4 py-3 text-sm text-red-500 hover:bg-red-50 transition-colors cursor-pointer"
+          >
+            <Trash2 className="size-[18px] shrink-0" />
+            <span>{t("action_delete")}</span>
+          </Button>
+        </div>
+      )}
+
+      {!readOnly && practiceMenuOpen && !isOwner && (
+        <div className="absolute right-0 top-full mt-1 bg-white rounded-2xl shadow-lg border border-[#E4EAE9] py-2 z-20 min-w-[140px]">
+          <Button
+            type="button"
+            variant="ghost"
+            onClick={() => {
+              setPracticeMenuOpen(false);
+              window.open("https://tally.so/r/BzGQy4", "_blank");
+            }}
+            className="w-full h-auto justify-start rounded-none gap-3 px-4 py-3 text-sm text-[#295E5C] hover:bg-[#F0F9F8] transition-colors cursor-pointer"
+          >
+            <FlagOutlineSvg className="size-5 shrink-0" />
+            <span>{t("action_report")}</span>
+          </Button>
+          <Button
+            type="button"
+            variant="ghost"
+            onClick={() => {
+              setPracticeMenuOpen(false);
+              void handleToggleFollowPractice();
+            }}
+            className={cn(
+              "w-full h-auto justify-start rounded-none gap-3 px-4 py-3 text-sm transition-colors cursor-pointer",
+              isFollowingPractice
+                ? "text-logo-cyan hover:bg-[#E8FAF9]"
+                : "text-[#295E5C] hover:bg-[#F0F9F8]"
+            )}
+          >
+            <TelescopeSvg className="size-5 shrink-0" />
+            <span>{isFollowingPractice ? t("action_unfollow") : t("action_follow")}</span>
+          </Button>
+          <Button
+            type="button"
+            variant="ghost"
+            onClick={openBrowseActivity}
+            className="w-full h-auto justify-start rounded-none gap-3 px-4 py-3 text-sm text-[#295E5C] hover:bg-[#F0F9F8] transition-colors cursor-pointer"
+          >
+            <ChartColumnIncreasingSvg className="size-5 shrink-0" />
+            <span>{t("action_browse_activity")}</span>
+          </Button>
+        </div>
+      )}
+    </div>
+  );
+
   return (
     <div className="flex-1 w-full max-w-[1600px] mx-auto px-4 md:px-8 lg:px-[72px] pb-24">
       <div className="grid grid-cols-1 lg:mx-auto lg:w-full lg:max-w-5xl lg:grid-cols-[minmax(300px,400px)_minmax(0,1fr)] lg:items-start lg:gap-6">
@@ -546,141 +685,9 @@ export function PracticeDetailShell({
               <div />
             )}
 
-            <div ref={practiceMenuRef} className="relative">
-              {!readOnly && (
-                <Button
-                  type="button"
-                  size="icon"
-                  variant="ghost"
-                  onClick={() => setPracticeMenuOpen((value) => !value)}
-                  className={cn(
-                    "h-8 w-8",
-                    practiceMenuOpen ? "bg-[#E4EAE9]" : "hover:bg-[#E4EAE9]"
-                  )}
-                >
-                  <MoreHorizontal className="size-5" />
-                </Button>
-              )}
-
-              {!readOnly && practiceMenuOpen && isOwner && (
-                <div className="absolute right-0 top-full mt-1 bg-white rounded-2xl shadow-lg border border-[#E4EAE9] py-2 z-20 min-w-[140px]">
-                  <Button
-                    type="button"
-                    variant="ghost"
-                    onClick={() => {
-                      setPracticeMenuOpen(false);
-                      onEditPractice();
-                    }}
-                    className="w-full h-auto justify-start rounded-none gap-3 px-4 py-3 text-sm text-[#295E5C] hover:bg-[#F0F9F8] transition-colors cursor-pointer"
-                  >
-                    <Pencil className="size-[18px] shrink-0" />
-                    <span>{t("action_edit")}</span>
-                  </Button>
-                  {!practice.isCopyRestricted &&
-                    !practice.isCohortPractice &&
-                    !practice.isChallenge && (
-                      <Button
-                        type="button"
-                        variant="ghost"
-                        onClick={async () => {
-                          setPracticeMenuOpen(false);
-                          try {
-                            setIsCopying(true);
-                            const { id } = await copyPractice(practiceId);
-                            router.push(`/practices/copy-success?practiceId=${id}`);
-                          } catch {
-                            toast.error(t("copy_failed"));
-                          } finally {
-                            setIsCopying(false);
-                          }
-                        }}
-                        disabled={isCopying}
-                        className="w-full h-auto justify-start rounded-none gap-3 px-4 py-3 text-sm text-[#295E5C] hover:bg-[#F0F9F8] transition-colors cursor-pointer"
-                      >
-                        <Copy className="size-[18px] shrink-0" />
-                        <span>{t("action_copy")}</span>
-                      </Button>
-                    )}
-                  <Button
-                    type="button"
-                    variant="ghost"
-                    onClick={() => {
-                      setPracticeMenuOpen(false);
-                      onArchivePractice();
-                    }}
-                    className="w-full h-auto justify-start rounded-none gap-3 px-4 py-3 text-sm text-[#295E5C] hover:bg-[#F0F9F8] transition-colors cursor-pointer"
-                  >
-                    <Archive className="size-[18px] shrink-0" />
-                    <span>{t("action_archive")}</span>
-                  </Button>
-                  <Button
-                    type="button"
-                    variant="ghost"
-                    onClick={openBrowseActivity}
-                    className="w-full h-auto justify-start rounded-none gap-3 px-4 py-3 text-sm text-[#295E5C] hover:bg-[#F0F9F8] transition-colors cursor-pointer"
-                  >
-                    <ChartColumnIncreasingSvg className="size-[18px] shrink-0" />
-                    <span>{t("action_browse_activity")}</span>
-                  </Button>
-                  <Button
-                    type="button"
-                    variant="ghost"
-                    onClick={() => {
-                      setPracticeMenuOpen(false);
-                      // 確認框由 onDeletePractice（頁面的 useDeletePracticeDialog）負責，這裡不再自帶一層（daodao#369）
-                      onDeletePractice();
-                    }}
-                    className="w-full h-auto justify-start rounded-none gap-3 px-4 py-3 text-sm text-red-500 hover:bg-red-50 transition-colors cursor-pointer"
-                  >
-                    <Trash2 className="size-[18px] shrink-0" />
-                    <span>{t("action_delete")}</span>
-                  </Button>
-                </div>
-              )}
-
-              {!readOnly && practiceMenuOpen && !isOwner && (
-                <div className="absolute right-0 top-full mt-1 bg-white rounded-2xl shadow-lg border border-[#E4EAE9] py-2 z-20 min-w-[140px]">
-                  <Button
-                    type="button"
-                    variant="ghost"
-                    onClick={() => {
-                      setPracticeMenuOpen(false);
-                      window.open("https://tally.so/r/BzGQy4", "_blank");
-                    }}
-                    className="w-full h-auto justify-start rounded-none gap-3 px-4 py-3 text-sm text-[#295E5C] hover:bg-[#F0F9F8] transition-colors cursor-pointer"
-                  >
-                    <FlagOutlineSvg className="size-5 shrink-0" />
-                    <span>{t("action_report")}</span>
-                  </Button>
-                  <Button
-                    type="button"
-                    variant="ghost"
-                    onClick={() => {
-                      setPracticeMenuOpen(false);
-                      void handleToggleFollowPractice();
-                    }}
-                    className={cn(
-                      "w-full h-auto justify-start rounded-none gap-3 px-4 py-3 text-sm transition-colors cursor-pointer",
-                      isFollowingPractice
-                        ? "text-logo-cyan hover:bg-[#E8FAF9]"
-                        : "text-[#295E5C] hover:bg-[#F0F9F8]"
-                    )}
-                  >
-                    <TelescopeSvg className="size-5 shrink-0" />
-                    <span>{isFollowingPractice ? t("action_unfollow") : t("action_follow")}</span>
-                  </Button>
-                  <Button
-                    type="button"
-                    variant="ghost"
-                    onClick={openBrowseActivity}
-                    className="w-full h-auto justify-start rounded-none gap-3 px-4 py-3 text-sm text-[#295E5C] hover:bg-[#F0F9F8] transition-colors cursor-pointer"
-                  >
-                    <ChartColumnIncreasingSvg className="size-5 shrink-0" />
-                    <span>{t("action_browse_activity")}</span>
-                  </Button>
-                </div>
-              )}
-            </div>
+            {headerActionsContainer
+              ? createPortal(practiceActions, headerActionsContainer)
+              : practiceActions}
           </div>
 
           <PracticeDetailTitle
