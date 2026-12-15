@@ -738,9 +738,12 @@ function CohortSetupPanel({
       className="scroll-mt-24 rounded-[20px] border border-[#B9DCD8] bg-[#F7FCFB] p-6"
     >
       <div className="mb-4 flex items-center justify-between gap-4">
-        <h4 className="text-[15px] font-semibold">
-          {mode === "create" ? t("cohort_create_title") : t("cohort_setup_title")}
-        </h4>
+        <div className="flex flex-wrap items-center gap-2">
+          <h4 className="text-[15px] font-semibold">
+            {mode === "create" ? t("cohort_create_title") : t("cohort_setup_title")}
+          </h4>
+          {cohort && <CohortStatusBadge cohort={cohort} showPublicationStatus />}
+        </div>
         <Button
           type="button"
           variant="ghost"
