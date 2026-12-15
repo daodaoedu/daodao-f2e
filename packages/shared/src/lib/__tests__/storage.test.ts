@@ -3,6 +3,7 @@ import { getStorage, getStorageKey, getStorageScopes, StorageEnum } from "../sto
 
 const expectedStorageKeys: Record<keyof typeof StorageEnum, string> = {
   LighthouseDashboardReturn: "_lighthousedashboardreturn",
+  ProfileTheme: "_profiletheme",
   Quiz: "_quiz",
   UserInfo: "_userinfo",
   Whitelist: "_whitelist",
