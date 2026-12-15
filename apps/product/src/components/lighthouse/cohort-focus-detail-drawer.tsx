@@ -39,6 +39,8 @@ export type CohortFocusDetailTarget = {
   practiceTitle: string;
   /** 後端決定的預設留言目標（FR-004）；null＝對實踐留言 */
   defaultCheckinId: number | null;
+  selectedCommentId?: number;
+  summary?: string;
 };
 
 interface CohortFocusDetailDrawerProps {
@@ -50,6 +52,7 @@ interface CohortFocusDetailDrawerProps {
   readOnly?: boolean;
   onClose: () => void;
   onCompose: (target: ICohortComposeTarget) => void;
+  allowReplies?: boolean;
 }
 
 /** FR-006／007／009／014：參與者 × 實踐的完整打卡與留言紀錄、單筆打卡選取 */
@@ -61,6 +64,7 @@ export function CohortFocusDetailDrawer({
   readOnly = false,
   onClose,
   onCompose,
+  allowReplies,
 }: CohortFocusDetailDrawerProps) {
   const t = useTranslations("lighthouse");
   const checkins = useLighthouseParticipantCheckinPages(
@@ -123,6 +127,7 @@ export function CohortFocusDetailDrawer({
 
   const renderComment = (item: LighthouseMessage, isReply = false) => {
     const isCoach = item.authorRole === "coach";
+    const isSelected = item.commentId !== null && item.commentId === target?.selectedCommentId;
     return (
       <article
         key={item.id}
@@ -143,6 +148,37 @@ export function CohortFocusDetailDrawer({
         <p className="mt-1 whitespace-pre-wrap break-words text-sm leading-6 text-[#0D3036]">
           {item.body}
         </p>
+        {isSelected && <p className="mt-2 text-xs font-medium">{t("activity_selected_comment")}</p>}
+        {allowReplies &&
+          !readOnly &&
+          target &&
+          item.commentId !== null &&
+          item.targetAvailable &&
+          item.visibility && (
+            <Button
+              type="button"
+              variant="ghost"
+              size="sm"
+              className="mt-2 min-h-11 text-[#0D7773]"
+              onClick={() => {
+                if (!item.visibility || item.commentId === null) return;
+                onCompose({
+                  userId: target.userId,
+                  nickname: target.nickname,
+                  practiceId: target.practiceId,
+                  checkinId: item.checkinId,
+                  reply: {
+                    commentId: item.commentId,
+                    visibility: item.visibility,
+                    body: item.body,
+                  },
+                  onSent: () => void messagesQuery.mutate(),
+                });
+              }}
+            >
+              {isReply ? t("activity_reply_to_thread") : t("activity_reply")}
+            </Button>
+          )}
       </article>
     );
   };
@@ -235,6 +271,7 @@ export function CohortFocusDetailDrawer({
               </Link>
             )}
           </div>
+          {target?.summary && <p className="text-sm text-[#456B68]">{target.summary}</p>}
         </SheetHeader>
 
         <section

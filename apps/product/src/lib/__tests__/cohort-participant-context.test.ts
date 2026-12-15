@@ -1,5 +1,8 @@
 import { describe, expect, it } from "vitest";
-import { parseCohortParticipantRefs } from "../cohort-participant-context";
+import {
+  dashboardParticipantContext,
+  parseCohortParticipantRefs,
+} from "../cohort-participant-context";
 
 describe("participant navigation references", () => {
   it("preserves roster order and participant/practice pairing", () => {
@@ -22,5 +25,21 @@ describe("participant navigation references", () => {
     " 2:40",
   ])("rejects invalid contexts rather than shifting the selected participant: %s", (value) => {
     expect(parseCohortParticipantRefs(value)).toEqual([]);
+  });
+});
+
+describe("dashboard practice links", () => {
+  const rows = [
+    { userId: 2, practiceId: 40, practiceTitle: "Reading" },
+    { userId: 5, practiceId: 21, practiceTitle: "Reading" },
+    { userId: 2, practiceId: 41, practiceTitle: "Reading" },
+    { userId: 5, practiceId: 22, practiceTitle: "Reading" },
+  ];
+  it.each(rows)("keeps the selected pair $userId:$practiceId in a valid roster", (row) => {
+    const { members, memberIndex } = dashboardParticipantContext(rows, row);
+    const decoded = parseCohortParticipantRefs(members);
+    expect(decoded).toHaveLength(2);
+    expect(decoded[memberIndex]).toEqual({ userId: row.userId, practiceId: row.practiceId });
+    expect(decoded.map((item) => item.userId)).toEqual([2, 5]);
   });
 });

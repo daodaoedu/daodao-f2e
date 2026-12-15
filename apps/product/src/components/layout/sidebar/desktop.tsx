@@ -1,30 +1,29 @@
 "use client";
 
-import { ArrowLeftOutlineSvg, ArrowRightOutlineSvg, VerticalFullSvg } from "@daodao/assets";
-import favicon256Png from "@daodao/assets/images/brand/favicon256.png";
+import { ArrowLeftOutlineSvg, ArrowRightOutlineSvg } from "@daodao/assets";
 import { useTranslations } from "@daodao/i18n";
 import { usePathname } from "@daodao/i18n/navigation";
 import { Button } from "@daodao/ui/components/button";
 import { CustomLink } from "@daodao/ui/components/custom-link";
-import { Image } from "@daodao/ui/components/image";
 import { cn } from "@daodao/ui/lib/utils";
-import { useEffect, useRef } from "react";
+import { useEffect } from "react";
 import { NotificationBell } from "@/components/notifications/notification-bell";
-import { useLighthouseNavEntry } from "@/hooks/use-lighthouse-nav-entry";
 import { AccountMenu } from "./account-menu";
 import { BreathingDot } from "./breathing-dot";
 import { ChatUnreadBadge } from "./chat-unread-badge";
 import { menuItems } from "./constant";
+import { LighthouseShortcut } from "./lighthouse-shortcut";
+import { DaoDaoIslandMark, PersonalHomeShortcut } from "./personal-home-shortcut";
 import type { DesktopSidebarState, SidebarProps } from "./type";
 
 export const DesktopSidebar = ({
   identifier,
+  lighthouseHref,
   isCollapsed,
   onToggleSidebar,
 }: SidebarProps & DesktopSidebarState) => {
   const pathname = usePathname();
   const t = useTranslations("app_product");
-  const lighthouseHref = useLighthouseNavEntry();
 
   // 讓版面跟著收合：layout 的 md:pl-[144px] 是固定值，需要貼齊導覽列的頁面（聊天室）讀這個屬性（daodao#555）
   useEffect(() => {
@@ -62,37 +61,28 @@ export const DesktopSidebar = ({
         )}
       </Button>
 
-      {/* Logo */}
-      <div className="relative mb-2">
-        <CustomLink href="/" aria-label={t("back_to_website")}>
+      <div className="mb-4">
+        {lighthouseHref ? (
           <div
-            className={cn(
-              "flex justify-center transition-all duration-300",
-              isCollapsed && "opacity-0 scale-50 pointer-events-none absolute inset-0"
-            )}
+            className={cn("flex flex-col gap-2", isCollapsed ? "items-center" : "items-start px-4")}
           >
-            <VerticalFullSvg className="size-16" />
+            <DaoDaoIslandMark size={isCollapsed ? 32 : 48} alt="DaoDao" />
+            <div className={cn("flex items-center justify-center", !isCollapsed && "gap-1")}>
+              <PersonalHomeShortcut className="size-8" showWorkspaceIcon />
+              <LighthouseShortcut href={lighthouseHref} className="size-8" />
+            </div>
           </div>
-          <div
-            className={cn(
-              "flex justify-center transition-all duration-300",
-              !isCollapsed && "opacity-0 scale-150 pointer-events-none absolute inset-0"
-            )}
-          >
-            <Image src={favicon256Png.src} alt="daodao logo" width={40} height={40} />
+        ) : (
+          <div className={cn("flex items-center", isCollapsed ? "justify-center" : "px-4")}>
+            <PersonalHomeShortcut className="size-8" />
           </div>
-        </CustomLink>
+        )}
       </div>
 
       {/* Nav items */}
       <ul className="flex flex-col gap-[10px] flex-1">
         {menuItems.map((item) => {
-          const href = item.requiresLighthouseAccess
-            ? lighthouseHref
-            : typeof item.href === "function"
-              ? item.href(identifier)
-              : item.href;
-          if (!href) return null;
+          if (lighthouseHref && item.href === "/") return null;
           const isActive = item.isMatch(pathname, identifier);
           const Icon = isActive ? item.activeIcon : item.icon;
           const label = t(item.labelKey);
@@ -101,7 +91,7 @@ export const DesktopSidebar = ({
           return (
             <li key={item.labelKey}>
               <CustomLink
-                href={href}
+                href={typeof item.href === "function" ? item.href(identifier) : item.href}
                 className={cn(
                   "flex items-center gap-2 px-4 py-[9px] text-text-dark cursor-pointer transition-all duration-200",
                   isCollapsed && "justify-center px-0"

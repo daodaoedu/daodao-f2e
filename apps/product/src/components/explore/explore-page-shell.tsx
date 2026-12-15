@@ -9,6 +9,8 @@ import { useLayoutGuest } from "@/components/layout/session-hint";
 interface ExplorePageShellProps {
   title: string;
   subtitle: string;
+  back?: { href: string; label: string };
+  actions?: ReactNode;
   /** 訪客登入後要回到的頁面 */
   guestRedirect: string;
   children: ReactNode;
@@ -21,6 +23,8 @@ interface ExplorePageShellProps {
 export function ExplorePageShell({
   title,
   subtitle,
+  back,
+  actions,
   guestRedirect,
   children,
 }: ExplorePageShellProps) {
@@ -31,7 +35,9 @@ export function ExplorePageShell({
     <ListPageShell
       title={title}
       subtitle={subtitle}
-      icon={<Flag className="size-6 shrink-0 text-logo-cyan" aria-hidden="true" />}
+      back={back}
+      actions={actions}
+      icon={back ? null : <Flag className="size-6 shrink-0 text-logo-cyan" aria-hidden="true" />}
       topBar={showGuestHeader ? <ExploreGuestHeader redirect={guestRedirect} /> : undefined}
       clearMobileNav={!showGuestHeader}
     >
