@@ -8,6 +8,7 @@ import {
   useUserMutations,
 } from "@daodao/api";
 import { useLocale, useTranslations } from "@daodao/i18n";
+import { useRouter } from "@daodao/i18n/navigation";
 import { Button } from "@daodao/ui/components/button";
 import { Form } from "@daodao/ui/components/form";
 import { toast } from "@daodao/ui/components/sonner";
@@ -21,10 +22,12 @@ import { AvatarUploadSection } from "./avatar-upload-section";
 import { BasicInfoSection } from "./basic-info-section";
 import { IntroductionSection } from "./introduction-section";
 import { PrivacySection } from "./privacy-section";
+import { buildPublicInfoUpdate } from "./profile-update";
 import { createPublicInfoFormSchema, type PublicInfoFormValues } from "./schema";
 import { SocialLinksSection } from "./social-links-section";
 
 export const PublicInfoForm = () => {
+  const router = useRouter();
   const locale = useLocale();
   const t = useTranslations("app_product");
   const { errorMessage: serverErrorMessage, fieldMessage: serverFieldMessage } =
@@ -131,6 +134,9 @@ export const PublicInfoForm = () => {
       // 刷新用戶資料
       await mutate(["/api/v1/users/me"] as const);
       globalMutate("/api/v1/users/settings-summary");
+      // The public profile is server-rendered. Back navigation can reuse its
+      // previous route payload even after the /me SWR cache has been updated.
+      router.refresh();
 
       // 成功
       toast.success(t("public_info_updated"));
@@ -196,23 +202,11 @@ export const PublicInfoForm = () => {
 
   const handleSubmit = (values: PublicInfoFormValues) => {
     const currentUser = userData?.data;
-    const updateData: UpdateUserFormDataRequest = {
-      name: values.name,
-      location: values.location || undefined,
-      personalSlogan: values.personalSlogan,
-      selfIntroduction: values.selfIntroduction || undefined,
-      hideConnectionsCount: values.hideConnectionsCount ?? false,
-      // 使用空字串清空社群連結
-      contactList: {
-        x: values.x,
-        instagram: values.instagram,
-        linkedin: values.linkedin,
-        github: values.github,
-        website: values.personalUrl,
-        threads: values.threads,
-      },
-    };
+    const updateData = buildPublicInfoUpdate(values, currentUser?.selfIntroduction);
 
+    if (form.getFieldState("hideConnectionsCount").isDirty) {
+      updateData.hideConnectionsCount = values.hideConnectionsCount;
+    }
     if (supportsContactEmail && form.getFieldState("contactEmail").isDirty) {
       updateData.contactEmail = values.contactEmail;
     }

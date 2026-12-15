@@ -19,6 +19,8 @@ import type { components, paths } from "../types";
 export interface UserProfileData {
   id: string;
   name: string | null;
+  headline?: string | null;
+  educationStage?: string | null;
   professionalTitle?: string | null;
   publicEmailStatus?: "private" | "empty" | "available";
   publicEmail?: string | null;
@@ -188,20 +190,46 @@ export const getUserProfileByIdentifier = async (
     throw new Error(errorData?.error?.message ?? "Failed to fetch user profile");
   }
   const result: UserProfileResponse = await response.json();
+  // Copy only public fields. A legacy response may also contain the account email
+  // and owner-only settings, even when the contact address is public.
   const { data } = result;
-  // Older responses could include the account email without explicit consent.
   const available =
     data.publicEmailStatus === "available" &&
     z.string().max(255).email().safeParse(data.publicEmail).success;
-  if (!available) {
-    data.publicEmailStatus =
-      data.publicEmailStatus === "empty" && data.publicEmail === null ? "empty" : "private";
-    data.publicEmail = null;
-  }
-  if (data.contactList) {
-    const { instagram, threads, x, linkedin, website, github } = data.contactList;
-    data.contactList = { instagram, threads, x, linkedin, website, github };
-  }
+  const empty = data.publicEmailStatus === "empty" && data.publicEmail === null;
+  const links = data.contactList;
+  result.data = {
+    id: data.id,
+    name: data.name,
+    professionalTitle: data.professionalTitle,
+    headline: data.headline,
+    educationStage: data.educationStage,
+    photoURL: data.photoURL,
+    customId: data.customId,
+    location: data.location,
+    locationNameZh: data.locationNameZh,
+    locationNameEn: data.locationNameEn,
+    selfIntroduction: data.selfIntroduction,
+    personalSlogan: data.personalSlogan,
+    latestQuizResult: data.latestQuizResult,
+    connectionsCount: data.hideConnectionsCount ? null : data.connectionsCount,
+    followersCount: data.followersCount,
+    recentPracticeCount: data.recentPracticeCount,
+    commonCirclesCount: data.commonCirclesCount,
+    hideConnectionsCount: data.hideConnectionsCount,
+    publicEmailStatus: available ? "available" : empty ? "empty" : "private",
+    publicEmail: available ? data.publicEmail : null,
+    contactList: links
+      ? {
+          instagram: links.instagram,
+          threads: links.threads,
+          x: links.x,
+          linkedin: links.linkedin,
+          website: links.website,
+          github: links.github,
+        }
+      : null,
+  };
   return result;
 };
 

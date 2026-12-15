@@ -5,7 +5,7 @@ import deepExplorerJson from "@daodao/assets/images/quiz/deep-explorer-1.json";
 import liquidIntegratorJson from "@daodao/assets/images/quiz/liquid-integrator-1.json";
 import orderBuilderJson from "@daodao/assets/images/quiz/order-builder-1.json";
 import { ChevronRight, RefreshCw } from "@tamagui/lucide-icons";
-import { useRouter } from "expo-router";
+import { useFocusEffect, useRouter } from "expo-router";
 import LottieView, { type AnimationObject } from "lottie-react-native";
 import { useCallback, useRef, useState } from "react";
 import {
@@ -70,6 +70,18 @@ export default function ProfileScreen() {
     { revalidateOnFocus: false }
   );
   const profile = profileResponse?.data;
+
+  // SWR loads on mount. Returning from settings only refreshes /me, so refresh
+  // the separate public profile when this tab regains navigation focus.
+  const hasFocused = useRef(false);
+  useFocusEffect(
+    useCallback(() => {
+      if (hasFocused.current) {
+        void mutateProfile();
+      }
+      hasFocused.current = true;
+    }, [mutateProfile])
+  );
 
   // ── 學習類型 ──
   const resultType = user?.latestQuizResult?.resultType?.toUpperCase() ?? null;
@@ -252,7 +264,7 @@ export default function ProfileScreen() {
                   personalSlogan={profile?.personalSlogan ?? user?.personalSlogan}
                   contactList={profile?.contactList ?? user?.contactList}
                   professionalTitle={profile?.professionalTitle ?? user?.professionalTitle}
-                  publicEmail={profile?.publicEmail}
+                  publicEmail={user?.isEmailPublic === false ? null : profile?.publicEmail}
                   connectionsCount={profile?.connectionsCount ?? undefined}
                   followersCount={profile?.followersCount}
                   hideConnectionsCount={profile?.hideConnectionsCount}

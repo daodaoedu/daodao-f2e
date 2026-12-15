@@ -896,6 +896,8 @@
     "showEmailTitle": "公開我的電子郵件",
     "professionalTitle": "專業稱謂",
     "professionalTitlePlaceholder": "例如「職涯諮詢師」",
+    "xInvalid": "請輸入以 http:// 或 https:// 開頭的有效 X 網址，最多 2,048 個字元。",
+    "contactEmailInvalid": "請輸入有效的電子郵件地址，最多 255 個字元。",
     "contactEmail": "聯絡信箱",
     "contactEmailDescription": "選填。清空並儲存即可移除聯絡信箱。",
     "contactEmailUnavailable": "聯絡信箱設定目前無法使用。",

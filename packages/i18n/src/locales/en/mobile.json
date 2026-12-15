@@ -896,6 +896,8 @@
     "showEmailTitle": "Show my email publicly",
     "professionalTitle": "Professional title",
     "professionalTitlePlaceholder": "e.g. Career counselor",
+    "xInvalid": "Enter an X URL starting with http:// or https://, up to 2,048 characters.",
+    "contactEmailInvalid": "Enter a valid email address of up to 255 characters.",
     "contactEmail": "Contact email",
     "contactEmailDescription": "Optional. Clear this field and save to remove your contact email.",
     "contactEmailUnavailable": "Contact email settings are currently unavailable.",

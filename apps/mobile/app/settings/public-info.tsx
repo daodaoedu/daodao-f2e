@@ -11,6 +11,7 @@ import { colors } from "@/generated/design-tokens";
 import { useCurrentUser } from "@/hooks/useCurrentUser";
 import { useMobileTranslation } from "@/i18n";
 import { extractApiErrorMessage } from "@/utils/api-error";
+import { isPrivacyOnlyEdit, prepareContactUpdate } from "@/utils/public-info-privacy";
 
 type LocationOptionType = {
   value: string;
@@ -22,7 +23,9 @@ type PublicInfoFieldErrorKey =
   | "customId"
   | "location"
   | "personalSlogan"
-  | "selfIntroduction";
+  | "selfIntroduction"
+  | "contactEmail"
+  | "x";
 
 type PublicInfoFieldErrors = Partial<Record<PublicInfoFieldErrorKey, string>>;
 
@@ -57,6 +60,8 @@ function mapFieldErrors(error: unknown): PublicInfoFieldErrors {
     location: "location",
     personalSlogan: "personalSlogan",
     selfIntroduction: "selfIntroduction",
+    "contactList.x": "x",
+    contactEmail: "contactEmail",
   };
 
   return getErrorDetails(error).reduce<PublicInfoFieldErrors>((acc, detail) => {
@@ -363,30 +368,31 @@ export default function PublicInfoSettingsScreen() {
   };
 
   const handleSave = async () => {
-    const onlyContactOrPrivacyChanged =
-      !selectedPhotoFile &&
-      changedFields.length > 0 &&
-      changedFields.every(
-        (field) =>
-          field === "hideConnectionsCount" || field === "isEmailPublic" || field === "contactEmail"
-      );
-    setFieldErrors({});
-    if (!onlyContactOrPrivacyChanged && !name.trim()) {
-      setFieldErrors({ name: t("nameRequired") });
-      Alert.alert(t("errorTitle"), t("nameRequired"));
+    const onlyContactOrPrivacyChanged = isPrivacyOnlyEdit(
+      changedFields,
+      Boolean(selectedPhotoFile)
+    );
+    const { privacyUpdate, contactList, errors } = prepareContactUpdate(
+      currentSnapshot,
+      changedFields,
+      supportsContactEmail,
+      {
+        x: t("xInvalid"),
+        contactEmail: t("contactEmailInvalid"),
+      }
+    );
+    const validationErrors: PublicInfoFieldErrors = { ...errors };
+    if (!onlyContactOrPrivacyChanged && !name.trim()) validationErrors.name = t("nameRequired");
+    setFieldErrors(validationErrors);
+    const firstError = Object.values(validationErrors)[0];
+    if (firstError) {
+      Alert.alert(t("errorTitle"), firstError);
       return;
     }
     setIsSubmitting(true);
     try {
       const currentCustomId =
         ((user as unknown as Record<string, unknown>)?.customId as string) || "";
-      const privacyUpdate = {
-        ...(changedFields.includes("hideConnectionsCount") ? { hideConnectionsCount } : {}),
-        ...(changedFields.includes("isEmailPublic") ? { isEmailPublic } : {}),
-        ...(supportsContactEmail && changedFields.includes("contactEmail")
-          ? { contactEmail: contactEmail.trim() }
-          : {}),
-      };
       const response = await updateCurrentUserWithFormData(
         onlyContactOrPrivacyChanged
           ? privacyUpdate
@@ -400,7 +406,7 @@ export default function PublicInfoSettingsScreen() {
               ...(location ? { location } : {}),
               personalSlogan,
               ...(changedFields.includes("selfIntroduction") ? { selfIntroduction } : {}),
-              contactList: { x, instagram, linkedin, github, threads, website: personalUrl },
+              contactList,
             },
         selectedPhotoFile ?? undefined
       );
@@ -686,12 +692,20 @@ export default function PublicInfoSettingsScreen() {
                 </Text>
                 {[
                   { label: t("personalWebsite"), value: personalUrl, setter: setPersonalUrl },
-                  { label: "X", value: x, setter: setX },
+                  {
+                    label: "X",
+                    value: x,
+                    setter: (value: string) => {
+                      setX(value);
+                      clearFieldError("x");
+                    },
+                    error: fieldErrors.x,
+                  },
                   { label: "Instagram", value: instagram, setter: setInstagram },
                   { label: "LinkedIn", value: linkedin, setter: setLinkedin },
                   { label: "Github", value: github, setter: setGithub },
                   { label: "Threads", value: threads, setter: setThreads },
-                ].map(({ label, value, setter }) => (
+                ].map(({ label, value, setter, error }) => (
                   <YStack key={label} gap="$1">
                     <Text fontSize={13} fontWeight="500" color="$color" opacity={0.6}>
                       {label}
@@ -701,9 +715,16 @@ export default function PublicInfoSettingsScreen() {
                       value={value}
                       onChangeText={setter}
                       placeholder={label}
+                      accessibilityLabel={label}
+                      borderColor={error ? colors.semantic.error : undefined}
                       autoCapitalize="none"
                       autoCorrect={false}
                     />
+                    {error ? (
+                      <Text fontSize={12} color={colors.semantic.error} accessibilityRole="alert">
+                        {error}
+                      </Text>
+                    ) : null}
                   </YStack>
                 ))}
               </YStack>
@@ -723,13 +744,22 @@ export default function PublicInfoSettingsScreen() {
                 </Text>
                 <Input
                   value={contactEmail}
-                  onChangeText={setContactEmail}
+                  onChangeText={(value) => {
+                    setContactEmail(value);
+                    clearFieldError("contactEmail");
+                  }}
+                  borderColor={fieldErrors.contactEmail ? colors.semantic.error : undefined}
                   keyboardType="email-address"
                   autoCorrect={false}
                   autoCapitalize="none"
                   disabled={!supportsContactEmail || isSubmitting}
                   accessibilityLabel={t("contactEmail")}
                 />
+                {fieldErrors.contactEmail ? (
+                  <Text fontSize={12} color={colors.semantic.error} accessibilityRole="alert">
+                    {fieldErrors.contactEmail}
+                  </Text>
+                ) : null}
                 <Text fontSize={12} color="$color" opacity={0.8}>
                   {t(supportsContactEmail ? "contactEmailDescription" : "contactEmailUnavailable")}
                 </Text>

@@ -68,6 +68,14 @@ describe("updateCurrentUserWithFormData contact email", () => {
 });
 
 describe("public profile contact privacy", () => {
+  it("masks counts in a legacy response with hidden connections", async () => {
+    wrapFetch.mockResolvedValueOnce(
+      Response.json({ success: true, data: { hideConnectionsCount: true, connectionsCount: 42 } })
+    );
+    const { data } = await getUserProfileByIdentifier("example");
+    expect(data.connectionsCount).toBeNull();
+  });
+
   const address = "visible+work@example.test";
   it.each([
     [undefined, address, "private", null],
@@ -84,10 +92,19 @@ describe("public profile contact privacy", () => {
       Response.json({
         success: true,
         data: {
+          id: "example",
+          professionalTitle: "Career counsellor",
+          hideConnectionsCount: false,
+          connectionsCount: 12,
+          email: "account@example.test",
+          contactEmail: "owner@example.test",
+          isEmailPublic: true,
+          googleRegistrationEmail: "registration@example.test",
           publicEmailStatus,
           publicEmail,
           contactList: {
             x: "https://x.com/test",
+            email: "account@example.test",
             line: "old",
             discord: "old",
             facebook: "old",
@@ -96,6 +113,16 @@ describe("public profile contact privacy", () => {
       })
     );
     const { data } = await getUserProfileByIdentifier("example");
+    expect(data).toMatchObject({
+      id: "example",
+      professionalTitle: "Career counsellor",
+      hideConnectionsCount: false,
+      connectionsCount: 12,
+    });
+    expect(data).not.toHaveProperty("email");
+    expect(data).not.toHaveProperty("contactEmail");
+    expect(data).not.toHaveProperty("isEmailPublic");
+    expect(data).not.toHaveProperty("googleRegistrationEmail");
     expect(data.publicEmail).toBe(expected);
     expect(data.publicEmailStatus).toBe(status);
     expect(data.contactList).toEqual({ x: "https://x.com/test" });
