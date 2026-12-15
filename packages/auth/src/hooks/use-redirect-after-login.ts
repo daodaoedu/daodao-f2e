@@ -35,7 +35,9 @@ const hardNavigate = (url: string) => {
   window.location.href = url;
 };
 
-export const useRedirectAfterLogin = () => {
+export const useRedirectAfterLogin = (
+  resolveDestination: (destination: string) => string = (destination) => destination
+) => {
   const searchParams = useSearchParams();
   const handled = useRef(false);
 
@@ -55,7 +57,7 @@ export const useRedirectAfterLogin = () => {
       if (isNewUser) {
         hardNavigate(ONBOARDING_URL);
       } else {
-        hardNavigate(DEFAULT_REDIRECT_URL);
+        hardNavigate(resolveDestination(DEFAULT_REDIRECT_URL));
       }
       return;
     }
@@ -67,7 +69,7 @@ export const useRedirectAfterLogin = () => {
       if (isNewUser) {
         hardNavigate(ONBOARDING_URL);
       } else {
-        hardNavigate(DEFAULT_REDIRECT_URL);
+        hardNavigate(resolveDestination(DEFAULT_REDIRECT_URL));
       }
       return;
     }
@@ -78,7 +80,7 @@ export const useRedirectAfterLogin = () => {
       if (isNewUser) {
         hardNavigate(ONBOARDING_URL);
       } else {
-        hardNavigate(DEFAULT_REDIRECT_URL);
+        hardNavigate(resolveDestination(DEFAULT_REDIRECT_URL));
       }
       return;
     }
@@ -93,7 +95,7 @@ export const useRedirectAfterLogin = () => {
       const redirectUrl = getSafeLoginRedirect(state.redirectUrl);
       const isUnwantedLanding =
         redirectUrl.includes("/auth/error") || redirectUrl.includes("/settings");
-      hardNavigate(isUnwantedLanding ? DEFAULT_REDIRECT_URL : redirectUrl);
+      hardNavigate(resolveDestination(isUnwantedLanding ? DEFAULT_REDIRECT_URL : redirectUrl));
     }
-  }, [searchParams]);
+  }, [searchParams, resolveDestination]);
 };

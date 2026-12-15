@@ -8,6 +8,7 @@ import { Spinner } from "@daodao/ui/components/spinner";
 import { ArrowLeft } from "lucide-react";
 import { useParams } from "next/navigation";
 import { ActivityDetailView } from "@/components/activity/activity-detail-view";
+import { CopyLinkButton } from "@/components/copy-link-button";
 import { CohortErrorState } from "@/components/lighthouse/cohort-error-state";
 
 /**
@@ -64,5 +65,10 @@ export default function ActivityDetailPage() {
     );
   }
 
-  return <ActivityDetailView activity={activity} />;
+  return (
+    <ActivityDetailView
+      activity={activity}
+      headerActions={<CopyLinkButton href={`/activities/${cohortId}`} />}
+    />
+  );
 }

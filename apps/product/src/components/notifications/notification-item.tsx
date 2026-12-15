@@ -60,6 +60,7 @@ export interface INotificationData {
   buddyRequestId?: string;
   chatNotificationKind?: "mention" | "general";
   chatRoomName?: string;
+  workspaceLabel?: string;
 }
 
 export interface NotificationItemProps {
@@ -474,6 +475,11 @@ export function NotificationItem({
 
       {/* 文字區塊 */}
       <div className="flex-1 min-w-0 flex flex-col gap-1 text-text-dark">
+        {notification.workspaceLabel && (
+          <p className="mb-0.5 truncate text-[11px] font-medium text-[#456B68]">
+            {notification.workspaceLabel}
+          </p>
+        )}
         <NotificationText notification={notification} />
         <p className="text-sm leading-5 text-text-dark/60">{time}</p>
       </div>

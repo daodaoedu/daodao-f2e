@@ -3,6 +3,7 @@
 type StorageType = "localStorage" | "sessionStorage";
 
 export enum StorageEnum {
+  LighthouseDashboardReturn = "LighthouseDashboardReturn",
   ProfileTheme = "ProfileTheme",
   /** 用於存儲使用者做島島測試的 sessionStorage */
   Quiz = "Quiz",
@@ -44,6 +45,7 @@ export enum StorageEnum {
 }
 
 const mapStorageKeyToStorageType: Record<StorageEnum, StorageType> = {
+  LighthouseDashboardReturn: "sessionStorage",
   [StorageEnum.ProfileTheme]: "localStorage",
   Quiz: "sessionStorage",
   UserInfo: "localStorage",

@@ -18,7 +18,9 @@ export default function SpacesPage() {
   const { data, isLoading } = useMySpaces();
   const [createKind, setCreateKind] = useState<Exclude<SpaceCreateKind, "practice"> | null>(null);
 
-  const spaces = data?.data;
+  const spaces = (data?.data?.items ?? []).filter(
+    (space) => space.kind !== "challenge" || space.practiceCount > 0
+  );
 
   const handleCreateSelect = (kind: SpaceCreateKind) => {
     if (kind === "practice") {
@@ -31,7 +33,7 @@ export default function SpacesPage() {
   return (
     <ListPageShell
       title={t("page_title")}
-      subtitle={t("list_subtitle", { count: spaces?.total ?? 0 })}
+      subtitle={t("list_subtitle", { count: spaces.length })}
       icon={<SpacesOutlineSvg className="size-6 shrink-0 text-logo-cyan" aria-hidden="true" />}
     >
       {isLoading ? (
@@ -40,7 +42,7 @@ export default function SpacesPage() {
         </div>
       ) : (
         <ul className="m-0 flex list-none flex-col gap-2.5 p-0">
-          {spaces?.items.map((space) => (
+          {spaces.map((space) => (
             <SpaceCard key={space.id ?? space.kind} space={space} />
           ))}
         </ul>

@@ -1,6 +1,7 @@
 "use client";
 
 import { type LighthouseDashboardQuery, useLighthouseDashboard } from "@daodao/api";
+import { useAuth } from "@daodao/auth";
 import { useTranslations } from "@daodao/i18n";
 import { Button } from "@daodao/ui/components/button";
 import { DatePicker } from "@daodao/ui/components/date-picker";
@@ -9,6 +10,10 @@ import { cn } from "@daodao/ui/lib/utils";
 import { addDays, differenceInCalendarWeeks, format, parseISO, startOfWeek } from "date-fns";
 import { Activity, Flame, Info, Rocket, Users } from "lucide-react";
 import { useState } from "react";
+import {
+  readLighthouseDashboardFilters,
+  saveLighthouseDashboardFilters,
+} from "@/lib/lighthouse-dashboard-return";
 import { DEFAULT_ACTIVITY_TIMEZONE } from "./cohort-activity-badge";
 import { CohortErrorState } from "./cohort-error-state";
 import { CohortParticipantsTable } from "./cohort-participants-table";
@@ -26,9 +31,14 @@ const heatColor = (count: number, max: number): string =>
 /** FRD 3.3 儀表板：實踐 chip × 日期範圍驅動所有區塊；只呈現絕對數字（TP-AG-04） */
 export function CohortDashboard({ programId, cohortId }: CohortDashboardProps) {
   const t = useTranslations("lighthouse");
-  const [practiceGroup, setPracticeGroup] = useState<string | undefined>(undefined);
-  const [range, setRange] = useState<{ from?: string; to?: string }>({});
-  const [selectedHeatDate, setSelectedHeatDate] = useState<string | undefined>();
+  const { user } = useAuth();
+  const scope = { userId: user?.id ?? "", programId, cohortId };
+  const [restored] = useState(() => readLighthouseDashboardFilters(scope));
+  const [practiceGroup, setPracticeGroup] = useState<string | undefined>(restored?.practiceGroup);
+  const [range, setRange] = useState<{ from?: string; to?: string }>(restored?.range ?? {});
+  const [selectedHeatDate, setSelectedHeatDate] = useState<string | undefined>(
+    restored?.selectedHeatDate
+  );
   const filter: LighthouseDashboardQuery = { practiceGroup, ...range };
   const query = useLighthouseDashboard(programId, cohortId, filter);
   const data = query.data?.data;
@@ -364,6 +374,16 @@ export function CohortDashboard({ programId, cohortId }: CohortDashboardProps) {
         programId={programId}
         cohortId={cohortId}
         practices={data.practices}
+        restoredFilters={restored?.table}
+        onOpenPractice={(table) => {
+          if (user)
+            saveLighthouseDashboardFilters(scope, {
+              practiceGroup,
+              range,
+              selectedHeatDate,
+              table,
+            });
+        }}
         defaultRange={data.range}
         appliedRange={range}
         practiceGroup={practiceGroup}

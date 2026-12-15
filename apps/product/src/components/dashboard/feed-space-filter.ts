@@ -26,11 +26,6 @@ export const MAX_SPACE_FILTERS = 20;
 
 const SPACE_FILTER_PATTERN = /^(personal|challenge|cohort:[1-9][0-9]{0,18})$/;
 
-const FIXED_OPTIONS: SpaceFilterOption[] = [
-  { value: "personal", kind: "personal" },
-  { value: "challenge", kind: "challenge" },
-];
-
 export function parseSpaceFilterParams(values: string[]): SpaceFilterValue[] {
   const result: SpaceFilterValue[] = [];
   for (const value of values) {
@@ -42,16 +37,20 @@ export function parseSpaceFilterParams(values: string[]): SpaceFilterValue[] {
 }
 
 export function buildSpaceFilterOptions(
-  spaces: Pick<SpaceListItemType, "kind" | "id" | "name">[] | undefined
+  spaces: Pick<SpaceListItemType, "kind" | "id" | "name" | "practiceCount">[] = []
 ): SpaceFilterOption[] {
-  const courses: SpaceFilterOption[] = (spaces ?? [])
+  const options: SpaceFilterOption[] = [{ value: "personal", kind: "personal" }];
+  if (spaces.some((space) => space.kind === "challenge" && space.practiceCount > 0)) {
+    options.push({ value: "challenge", kind: "challenge" });
+  }
+  const courses: SpaceFilterOption[] = spaces
     .filter((space) => space.kind === "event_course" && !!space.id)
     .map((space) => ({
       value: `cohort:${space.id}` as const,
       kind: "event_course" as const,
       name: space.name,
     }));
-  return [...FIXED_OPTIONS, ...courses];
+  return [...options, ...courses];
 }
 
 export function getDefaultCohortFilters(
