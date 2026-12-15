@@ -1,0 +1,68 @@
+import { describe, expect, it, vi } from "vitest";
+
+const { wrapFetch } = vi.hoisted(() => ({ wrapFetch: vi.fn() }));
+vi.mock("../client", () => ({
+  getApiBaseUrl: () => "https://api.example.test",
+  unauthorizedHandler: { wrapFetch },
+}));
+
+import { ApiError } from "../errors";
+import { updateCurrentUserWithFormData } from "../services/user";
+
+describe("updateCurrentUserWithFormData contact email", () => {
+  it.each([
+    [undefined, null],
+    ["", ""],
+    ["custom@example.test", "custom@example.test"],
+  ])("serializes contactEmail %j as %j", async (contactEmail, expected) => {
+    wrapFetch.mockReset();
+    wrapFetch.mockResolvedValue(Response.json({ success: true, data: {} }));
+
+    await updateCurrentUserWithFormData({ contactEmail, isEmailPublic: false });
+
+    expect(wrapFetch).toHaveBeenCalledWith(
+      "https://api.example.test/api/v1/users/me",
+      expect.objectContaining({ method: "PUT" })
+    );
+    const body = wrapFetch.mock.calls[0]?.[1].body as FormData;
+    expect(body.get("contactEmail")).toBe(expected);
+    expect(body.get("isEmailPublic")).toBe("false");
+  });
+
+  it("rejects an invalid email response and preserves the caller draft and field errors", async () => {
+    const draft = Object.freeze({ contactEmail: "not-an-email", isEmailPublic: false });
+    const details = [{ path: "contactEmail", message: "Invalid email address" }];
+    wrapFetch.mockReset();
+    wrapFetch.mockResolvedValue(
+      Response.json(
+        { error: { code: "VALIDATION_ERROR", message: "Validation failed", details } },
+        { status: 400 }
+      )
+    );
+
+    const result = updateCurrentUserWithFormData(draft);
+
+    await expect(result).rejects.toBeInstanceOf(ApiError);
+    await expect(result).rejects.toMatchObject({
+      status: 400,
+      data: { code: "VALIDATION_ERROR" },
+      details,
+    });
+    expect(wrapFetch).toHaveBeenCalledTimes(1);
+    const body = wrapFetch.mock.calls[0]?.[1].body as FormData;
+    expect(body.get("contactEmail")).toBe("not-an-email");
+    expect(draft).toEqual({ contactEmail: "not-an-email", isEmailPublic: false });
+  });
+
+  it("propagates a network failure without clearing or retrying the custom address", async () => {
+    const draft = Object.freeze({ contactEmail: "custom@example.test" });
+    const networkError = new TypeError("Network unavailable");
+    wrapFetch.mockReset();
+    wrapFetch.mockRejectedValue(networkError);
+
+    await expect(updateCurrentUserWithFormData(draft)).rejects.toBe(networkError);
+
+    expect(wrapFetch).toHaveBeenCalledTimes(1);
+    expect(draft.contactEmail).toBe("custom@example.test");
+  });
+});
