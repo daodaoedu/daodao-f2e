@@ -1,0 +1,116 @@
+.actions {
+  display: inline-flex;
+  gap: 10px;
+  align-items: center;
+  position: relative;
+}
+
+.control {
+  display: flex;
+  position: relative;
+  width: fit-content;
+}
+
+.control .icon {
+  display: grid;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  border: 1px solid var(--line);
+  border-radius: 50%;
+  background: var(--surface);
+  color: var(--ink);
+  padding: 0;
+}
+
+.control .icon:disabled {
+  background: var(--soft);
+  color: var(--muted);
+  opacity: 1;
+}
+
+.control .icon:is(:hover, :focus-visible):not(:disabled) {
+  color: var(--accent);
+  border-color: currentColor;
+}
+
+.control .icon:focus-visible {
+  outline: 2px solid currentColor;
+  outline-offset: 3px;
+}
+
+.tip,
+.feedback:not(:empty),
+.manual {
+  position: absolute;
+  z-index: 10;
+  top: calc(100% + 8px);
+  left: 0;
+  width: max-content;
+  max-width: min(260px, 100vw - 64px);
+  padding: 8px 12px;
+  border-radius: 10px;
+  background: var(--ink);
+  color: var(--surface);
+  font-size: 14px;
+  font-weight: 400;
+  text-align: left;
+  line-height: 1.5;
+  white-space: normal;
+}
+
+.tip {
+  visibility: hidden;
+  pointer-events: none;
+}
+
+.control:hover .tip,
+.icon:focus-visible ~ .tip {
+  visibility: visible;
+}
+
+.manual {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  background: var(--surface);
+  color: var(--ink);
+  border: 1px solid var(--line);
+  box-shadow: 0 4px 24px rgb(0 0 0 / 14%);
+}
+
+.manual label {
+  min-width: 0;
+}
+
+.manual .icon {
+  flex-shrink: 0;
+}
+
+.manual .field {
+  background: var(--soft);
+  color: var(--ink);
+  width: 100%;
+  font-size: 16px;
+}
+
+.actions .control {
+  position: static;
+}
+
+.contact :is(.tip, .feedback:not(:empty), .manual) {
+  left: auto;
+  right: 0;
+}
+
+@media (max-width: 1023px) {
+  .contact :is(.tip, .feedback:not(:empty), .manual) {
+    top: auto;
+    bottom: calc(100% + 8px);
+  }
+}
+
+/* A pointer over the adjacent action takes precedence over retained keyboard focus. */
+.actions:has(.icon:hover) .icon:not(:hover) ~ .tip {
+  visibility: hidden;
+}

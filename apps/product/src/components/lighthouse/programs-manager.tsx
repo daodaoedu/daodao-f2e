@@ -93,6 +93,7 @@ import {
   withoutLockedTemplates,
 } from "@/utils/template-library";
 import { DEFAULT_COHORT_TIMEZONE, TIME_ZONE_OPTIONS } from "@/utils/timezones";
+import { CohortStatusBadge } from "./cohort-status-badge";
 import { ConfirmDialog } from "./confirm-dialog";
 import { CopyCohortCheckInLink } from "./copy-cohort-check-in-link";
 import { JoinCode, useCohortShareUrl } from "./join-code";
@@ -138,11 +139,6 @@ type CohortTemplateSummary = {
 };
 
 /** 已封存要一眼看得出來，不能和草稿、已發佈長一樣 */
-const COHORT_STATUS_STYLES: Record<LighthouseCohortType["status"], string> = {
-  draft: "bg-[#F1F4F4] text-[#5A7B79]",
-  published: "bg-[#EDF8F6] text-[#0D7773]",
-  archived: "bg-[#FDECEC] text-[#C03A3A]",
-};
 
 type SetupTab = "basic" | "templates" | "home" | "privacy" | "signup";
 const SETUP_TABS: SetupTab[] = ["basic", "templates", "home", "privacy", "signup"];
@@ -742,9 +738,12 @@ function CohortSetupPanel({
       className="scroll-mt-24 rounded-[20px] border border-[#B9DCD8] bg-[#F7FCFB] p-6"
     >
       <div className="mb-4 flex items-center justify-between gap-4">
-        <h4 className="text-[15px] font-semibold">
-          {mode === "create" ? t("cohort_create_title") : t("cohort_setup_title")}
-        </h4>
+        <div className="flex flex-wrap items-center gap-2">
+          <h4 className="text-[15px] font-semibold">
+            {mode === "create" ? t("cohort_create_title") : t("cohort_setup_title")}
+          </h4>
+          {cohort && <CohortStatusBadge cohort={cohort} showPublicationStatus />}
+        </div>
         <Button
           type="button"
           variant="ghost"
@@ -2105,11 +2104,7 @@ function CohortCard({
           <div className="flex flex-wrap items-center gap-2">
             <h4 className="font-semibold">{cohort.displayName}</h4>
             <CopyCohortCheckInLink cohortId={cohort.id} templates={templates} />
-            <span
-              className={`rounded-full px-2.5 py-1 font-mono text-[10px] uppercase ${COHORT_STATUS_STYLES[cohort.status]}`}
-            >
-              {t(`cohort_status_${cohort.status}`)}
-            </span>
+            <CohortStatusBadge cohort={cohort} />
             {missingTemplates && (
               <span className="inline-flex items-center gap-1 rounded-full bg-[#FFF6E8] px-2.5 py-1 text-[10px] font-semibold text-[#A95D00]">
                 <AlertTriangle className="size-3" />

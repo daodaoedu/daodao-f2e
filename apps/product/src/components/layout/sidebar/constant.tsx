@@ -10,6 +10,9 @@ import {
 } from "@daodao/assets";
 import { createLucideIcon } from "lucide-react";
 
+export const CURRENT_WORKSPACE_ICON_STYLE =
+  "bg-[#D2F0EB] text-[#0D5B59] ring-1 ring-inset ring-[#80BFB6]";
+
 export const LighthouseIcon = createLucideIcon("Lighthouse", [
   ["path", { d: "M12 3V2", key: "ar7q03" }],
   ["path", { d: "M16.066 16.865 7 22l2-11V6a3 3 0 016 0v5l2 11", key: "1945zj" }],
@@ -26,15 +29,13 @@ export const LighthouseIcon = createLucideIcon("Lighthouse", [
 ]);
 
 export type MenuItem = {
-  activeIcon: typeof HomeSolidSvg | typeof LighthouseIcon;
-  icon: typeof HomeOutlineSvg | typeof LighthouseIcon;
+  activeIcon: typeof HomeSolidSvg;
+  icon: typeof HomeOutlineSvg;
   labelKey: string;
   href: string | ((identifier: string) => string);
   hidden?: boolean;
   isMatch: (pathname: string, identifier: string) => boolean;
   badge?: "breathing-dot" | "unread-count";
-  /** 只對有燈塔權限的人顯示，href 由權限決定（daodao#568） */
-  requiresLighthouseAccess?: boolean;
 };
 
 export const menuItems: MenuItem[] = [
@@ -63,15 +64,6 @@ export const menuItems: MenuItem[] = [
     href: "/messages",
     badge: "unread-count",
     isMatch: (pathname: string) => pathname.startsWith("/messages"),
-  },
-  {
-    activeIcon: LighthouseIcon,
-    icon: LighthouseIcon,
-    labelKey: "nav_manage",
-    href: "/lighthouse",
-    requiresLighthouseAccess: true,
-    isMatch: (pathname: string) =>
-      pathname.startsWith("/lighthouse") || pathname.startsWith("/manage"),
   },
   {
     activeIcon: BellSolidSvg,

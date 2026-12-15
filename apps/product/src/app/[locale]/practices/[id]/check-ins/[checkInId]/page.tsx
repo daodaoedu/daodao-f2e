@@ -402,11 +402,11 @@ export default function CheckInDetailPage() {
           />
         </main>
         {canEditCheckIn && (
-          <footer className="fixed bottom-[calc(4.5rem+env(safe-area-inset-bottom))] left-0 right-0 flex justify-center gap-6 border-t border-light-gray bg-very-light-gray p-6 z-20 md:bottom-0">
+          <footer className="pointer-events-none fixed bottom-[calc(4.5rem+env(safe-area-inset-bottom))] left-0 right-0 flex justify-center gap-6 px-6 py-2 z-20 md:bottom-0">
             {/* 打卡按鈕 */}
             <CheckInButton
               variant="orange"
-              className="w-full sm:max-w-[288px] md:translate-x-[var(--sidebar-center-offset)]"
+              className="pointer-events-auto min-h-11 w-full sm:max-w-[288px] md:translate-x-[var(--sidebar-center-offset)]"
               practiceId={practiceId}
               practiceStatus={practiceData?.data?.status}
               lastCheckInDate={checkInIdToDateMap.get(checkInId) || null}

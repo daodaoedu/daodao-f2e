@@ -10,7 +10,10 @@ import { cn } from "@daodao/ui/lib/utils";
 import { Search, X } from "lucide-react";
 import { useState } from "react";
 import { getChatRoomCover } from "@/constants/chat";
+import { useInboxWorkspaces } from "@/hooks/use-inbox-workspaces";
+import { getInboxRoomOrganization, InboxScope, inboxHref } from "@/lib/inbox-workspace";
 import { chatRoomPreview, chatRoomTimeLabel } from "@/utils/chat-format";
+import { InboxWorkspaceTabs } from "../layout/inbox-workspace-tabs";
 
 // ============================================================================
 // Room Item（POC 訊息.dc.html：圓形圖示、房名＋時間、最後一則預覽＋未讀數）
@@ -21,9 +24,11 @@ interface ChatRoomItemProps {
   locale: string;
   now: string;
   isActive: boolean;
+  href: string;
+  workspaceLabel: string;
 }
 
-function ChatRoomItem({ room, locale, now, isActive }: ChatRoomItemProps) {
+function ChatRoomItem({ room, locale, now, isActive, href, workspaceLabel }: ChatRoomItemProps) {
   const t = useTranslations("messages");
 
   const preview = chatRoomPreview(room.lastMessage);
@@ -46,7 +51,7 @@ function ChatRoomItem({ room, locale, now, isActive }: ChatRoomItemProps) {
 
   return (
     <Link
-      href={`/messages/${room.id}`}
+      href={href}
       data-chat-room-row={room.id}
       aria-current={isActive ? "page" : undefined}
       className={cn(
@@ -72,6 +77,7 @@ function ChatRoomItem({ room, locale, now, isActive }: ChatRoomItemProps) {
             {timeText}
           </span>
         </span>
+        <span className="truncate text-[11px] text-[#456B68]">{workspaceLabel}</span>
         <span className="flex items-center gap-1.5">
           <span className="min-w-0 flex-1 truncate text-xs text-[oklch(0.445_0.056_192/0.6)]">
             {previewText}
@@ -113,16 +119,36 @@ interface ChatRoomListProps {
 
 export function ChatRoomList({ activeRoomId }: ChatRoomListProps) {
   const t = useTranslations("messages");
+  const app = useTranslations("app_product");
   const locale = useLocale();
-  const { data, isLoading } = useMyChatRooms();
+  const { data, isLoading, error, mutate } = useMyChatRooms();
+  const workspace = useInboxWorkspaces();
   const [filter, setFilter] = useState("");
   const now = new Date().toISOString();
 
   const { items: rooms } = selectChatRoomList(data);
+  const activeOrganization = getInboxRoomOrganization(
+    rooms.find(({ id }) => id === activeRoomId),
+    workspace.cohortOrganizations
+  );
+  const scope =
+    workspace.organization &&
+    (workspace.scope === InboxScope.lighthouse || (!workspace.scope && activeOrganization))
+      ? InboxScope.lighthouse
+      : InboxScope.personal;
+  const organizationId =
+    !workspace.scope && activeOrganization ? activeOrganization : workspace.organization?.id;
+  const displayedOrganization = workspace.organizations.find(({ id }) => id === organizationId);
+  const scopedRooms = rooms.filter((room) => {
+    const roomOrganization = getInboxRoomOrganization(room, workspace.cohortOrganizations);
+    return scope === InboxScope.lighthouse
+      ? roomOrganization === organizationId
+      : !roomOrganization;
+  });
 
   const filtered = filter
-    ? rooms.filter((r) => r.name.toLowerCase().includes(filter.toLowerCase()))
-    : rooms;
+    ? scopedRooms.filter((r) => r.name.toLowerCase().includes(filter.toLowerCase()))
+    : scopedRooms;
 
   return (
     <div className="flex flex-1 flex-col overflow-hidden">
@@ -131,6 +157,14 @@ export function ChatRoomList({ activeRoomId }: ChatRoomListProps) {
         <h1 className="mt-0 mb-3 text-xl font-bold text-[oklch(0.287_0.041_210.8)]">
           {t("title")}
         </h1>
+        <div className="mb-3">
+          <InboxWorkspaceTabs
+            path="/messages"
+            scope={scope}
+            workspace={{ ...workspace, organization: displayedOrganization }}
+            iconOnly
+          />
+        </div>
         <div className="flex items-center gap-2 rounded-[12px] border border-[#E4EAE9] bg-[oklch(0.992_0.011_182.9)] px-3 py-2">
           <Search className="size-[15px] shrink-0 text-[oklch(0.445_0.056_192/0.4)]" aria-hidden />
           <Input
@@ -156,12 +190,27 @@ export function ChatRoomList({ activeRoomId }: ChatRoomListProps) {
 
       {/* Room List */}
       <div className="flex min-h-0 flex-1 flex-col gap-1 overflow-y-auto px-3 pt-2 pb-5">
-        {isLoading ? (
+        {isLoading || workspace.isLoading ? (
           [...Array(4)].map((_, i) => (
             // biome-ignore lint/suspicious/noArrayIndexKey: skeleton
             <ChatRoomSkeleton key={i} />
           ))
-        ) : rooms.length === 0 ? (
+        ) : error || workspace.error ? (
+          <div className="space-y-2 px-3 py-4 text-sm text-[#456B68]" role="alert">
+            <p>{app("inbox_load_failed")}</p>
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              onClick={() => {
+                workspace.retry();
+                void mutate().catch(() => undefined);
+              }}
+            >
+              {app("inbox_retry")}
+            </Button>
+          </div>
+        ) : scopedRooms.length === 0 ? (
           <div className="flex flex-1 flex-col items-center justify-center px-4 text-[oklch(0.445_0.056_192/0.5)]">
             <p className="text-base">{t("empty")}</p>
             <p className="mt-1 text-sm">{t("empty_description")}</p>
@@ -178,6 +227,17 @@ export function ChatRoomList({ activeRoomId }: ChatRoomListProps) {
               locale={locale}
               now={now}
               isActive={room.id === activeRoomId}
+              href={inboxHref(
+                `/messages/${room.id}`,
+                scope,
+                organizationId,
+                workspace.fromLighthouse || scope === InboxScope.lighthouse
+              )}
+              workspaceLabel={
+                scope === InboxScope.lighthouse
+                  ? (displayedOrganization?.name ?? room.organizationName)
+                  : app("inbox_scope_personal")
+              }
             />
           ))
         )}
