@@ -15,6 +15,8 @@ const customIdRegex = /^[a-zA-Z0-9]([a-zA-Z0-9_-]*[a-zA-Z0-9])?$/;
 
 type TFunction = ReturnType<typeof useTranslations<"app_product">>;
 
+export const PROFESSIONAL_TITLE_MAX_LENGTH = 80;
+
 export const createPublicInfoFormSchema = (t?: TFunction) => {
   const msg = (key: string, params?: Record<string, string | number>) => {
     if (t) return t(key as Parameters<TFunction>[0], params as never);
@@ -24,6 +26,13 @@ export const createPublicInfoFormSchema = (t?: TFunction) => {
   return z.object({
     photoURL: z.string().url(msg("validation_url_invalid")).optional().or(z.literal("")),
     name: z.string().min(1, msg("validation_required")),
+    professionalTitle: z
+      .string()
+      .trim()
+      .max(
+        PROFESSIONAL_TITLE_MAX_LENGTH,
+        msg("validation_professional_title_max", { max: PROFESSIONAL_TITLE_MAX_LENGTH })
+      ),
     customId: z
       .string()
       .min(1, msg("validation_required"))
@@ -41,14 +50,19 @@ export const createPublicInfoFormSchema = (t?: TFunction) => {
       .max(350, msg("validation_self_introduction_max", { max: 350 }))
       .optional(),
     personalUrl: z.string().url(msg("validation_url_invalid")).optional().or(z.literal("")),
-    facebook: z.string().url(msg("validation_url_invalid")).optional().or(z.literal("")),
+    x: z
+      .string()
+      .max(2048, msg("validation_url_invalid"))
+      .url(msg("validation_url_invalid"))
+      .regex(/^https?:\/\//i, msg("validation_url_invalid"))
+      .optional()
+      .or(z.literal("")),
     instagram: z.string().url(msg("validation_url_invalid")).optional().or(z.literal("")),
     linkedin: z.string().url(msg("validation_url_invalid")).optional().or(z.literal("")),
     github: z.string().url(msg("validation_url_invalid")).optional().or(z.literal("")),
-    discord: z.string().optional(),
-    line: z.string().optional(),
     threads: z.string().url(msg("validation_url_invalid")).optional().or(z.literal("")),
     hideConnectionsCount: z.boolean().optional(),
+    isEmailPublic: z.boolean(),
   });
 };
 
