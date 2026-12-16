@@ -43899,7 +43899,7 @@ export interface paths {
                              */
                             success: true;
                             /** @description Array of paginated data items */
-                            data: components["schemas"]["FormattedUserResponse"][];
+                            data: components["schemas"]["PublicFormattedUserResponse"][];
                             /**
                              * @description Pagination information
                              * @example {
@@ -44247,6 +44247,17 @@ export interface paths {
                         professionalField?: string;
                         /** @description 個人標語 */
                         personalSlogan?: string;
+                        /** @description 專業稱謂（傳空字串清空） */
+                        professionalTitle?: string;
+                        /**
+                         * @description 聯絡信箱，省略保留，空字串清空，自訂地址不影響帳號信箱
+                         * @example contact@example.test
+                         */
+                        contactEmail?: string;
+                        /** @description 是否公開個人檔案的電子郵件 */
+                        isEmailPublic?: boolean;
+                        /** @description 是否在公開個人檔案隱藏連結數 */
+                        hideConnectionsCount?: boolean;
                         /** @description 資訊來源 */
                         referralSource?: string;
                         /** @description 自訂 ID */
@@ -44647,7 +44658,7 @@ export interface paths {
                              * @enum {boolean}
                              */
                             success: true;
-                            data: components["schemas"]["FormattedUserResponse"] & unknown;
+                            data: components["schemas"]["PublicFormattedUserResponse"] & unknown;
                             /**
                              * Format: date-time
                              * @description ISO 8601 timestamp of the response
@@ -45423,17 +45434,28 @@ export interface paths {
                                 customId: string | null;
                                 photoURL: string | null;
                                 headline: string | null;
+                                professionalTitle: string | null;
                                 educationStage: string | null;
                                 recentPracticeCount: number;
                                 commonCirclesCount: number | null;
                                 hideConnectionsCount: boolean;
+                                /**
+                                 * @description private 未同意或非公開檔案，empty 已同意但無有效地址，available 有可公開的聯絡信箱
+                                 * @example available
+                                 * @enum {string}
+                                 */
+                                publicEmailStatus: "private" | "empty" | "available";
+                                /**
+                                 * Format: email
+                                 * @description 僅 available 提供聯絡信箱，其他狀態回傳 null
+                                 * @example contact@example.test
+                                 */
+                                publicEmail: string | null;
                                 connectionsCount: number | null;
                                 contactList: {
                                     instagram: string | null;
-                                    discord: string | null;
-                                    line: string | null;
-                                    facebook: string | null;
                                     threads: string | null;
+                                    x: string | null;
                                     linkedin: string | null;
                                     github: string | null;
                                     website: string | null;
@@ -45593,7 +45615,7 @@ export interface paths {
                              * @enum {boolean}
                              */
                             success: true;
-                            data: components["schemas"]["FormattedUserResponse"] & unknown;
+                            data: components["schemas"]["PublicFormattedUserResponse"] & unknown;
                             /**
                              * Format: date-time
                              * @description ISO 8601 timestamp of the response
@@ -45673,7 +45695,7 @@ export interface paths {
                 };
             };
             responses: {
-                /** @description 用戶資料更新成功 */
+                /** @description 本人取得完整設定，代為更新他人的回應排除私人信箱與公開設定 */
                 200: {
                     headers: {
                         [name: string]: unknown;
@@ -45686,6 +45708,65 @@ export interface paths {
                              */
                             success: true;
                             data: components["schemas"]["FormattedUserResponse"] & unknown;
+                            /**
+                             * Format: date-time
+                             * @description ISO 8601 timestamp of the response
+                             */
+                            timestamp: string;
+                            /**
+                             * @description Optional metadata about the response
+                             * @example {
+                             *       "searchQuery": "JavaScript教程",
+                             *       "searchTime": 45,
+                             *       "cacheHit": false,
+                             *       "processingTime": 123.5,
+                             *       "requestId": "req-123e4567-e89b-12d3-a456-426614174000"
+                             *     }
+                             * @example {
+                             *       "categoryCounts": {
+                             *         "前端開發": 25,
+                             *         "後端開發": 18,
+                             *         "資料科學": 12
+                             *       },
+                             *       "filters": {
+                             *         "difficulty": "intermediate",
+                             *         "language": "zh-TW"
+                             *       }
+                             *     }
+                             */
+                            meta?: {
+                                /** @description Search query used for filtering results */
+                                searchQuery?: string;
+                                /** @description Time taken to execute the search query in milliseconds */
+                                searchTime?: number;
+                                /** @description Applied filters for the request */
+                                filters?: {
+                                    [key: string]: unknown;
+                                };
+                                /** @description Count of items per category */
+                                categoryCounts?: {
+                                    [key: string]: number;
+                                };
+                                /** @description Aggregated statistical data */
+                                aggregateData?: {
+                                    [key: string]: unknown;
+                                };
+                                /** @description Unique identifier for request tracking */
+                                requestId?: string;
+                                /** @description Whether the response was served from cache */
+                                cacheHit?: boolean;
+                                /** @description Total processing time in milliseconds */
+                                processingTime?: number;
+                            } & {
+                                [key: string]: unknown;
+                            };
+                        } | {
+                            /**
+                             * @description Indicates successful API response
+                             * @enum {boolean}
+                             */
+                            success: true;
+                            data: components["schemas"]["PublicFormattedUserResponse"] & unknown;
                             /**
                              * Format: date-time
                              * @description ISO 8601 timestamp of the response
@@ -56515,6 +56596,11 @@ export interface components {
              */
             threads?: string;
             /**
+             * @description X 個人檔案網址（傳空字串清空）
+             * @example https://x.com/john_doe
+             */
+            x?: string | "";
+            /**
              * @description LinkedIn 個人檔案網址或用戶名（傳空字串清空）
              * @example john-doe-123456
              */
@@ -56951,10 +57037,25 @@ export interface components {
              */
             referralSource?: ("instagram" | "facebook" | "discord" | "linkedin" | "friend_referral" | "others") | string;
             /**
+             * @description 本人專用。省略保留，空字串清空，非空地址自訂聯絡信箱
+             * @example contact@example.test
+             */
+            contactEmail?: string | "";
+            /**
+             * @description 是否公開個人檔案的電子郵件
+             * @example false
+             */
+            isEmailPublic?: boolean;
+            /**
              * @description 是否隱藏人脈數量
              * @example false
              */
             hideConnectionsCount?: boolean;
+            /**
+             * @description 公開顯示的專業稱謂（傳空字串清空）
+             * @example 職涯諮詢師
+             */
+            professionalTitle?: string;
             /**
              * @description 自訂 ID (可選)
              * @example my_custom_id
@@ -57170,6 +57271,8 @@ export interface components {
                 facebook: string | null;
                 /** @description Threads 帳號 */
                 threads: string | null;
+                /** @description X 個人檔案網址 */
+                x: string | null;
                 /** @description LinkedIn 個人檔案網址或用戶名 */
                 linkedin: string | null;
                 /**
@@ -57211,6 +57314,27 @@ export interface components {
              * @example 終身學習者,熱愛程式設計與教育
              */
             personalSlogan: string | null;
+            /**
+             * @description 公開顯示的專業稱謂
+             * @example 職涯諮詢師
+             */
+            professionalTitle: string | null;
+            /**
+             * Format: email
+             * @description 本人可見的聯絡信箱，未設定時僅使用可信的原始 Google 註冊地址
+             * @example contact@example.test
+             */
+            contactEmail: string | null;
+            /**
+             * @description 是否公開個人檔案的電子郵件
+             * @example false
+             */
+            isEmailPublic: boolean;
+            /**
+             * @description 是否在公開個人檔案隱藏連結數
+             * @example false
+             */
+            hideConnectionsCount: boolean;
             /**
              * @description 資訊來源
              * @example instagram
@@ -60414,6 +60538,333 @@ export interface components {
                 rating_value?: number;
                 boolean_value?: boolean;
             }[];
+        };
+        /** @description 公開查詢的用戶資料 */
+        PublicFormattedUserResponse: {
+            /**
+             * Format: uuid
+             * @description 用戶 UUID
+             * @example 123e4567-e89b-12d3-a456-426614174000
+             */
+            id: string;
+            /**
+             * @description 用戶姓名
+             * @example 王小明
+             */
+            name: string | null;
+            /**
+             * Format: email
+             * @description 電子郵件地址
+             * @example wang.xiaoming@example.com
+             */
+            email: string | null;
+            /**
+             * Format: uri
+             * @description 個人大頭照 URL
+             * @example https://example.com/avatar/wang.jpg
+             */
+            photoURL: string | null;
+            /**
+             * @description 性別
+             * @example male
+             * @enum {string|null}
+             */
+            gender: "male" | "female" | "other" | null;
+            /**
+             * @description 出生日期
+             * @example 1995-06-15
+             */
+            birthDay: string | null;
+            /**
+             * @description 教育階段
+             * @example university
+             * @enum {string|null}
+             */
+            educationStage: "elementary" | "junior_high" | "high" | "associate" | "university" | "master" | "doctorate" | "other" | null;
+            /**
+             * @description 是否公開位置資訊
+             * @example true
+             */
+            isOpenLocation: boolean;
+            /**
+             * @description 是否公開個人資料
+             * @example true
+             */
+            isOpenProfile: boolean;
+            /**
+             * @description 是否訂閱電子郵件
+             * @example true
+             */
+            isSubscribeEmail: boolean;
+            /**
+             * @description 地區代碼
+             * @example taipei_city
+             */
+            location: string | null;
+            /**
+             * @description 地區顯示名稱（繁體中文）
+             * @example 台北市, 台灣
+             */
+            locationNameZh: string | null;
+            /**
+             * @description 地區顯示名稱（英文）
+             * @example Taipei City, Taiwan
+             */
+            locationNameEn: string | null;
+            /**
+             * @description 自我介紹
+             * @example 我是一名前端工程師，熱愛學習新技術
+             */
+            selfIntroduction: string | null;
+            /**
+             * @description 分享內容
+             * @example 我的學習筆記
+             */
+            share: string | string[] | unknown;
+            /**
+             * @description 想做的事情清單
+             * @example [
+             *       "學習 React",
+             *       "開發個人網站"
+             *     ]
+             */
+            wantToDoList: string[] | null;
+            /**
+             * @description 標籤清單
+             * @example [
+             *       "JavaScript",
+             *       "React",
+             *       "前端開發"
+             *     ]
+             */
+            tagList: string[] | null;
+            /**
+             * @description 興趣清單
+             * @example [
+             *       "程式設計",
+             *       "人工智慧"
+             *     ]
+             */
+            interestList: string[] | null;
+            /**
+             * @description 個人偏好設定
+             * @example {
+             *       "learningStyle": [
+             *         {
+             *           "name": "實作導向",
+             *           "value": "hands_on"
+             *         },
+             *         {
+             *           "name": "理論學習",
+             *           "value": "theoretical"
+             *         }
+             *       ],
+             *       "contentType": [
+             *         {
+             *           "name": "影片教學",
+             *           "value": "video"
+             *         }
+             *       ]
+             *     }
+             */
+            preferences: {
+                [key: string]: {
+                    /** @description 選項名稱 */
+                    name: string;
+                    /** @description 選項值 */
+                    value: string;
+                }[];
+            } | null;
+            /**
+             * @description 角色 ID
+             * @example 2
+             */
+            role: number | null;
+            /**
+             * @description 角色清單
+             * @example [
+             *       "normal_student",
+             *       "educator"
+             *     ]
+             * @example [
+             *       "normal_student",
+             *       "educator"
+             *     ]
+             * @example [
+             *       "experimental_educator"
+             *     ]
+             * @example [
+             *       "parents",
+             *       "other"
+             *     ]
+             */
+            positionList: string[] | null;
+            /** @description 基本資訊物件 */
+            basicInfo: {
+                /**
+                 * @description 自我介紹
+                 * @example 我是一名前端工程師，熱愛學習新技術
+                 */
+                selfIntroduction: string | null;
+                /**
+                 * @description 分享內容
+                 * @example 我的學習筆記
+                 */
+                shareList: string | string[] | unknown;
+                /**
+                 * @description 想做的事情清單
+                 * @example [
+                 *       "學習 React",
+                 *       "開發個人網站"
+                 *     ]
+                 */
+                wantToDoList: string[] | null;
+            } | null;
+            /** @description 公開聯絡方式資訊 */
+            contactList: {
+                /**
+                 * Format: email
+                 * @description 聯絡用電子郵件
+                 * @example contact@example.com
+                 */
+                email: string | null;
+                /**
+                 * Format: uri
+                 * @description 頭像 URL
+                 */
+                photoURL: string | null;
+                /** @description 是否訂閱電子郵件 */
+                isSubscribeEmail: boolean | null;
+                /** @description Instagram 帳號 */
+                instagram: string | null;
+                /** @description Threads 帳號 */
+                threads: string | null;
+                /** @description X 個人檔案網址 */
+                x: string | null;
+                /** @description LinkedIn 個人檔案網址或用戶名 */
+                linkedin: string | null;
+                /**
+                 * Format: uri
+                 * @description 個人網站網址
+                 */
+                website: string | null;
+                /** @description GitHub 帳號或網址 */
+                github: string | null;
+            } | null;
+            /**
+             * @description 用戶自訂 ID
+             * @example my_custom_id
+             * @example my_custom_id
+             * @example user123
+             * @example john_doe
+             */
+            customId: string | null;
+            /**
+             * @description 自訂 ID 是否已驗證
+             * @example true
+             */
+            customIdVerified: boolean | null;
+            /**
+             * Format: date-time
+             * @description 自訂 ID 建立時間
+             * @example 2024-01-15T10:30:00.000Z
+             */
+            customIdCreatedAt: string | null;
+            /**
+             * @description 專業領域分類 (陣列)
+             * @example [
+             *       "technology_ict"
+             *     ]
+             */
+            professionalField: ("technology_ict" | "business_management" | "arts_creative_design" | "science_research" | "engineering_manufacturing" | "health_medicine" | "education_learning" | "social_sciences" | "languages" | "law" | "customer_service_hospitality" | "agriculture_environmental_sciences" | "others")[] | null;
+            /**
+             * @description 個人標語
+             * @example 終身學習者,熱愛程式設計與教育
+             */
+            personalSlogan: string | null;
+            /**
+             * @description 公開顯示的專業稱謂
+             * @example 職涯諮詢師
+             */
+            professionalTitle: string | null;
+            /**
+             * @description 是否在公開個人檔案隱藏連結數
+             * @example false
+             */
+            hideConnectionsCount: boolean;
+            /**
+             * @description 資訊來源
+             * @example instagram
+             * @example instagram
+             * @example friend_referral
+             */
+            referralSource: ("instagram" | "facebook" | "discord" | "linkedin" | "friend_referral" | "others") | string | unknown;
+            /**
+             * Format: date-time
+             * @description 最後登入時間
+             * @example 2024-01-20T08:30:00.000Z
+             */
+            lastLoginAt: string | null;
+            /**
+             * Format: date-time
+             * @description 最後活動時間（任何操作）
+             * @example 2024-01-20T14:25:00.000Z
+             */
+            lastActiveAt: string | null;
+            /**
+             * @description 總登入次數
+             * @example 42
+             */
+            loginCount: number;
+            /**
+             * @description 個人檔案被查看次數
+             * @example 128
+             */
+            profileViews: number;
+            /** @description 最新測驗結果（如果有的話） */
+            latestQuizResult: {
+                /**
+                 * @description 測驗結果 ID
+                 * @example 1
+                 */
+                id: number;
+                /**
+                 * @description 測驗結果類型 (L/C/A/D/O)
+                 * @example A
+                 */
+                resultType: string;
+                /**
+                 * @description 五個維度的分數
+                 * @example {
+                 *       "L": 10,
+                 *       "C": 8,
+                 *       "A": 12,
+                 *       "D": 6,
+                 *       "O": 9
+                 *     }
+                 */
+                scores: {
+                    [key: string]: number;
+                };
+                /**
+                 * Format: date-time
+                 * @description 測驗完成時間
+                 * @example 2024-01-20T14:30:00.000Z
+                 */
+                completedAt: string;
+            } | null;
+            /**
+             * Format: date-time
+             * @description 建立時間
+             * @example 2024-01-15T10:30:00.000Z
+             */
+            createdDate: string;
+            /**
+             * Format: date-time
+             * @description 最後更新時間
+             * @example 2024-01-20T14:25:00.000Z
+             */
+            updatedDate: string;
         };
         /**
          * @description Standard success response format
