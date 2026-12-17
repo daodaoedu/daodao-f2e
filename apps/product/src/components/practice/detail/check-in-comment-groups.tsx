@@ -105,7 +105,11 @@ function CheckInCommentGroup({
           )}
         </div>
       </Link>
-      <CheckInCommentSheetContent checkInId={checkInId} {...currentUser} />
+      <CheckInCommentSheetContent
+        checkInId={checkInId}
+        checkInHref={`/practices/${practiceId}/check-ins/${checkInId}`}
+        {...currentUser}
+      />
     </li>
   );
 }

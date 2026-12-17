@@ -17,11 +17,13 @@ import { cn } from "@daodao/ui/lib/utils";
 import { MoreHorizontal, Pencil, Send, Trash2 } from "lucide-react";
 import type React from "react";
 import { useCallback, useEffect, useMemo, useRef, useState, useTransition } from "react";
+import { CopyLinkButton } from "@/components/copy-link-button";
 import {
   PICKER_REACTIONS,
   REACTION_CONFIG,
   type ReactionTypeType,
 } from "@/constants/reaction-type";
+import { getCheckInCommentsHref } from "@/utils/check-in-comment-link";
 import { tokenizeMentionContent } from "./comment-mentions";
 import { extractCommentSegments } from "./comment-url-segments";
 import { ReactionPickerButton } from "./reaction-picker-button";
@@ -156,6 +158,7 @@ function renderContent(
 // ============================================================================
 
 interface CommentBubbleProps {
+  copyHref?: string;
   comment: IComment | ICommentReply;
   isReply?: boolean;
   onReply?: () => void;
@@ -167,6 +170,7 @@ interface CommentBubbleProps {
 }
 
 function CommentBubble({
+  copyHref,
   comment,
   isReply = false,
   onReply,
@@ -282,8 +286,10 @@ function CommentBubble({
 
   return (
     <div
+      id={copyHref ? `comment-${comment.id}` : undefined}
+      tabIndex={copyHref ? -1 : undefined}
       className={cn(
-        "flex gap-[11px] items-start",
+        "flex gap-[11px] items-start scroll-mt-20 focus:outline-2 focus:outline-offset-2 focus:outline-text-dark",
         isReply && "py-1",
         // FR-008：帶領人留言跨入口一致採淡綠背景＋側邊標示；學員與身分未知維持原樣
         comment.isCoach && "rounded-lg border-l-4 border-[#16B9B3] bg-[#EAF7F5] px-2 py-2"
@@ -323,8 +329,14 @@ function CommentBubble({
           )}
           {comment.isCoach && <span className="sr-only">{t("comment_coach_sr")}</span>}
           <span className={cn("text-[#295E5C]/50", timeTextClass)}>{comment.time}</span>
+          {copyHref && (
+            <CopyLinkButton
+              href={copyHref}
+              className="ml-auto -my-2.5 text-light-gray bg-transparent hover:bg-transparent [&_svg]:size-4"
+            />
+          )}
           {isOwn && !editing && (
-            <div ref={menuRef} className="relative ml-auto">
+            <div ref={menuRef} className={cn("relative", !copyHref && "ml-auto")}>
               <Button
                 type="button"
                 variant="ghost"
@@ -477,6 +489,9 @@ function CommentBubble({
 // ============================================================================
 
 interface CommentSectionProps {
+  checkInHref?: string;
+  focusedCommentId?: string;
+  commentsLoading?: boolean;
   comments: IComment[];
   selectedReactions: ReactionTypeType[];
   inputRef?: React.RefObject<HTMLTextAreaElement | null>;
@@ -506,6 +521,9 @@ interface CommentSectionProps {
 }
 
 export function CommentSection({
+  checkInHref,
+  focusedCommentId,
+  commentsLoading = false,
   comments,
   selectedReactions,
   inputRef: externalRef,
@@ -540,9 +558,43 @@ export function CommentSection({
     {}
   );
   const [expanded, setExpanded] = useState(false);
+  const sectionRef = useRef<HTMLDivElement>(null);
+  const focusedTargetRef = useRef<string | null>(null);
   const previewComments = hasMoreComments ? comments.slice(0, previewCount) : comments;
   const hiddenComments = hasMoreComments ? comments.slice(previewCount) : [];
   const hiddenCount = hiddenComments.length;
+  const targetIsHidden = hiddenComments.some(
+    (comment) =>
+      comment.id === focusedCommentId ||
+      comment.replies?.some((reply) => reply.id === focusedCommentId)
+  );
+  const targetIsLoaded = comments.some(
+    (comment) =>
+      comment.id === focusedCommentId ||
+      comment.replies?.some((reply) => reply.id === focusedCommentId)
+  );
+  const targetUnavailable = !!focusedCommentId && !commentsLoading && !targetIsLoaded;
+  useEffect(() => {
+    if (!focusedCommentId) {
+      focusedTargetRef.current = null;
+      return;
+    }
+    if (!targetIsLoaded || focusedTargetRef.current === focusedCommentId) return;
+    if (targetIsHidden && !expanded) {
+      setExpanded(true);
+      return;
+    }
+    const frame = requestAnimationFrame(() => {
+      const target = sectionRef.current?.querySelector<HTMLElement>(
+        `[id="comment-${CSS.escape(focusedCommentId)}"]`
+      );
+      if (!target) return;
+      focusedTargetRef.current = focusedCommentId;
+      target?.focus({ preventScroll: true });
+      target?.scrollIntoView({ block: "center" });
+    });
+    return () => cancelAnimationFrame(frame);
+  }, [focusedCommentId, targetIsHidden, targetIsLoaded, expanded]);
   const internalRef = useRef<HTMLTextAreaElement>(null);
   const ref = externalRef ?? internalRef;
 
@@ -655,6 +707,7 @@ export function CommentSection({
   const renderCommentBlock = (comment: IComment) => (
     <div key={comment.id}>
       <CommentBubble
+        copyHref={checkInHref ? getCheckInCommentsHref(checkInHref, comment.id) : undefined}
         comment={comment}
         onReply={() => handleSetReplyTo(comment.id)}
         isOwn={!!currentUserId && comment.author.userId === currentUserId}
@@ -670,6 +723,7 @@ export function CommentSection({
           className="mt-3 ml-6 pl-4 border-l border-[#E4EAE9] bg-[#F7FBFB] rounded-lg"
         >
           <CommentBubble
+            copyHref={checkInHref ? getCheckInCommentsHref(checkInHref, reply.id) : undefined}
             comment={reply}
             isReply
             isOwn={!!currentUserId && reply.author.userId === currentUserId}
@@ -695,7 +749,7 @@ export function CommentSection({
             placeholder={t("comments_placeholder")}
             rows={1}
             participants={participants}
-            className="flex-1 resize-none overflow-hidden rounded-lg border border-[#E4EAE9] bg-white px-4 py-2 text-sm text-[#295E5C] placeholder:text-[#9FB5B8] focus:outline-none focus:border-logo-cyan transition-colors min-h-[40px] w-full"
+            className="flex-1 resize-none overflow-hidden rounded-lg border border-[#E4EAE9] bg-white px-4 py-2 text-sm text-[#295E5C] placeholder:text-[#9FB5B8] focus:outline-none focus:border-logo-cyan transition-colors min-h-[40px] w-full supports-[field-sizing:content]:placeholder-shown:field-sizing-content supports-[field-sizing:content]:placeholder-shown:h-auto!"
             onMentionSelect={(candidate) => {
               if (!candidate.numericUserId) return;
               const pid = String(comment.id);
@@ -720,7 +774,12 @@ export function CommentSection({
   );
 
   return (
-    <div className="flex flex-col">
+    <div ref={sectionRef} className="flex flex-col">
+      {targetUnavailable && (
+        <output className="mx-4 mt-3 rounded-lg bg-basic-100 px-3 py-2 text-sm text-text-dark">
+          {t("comments_target_unavailable")}
+        </output>
+      )}
       {/* 主留言輸入框（置頂） */}
       <div className="relative z-10 bg-white border-b border-[#E4EAE9] flex gap-2 items-end px-4 py-3 rounded-t-xl">
         {/* User avatar */}
@@ -740,7 +799,7 @@ export function CommentSection({
           rows={1}
           inputRef={ref}
           participants={participants}
-          className="flex-1 resize-none overflow-hidden rounded-lg border border-[#E4EAE9] bg-white px-4 py-2 text-sm text-[#295E5C] placeholder:text-[#9FB5B8] focus:outline-none focus:border-logo-cyan transition-colors min-h-[40px] w-full"
+          className="flex-1 resize-none overflow-hidden rounded-lg border border-[#E4EAE9] bg-white px-4 py-2 text-sm text-[#295E5C] placeholder:text-[#9FB5B8] focus:outline-none focus:border-logo-cyan transition-colors min-h-[40px] w-full supports-[field-sizing:content]:placeholder-shown:field-sizing-content supports-[field-sizing:content]:placeholder-shown:h-auto!"
           onMentionSelect={handleMentionSelect}
         />
 
@@ -799,6 +858,7 @@ export function CommentSection({
           <div
             className={cn(
               "grid transition-all duration-300 ease-in-out",
+              focusedCommentId && "transition-none",
               expanded ? "grid-rows-[1fr]" : "grid-rows-[0fr]"
             )}
           >

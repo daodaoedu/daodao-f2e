@@ -8,15 +8,23 @@ import { Link, useRouter } from "@daodao/i18n/navigation";
 import { useSheetManager } from "@daodao/ui/components/animate-ui/components/radix/sheet";
 import { Avatar, AvatarFallback, AvatarImage } from "@daodao/ui/components/avatar";
 import { Button } from "@daodao/ui/components/button";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from "@daodao/ui/components/dropdown-menu";
 import { MoreHorizontal } from "lucide-react";
 import type { MouseEvent as ReactMouseEvent } from "react";
-import { useEffect, useRef, useState } from "react";
+import { useRef } from "react";
 import { CheckInCard } from "@/components/check-in/display/check-in-card";
 import { CheckInCommentSheetContent } from "@/components/check-in/display/check-in-detail";
 import { ReactionPickerButton } from "@/components/check-in/reactions";
+import { CopyLinkButton } from "@/components/copy-link-button";
 import type { ApiMoodType } from "@/constants/mood";
 import { MOOD_DISPLAY_OPTIONS, mapApiMoodToMoodType } from "@/constants/mood";
 import { useCardReactions } from "@/hooks/use-card-reactions";
+import { getCheckInCommentsHref } from "@/utils/check-in-comment-link";
 
 type CheckInShowcaseCardProps = IShowcaseCheckIn & {
   showCover?: boolean;
@@ -64,24 +72,7 @@ export function CheckInShowcaseCard(props: CheckInShowcaseCardProps) {
   const checkInT = useTranslations("check_in");
   const router = useRouter();
   const { open: openSheet } = useSheetManager();
-  const [menuOpen, setMenuOpen] = useState(false);
-  const menuRef = useRef<HTMLDivElement>(null);
   const suppressNextCardClickRef = useRef(false);
-
-  useEffect(() => {
-    if (!menuOpen) return;
-    const handleClickOutside = (e: MouseEvent | TouchEvent) => {
-      if (menuRef.current && !menuRef.current.contains(e.target as Node)) {
-        setMenuOpen(false);
-      }
-    };
-    document.addEventListener("mousedown", handleClickOutside);
-    document.addEventListener("touchstart", handleClickOutside);
-    return () => {
-      document.removeEventListener("mousedown", handleClickOutside);
-      document.removeEventListener("touchstart", handleClickOutside);
-    };
-  }, [menuOpen]);
 
   const frontendMood = mapApiMoodToMoodType((mood ?? undefined) as ApiMoodType | undefined);
   const moodOption = frontendMood ? MOOD_DISPLAY_OPTIONS.find((m) => m.id === frontendMood) : null;
@@ -120,9 +111,16 @@ export function CheckInShowcaseCard(props: CheckInShowcaseCardProps) {
   const handleOpenComments = () => {
     openSheet({
       title: t("comments"),
+      headerActions: (
+        <CopyLinkButton
+          href={getCheckInCommentsHref(`/practices/${practice.id}/check-ins/${id}`)}
+          className="text-light-gray"
+        />
+      ),
       content: (
         <CheckInCommentSheetContent
           checkInId={id}
+          checkInHref={`/practices/${practice.id}/check-ins/${id}`}
           currentUserName={currentUserData?.data?.name ?? undefined}
           currentUserId={currentUserData?.data?.id ?? undefined}
           currentUserPhotoURL={currentUserProfile?.photoURL ?? currentUserProfile?.photoUrl}
@@ -265,44 +263,28 @@ export function CheckInShowcaseCard(props: CheckInShowcaseCardProps) {
             )}
           </div>
 
-          {/* 三點選單按鈕：本人不顯示，他人只顯示「檢舉」 */}
           {!isOwnCard && (
-            <>
-              {/* biome-ignore lint/a11y/useKeyWithClickEvents: stop card click */}
-              {/* biome-ignore lint/a11y/noStaticElementInteractions: stop card click */}
-              <div
-                ref={menuRef}
-                className="absolute right-0 top-[-10px]"
-                onClick={(e) => e.stopPropagation()}
-              >
-                <Button
-                  type="button"
-                  size="icon"
-                  variant="ghost"
-                  onClick={() => setMenuOpen((v) => !v)}
-                  className="size-10 rounded-full hover:bg-bg-gray"
-                >
-                  <MoreHorizontal className="size-5 text-text-dark" />
-                </Button>
-
-                {menuOpen && (
-                  <div className="absolute right-0 top-full mt-1 bg-white rounded-2xl shadow-lg border border-[#E4EAE9] py-2 z-20 min-w-[140px]">
-                    <Button
-                      type="button"
-                      variant="ghost"
-                      onClick={() => {
-                        setMenuOpen(false);
-                        window.open("https://tally.so/r/BzGQy4", "_blank");
-                      }}
-                      className="w-full h-auto justify-start rounded-none gap-3 px-4 py-3 text-sm text-[#295E5C] hover:bg-[#F0F9F8] transition-colors cursor-pointer"
-                    >
-                      <FlagOutlineSvg className="size-5 shrink-0" />
-                      <span>{t("report")}</span>
-                    </Button>
-                  </div>
-                )}
-              </div>
-            </>
+            <section className="absolute right-0 top-[-10px]">
+              <DropdownMenu>
+                <DropdownMenuTrigger asChild onClick={(event) => event.stopPropagation()}>
+                  <Button variant="ghost" size="icon" aria-label={checkInT("more_options")}>
+                    <MoreHorizontal aria-hidden="true" className="size-5" />
+                  </Button>
+                </DropdownMenuTrigger>
+                <DropdownMenuContent align="end">
+                  <DropdownMenuItem
+                    className="min-h-11 gap-2 text-text-dark"
+                    onClick={(event) => {
+                      event.stopPropagation();
+                      window.open("https://tally.so/r/BzGQy4", "_blank");
+                    }}
+                  >
+                    <FlagOutlineSvg className="size-5 shrink-0" />
+                    {t("report")}
+                  </DropdownMenuItem>
+                </DropdownMenuContent>
+              </DropdownMenu>
+            </section>
           )}
         </div>
 
@@ -312,7 +294,10 @@ export function CheckInShowcaseCard(props: CheckInShowcaseCardProps) {
         {/* 互動列（Reaction + 留言） */}
         {/* biome-ignore lint/a11y/useKeyWithClickEvents: stop card click */}
         {/* biome-ignore lint/a11y/noStaticElementInteractions: stop card click */}
-        <div className="flex items-center justify-between h-8" onClick={(e) => e.stopPropagation()}>
+        <div
+          className="flex min-h-11 items-center justify-between"
+          onClick={(e) => e.stopPropagation()}
+        >
           <ReactionPickerButton
             selectedReactions={selectedReactions}
             onToggle={handleToggle}
@@ -322,16 +307,23 @@ export function CheckInShowcaseCard(props: CheckInShowcaseCardProps) {
             firstReactorName={firstReactorName}
           />
 
-          <button
-            type="button"
-            onClick={handleOpenComments}
-            className="flex items-center gap-1.5 text-light-gray hover:text-text-dark transition-colors cursor-pointer"
-          >
-            <DialogOutlineSvg className="size-6" />
-            {(comment_count ?? 0) > 0 && (
-              <span className="text-sm font-medium">{comment_count}</span>
-            )}
-          </button>
+          <section className="flex items-center gap-1">
+            <button
+              type="button"
+              onClick={handleOpenComments}
+              aria-label={checkInT("open_comments")}
+              className="flex min-h-11 min-w-11 items-center justify-center gap-1.5 text-light-gray hover:text-text-dark transition-colors cursor-pointer"
+            >
+              <DialogOutlineSvg className="size-6" />
+              {(comment_count ?? 0) > 0 && (
+                <span className="text-sm font-medium">{comment_count}</span>
+              )}
+            </button>
+            <CopyLinkButton
+              href={`/practices/${practice.id}/check-ins/${id}`}
+              className="bg-transparent hover:bg-transparent [&_svg]:size-4"
+            />
+          </section>
         </div>
 
         {/* 留言預覽 */}

@@ -1,25 +1,24 @@
 "use client";
 
-import { resendVerificationEmail } from "@daodao/api";
+import { resendVerificationEmail, verifyEmail } from "@daodao/api";
 import { useAuth } from "@daodao/auth";
 import { useTranslations } from "@daodao/i18n";
 import { Button } from "@daodao/ui/components/button";
 import { toast } from "@daodao/ui/components/sonner";
-import { CheckCircle, Mail, XCircle } from "lucide-react";
+import { CheckCircle, Loader2, Mail, XCircle } from "lucide-react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
-import { useCallback, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { BackgroundAnimation, PageHeader } from "@/components/layout";
-
-type VerificationStatus = "success" | "error";
-type VerificationMessage =
-  | "verified"
-  | "already_verified"
-  | "missing_token"
-  | "invalid_token"
-  | "user_not_found"
-  | "verification_failed"
-  | "unknown_error";
+import {
+  classifyVerifyEmailResult,
+  readVerificationTokenFromHash,
+  urlWithOutcome,
+  urlWithoutFragment,
+  type VerificationMessage,
+  type VerificationOutcome,
+  type VerificationStatus,
+} from "@/lib/email-verification-link";
 
 interface VerificationResult {
   type: "success" | "error";
@@ -28,17 +27,60 @@ interface VerificationResult {
 }
 
 /**
- * 郵件驗證結果頁面
- * 用戶點擊郵件中的驗證連結後，後端會重定向到這個頁面
+ * 郵件驗證頁面
+ * - 驗證信連結 `#token=`：讀出 token、從網址列移除，再 POST 給 server 驗證（daodao-server#205）
+ * - 舊版連結：後端 GET 驗證後以 `?status=&message=` 重定向到這個頁面
  */
 export default function VerifyEmailPage() {
   const t = useTranslations("auth.verifyEmail");
   const router = useRouter();
   const { refreshAuth } = useAuth();
   const searchParams = useSearchParams();
-  const status = searchParams.get("status") as VerificationStatus | null;
-  const message = searchParams.get("message") as VerificationMessage | null;
   const email = searchParams.get("email");
+
+  // undefined：尚未檢查 fragment；null：網址沒有 token，沿用 query 的結果
+  const [fragmentOutcome, setFragmentOutcome] = useState<
+    VerificationOutcome | "verifying" | null
+  >();
+  const startedRef = useRef(false);
+
+  useEffect(() => {
+    if (startedRef.current) return;
+    startedRef.current = true;
+
+    const token = readVerificationTokenFromHash(window.location.hash);
+    if (!token) {
+      setFragmentOutcome(null);
+      return;
+    }
+    // token 不留在網址列與瀏覽紀錄
+    window.history.replaceState(window.history.state, "", urlWithoutFragment(window.location));
+    setFragmentOutcome("verifying");
+
+    const finish = (outcome: VerificationOutcome) => {
+      // 結果寫進 query：重新整理頁面時仍顯示同樣結果（token 已不在網址上）
+      window.history.replaceState(
+        window.history.state,
+        "",
+        urlWithOutcome(window.location, outcome)
+      );
+      setFragmentOutcome(outcome);
+    };
+    verifyEmail({ token })
+      .then(({ data, error, response }) =>
+        finish(classifyVerifyEmailResult(response.status, data ?? error))
+      )
+      .catch(() => finish(classifyVerifyEmailResult(0, undefined)));
+  }, []);
+
+  const status =
+    fragmentOutcome && fragmentOutcome !== "verifying"
+      ? fragmentOutcome.status
+      : (searchParams.get("status") as VerificationStatus | null);
+  const message =
+    fragmentOutcome && fragmentOutcome !== "verifying"
+      ? fragmentOutcome.message
+      : (searchParams.get("message") as VerificationMessage | null);
 
   const [isResending, setIsResending] = useState(false);
   const [isNavigating, setIsNavigating] = useState(false);
@@ -135,6 +177,29 @@ export default function VerifyEmailPage() {
       setIsResending(false);
     }
   };
+
+  // 驗證中（或還沒讀 fragment 且不是舊版導回）：不先顯示錯誤畫面
+  const isVerifying =
+    fragmentOutcome === "verifying" ||
+    (fragmentOutcome === undefined && !searchParams.get("status"));
+
+  if (isVerifying) {
+    return (
+      <div className="relative w-full min-h-screen z-10 overflow-hidden overflow-y-auto">
+        <PageHeader leftAction={null} rightActionTo="/" />
+        <BackgroundAnimation />
+        <main className="max-w-[448px] mx-auto px-5 pb-[128px] pt-12 md:pt-24">
+          <div className="flex flex-col items-center text-center space-y-6" aria-live="polite">
+            <div className="w-20 h-20 rounded-full flex items-center justify-center bg-gray-100">
+              <Loader2 className="w-10 h-10 text-text-gray animate-spin" />
+            </div>
+            <h1 className="text-2xl font-bold text-text-dark">{t("verifying.title")}</h1>
+            <p className="text-text-gray">{t("verifying.description")}</p>
+          </div>
+        </main>
+      </div>
+    );
+  }
 
   const result = getResult();
   const isSuccess = result.type === "success";

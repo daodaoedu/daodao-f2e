@@ -38,9 +38,10 @@ jobs:
 
           # Normal PRs use dev or main according to the repository, just like sync.
           ALLOWED_BASES="$DEFAULT_BRANCH"
-          # Release/hotfix branches may target the existing production names.
+          # Release/hotfix branches may target main, the production branch of every repo.
+          # The retired production/prod branches are frozen and no longer accept PRs.
           if [[ "$HEAD" =~ ^(hotfix|release)/ ]]; then
-            ALLOWED_BASES="$DEFAULT_BRANCH main production prod"
+            ALLOWED_BASES="$DEFAULT_BRANCH main"
           fi
 
           BASE_OK=false

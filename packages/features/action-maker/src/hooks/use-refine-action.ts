@@ -2,6 +2,7 @@
 
 import { useCallback, useState } from "react";
 import type { ActionLevel, CategoryType, IAction } from "../types";
+import { getTurnstileHeaders } from "../utils/turnstile";
 
 const WORKER_URL = process.env.NEXT_PUBLIC_WORKER_URL ?? "https://worker.daodao.so";
 
@@ -33,9 +34,10 @@ export function useRefineAction(): UseRefineActionReturn {
     setRefinedAction(null);
 
     try {
+      const turnstileHeaders = await getTurnstileHeaders("action_maker_refine");
       const response = await fetch(`${WORKER_URL}/action-maker/refine`, {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
+        headers: { "Content-Type": "application/json", ...turnstileHeaders },
         body: JSON.stringify(input),
       });
 

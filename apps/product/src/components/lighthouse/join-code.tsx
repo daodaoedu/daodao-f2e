@@ -1,32 +1,54 @@
 "use client";
 
-import { useTranslations } from "@daodao/i18n";
+import type { LighthouseCohortType } from "@daodao/api";
+import { useLocale, useTranslations } from "@daodao/i18n";
+import { getPathname } from "@daodao/i18n/navigation";
 import { Button } from "@daodao/ui/components/button";
 import { toast } from "@daodao/ui/components/sonner";
 import { Copy, Lock } from "lucide-react";
 import QRCode from "qrcode";
 import { type ReactNode, useEffect, useRef, useState } from "react";
 
-/** 加入連結：以目前站台 origin 組出參與者加入頁網址（僅 client 端可得） */
-export function useJoinUrl(joinToken: string | null | undefined): string {
-  const [joinUrl, setJoinUrl] = useState("");
-  useEffect(() => {
-    setJoinUrl(joinToken ? `${window.location.origin}/cohorts/join/${joinToken}` : "");
-  }, [joinToken]);
-  return joinUrl;
+type ShareableCohortType = Pick<LighthouseCohortType, "id" | "status" | "visibility" | "joinToken">;
+
+export function resolveCohortSharePath(cohort: ShareableCohortType | undefined, locale: string) {
+  if (cohort?.status === "published" && cohort.visibility === "public") {
+    return {
+      pathname: getPathname({ locale, href: `/activities/${cohort.id}` }),
+      isEventPage: true,
+    };
+  }
+
+  return {
+    pathname: cohort?.joinToken ? `/cohorts/join/${cohort.joinToken}` : "",
+    isEventPage: false,
+  };
 }
 
-export function useCopyJoinLink(joinUrl: string) {
+export function useCohortShareUrl(cohort: ShareableCohortType | undefined) {
+  const locale = useLocale();
+  const [origin, setOrigin] = useState("");
+  useEffect(() => {
+    setOrigin(window.location.origin);
+  }, []);
+
+  const { pathname, isEventPage } = resolveCohortSharePath(cohort, locale);
+  return { joinUrl: origin && pathname ? `${origin}${pathname}` : "", isEventPage };
+}
+
+type CohortShareLinkType = ReturnType<typeof useCohortShareUrl>;
+
+export function useCopyJoinLink({ joinUrl, isEventPage }: CohortShareLinkType) {
   const t = useTranslations("lighthouse");
   return async () => {
     if (!joinUrl) return;
     await navigator.clipboard.writeText(joinUrl);
-    toast.success(t("join_link_copied"));
+    toast.success(t(isEventPage ? "event_page_link_copied" : "join_link_copied"));
   };
 }
 
 interface JoinCodeProps {
-  joinToken: string;
+  shareLink: CohortShareLinkType;
   /** 複製鈕已放在外層標題列時隱藏（FR-RS-02） */
   hideCopyButton?: boolean;
   actions?: ReactNode;
@@ -36,7 +58,7 @@ interface JoinCodeProps {
 }
 
 export function JoinCode({
-  joinToken,
+  shareLink,
   hideCopyButton = false,
   actions,
   inactive = false,
@@ -45,8 +67,8 @@ export function JoinCode({
 }: JoinCodeProps) {
   const t = useTranslations("lighthouse");
   const canvasRef = useRef<HTMLCanvasElement>(null);
-  const joinUrl = useJoinUrl(joinToken);
-  const copyLink = useCopyJoinLink(joinUrl);
+  const { joinUrl, isEventPage } = shareLink;
+  const copyLink = useCopyJoinLink(shareLink);
 
   useEffect(() => {
     if (joinUrl && canvasRef.current) {
@@ -68,9 +90,10 @@ export function JoinCode({
       <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
         <div className="relative size-[132px] shrink-0">
           <canvas
+            key={joinUrl}
             ref={canvasRef}
             className={`size-[132px] rounded-lg bg-white ${inactive ? "blur-[3px] opacity-60" : ""}`}
-            aria-label={t("join_qr_code")}
+            aria-label={t(isEventPage ? "event_page_qr_code" : "join_qr_code")}
           />
           {inactive && (
             <div
@@ -83,7 +106,7 @@ export function JoinCode({
         </div>
         <div className="min-w-0 flex-1">
           <p className="text-xs font-semibold uppercase tracking-[0.12em] text-[#0D7773]">
-            {t("join_link")}
+            {t(isEventPage ? "event_page_link" : "join_link")}
           </p>
           <p
             className={`mt-2 break-all text-xs ${

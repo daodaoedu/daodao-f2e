@@ -26,6 +26,8 @@ export type PageHeaderProps = {
   rightActionTo?: string;
   /** 右側動作按鈕的目標路由，設定後會使用 router.replace() */
   rightActionIcon?: React.ReactNode;
+  /** Additional controls displayed beside the right-side action. */
+  rightActions?: React.ReactNode;
   /** 右側動作按鈕的文字，預設為 "關閉" */
   rightLabel?: string;
   /** 樣式變體：'default' 為預設樣式，'light' 為白色文字樣式 */
@@ -44,6 +46,7 @@ export const PageHeader = ({
   rightAction = "close",
   onRightAction,
   rightActionIcon = null,
+  rightActions,
   rightActionTo,
   rightLabel,
   variant = "default",
@@ -88,9 +91,15 @@ export const PageHeader = ({
         {leftAction === "back" && (
           <Button
             variant="ghost"
+            size={resolvedLeftLabel === "" ? "icon" : "default"}
+            aria-label={resolvedLeftLabel || t("back")}
             onClick={handleLeftAction}
             animation="none"
-            className={cn("px-0 font-normal", isLight && "text-white hover:text-white")}
+            className={cn(
+              "px-0 font-normal",
+              resolvedLeftLabel === "" && "size-11",
+              isLight && "text-white hover:text-white"
+            )}
           >
             <ArrowLeftOutlineSvg className="size-6" />
             {resolvedLeftLabel}
@@ -101,14 +110,20 @@ export const PageHeader = ({
       {/* Center Content */}
       <div className="flex items-center justify-center">
         {title && (
-          <h1 className={cn("text-center text-lg font-medium", isLight ? "text-white" : "text-bg-dark")}>
+          <h1
+            className={cn(
+              "text-center text-lg font-medium",
+              isLight ? "text-white" : "text-bg-dark"
+            )}
+          >
             {title}
           </h1>
         )}
       </div>
 
       {/* Right Action */}
-      <div className="flex items-center justify-end">
+      <div className="flex items-center justify-end gap-1">
+        {rightActions}
         {rightAction !== null && (
           <Button
             variant="ghost"

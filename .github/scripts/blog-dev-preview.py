@@ -1,7 +1,7 @@
 """Stage a pinned Blog content snapshot for the normal website build.
 
 dev: BLOG_DEV_PREVIEW_CONTENT_SHA, draft mode (noindex preview, no approval).
-prod: BLOG_PROD_CONTENT_SHA, publish mode; BLOG_PROD_APPROVALS (repository
+main (production): BLOG_PROD_CONTENT_SHA, publish mode; BLOG_PROD_APPROVALS (repository
 variable, editable only by maintainers) is written outside the content tree so
 authors cannot approve their own articles by committing evidence.
 """
@@ -25,7 +25,9 @@ PUBLIC_ROOTS = (
 )
 
 
-PIN_VARIABLES = {"dev": "BLOG_DEV_PREVIEW_CONTENT_SHA", "prod": "BLOG_PROD_CONTENT_SHA"}
+# Keyed by git branch; the production channel is deployed from main.
+PRODUCTION_BRANCH = "main"
+PIN_VARIABLES = {"dev": "BLOG_DEV_PREVIEW_CONTENT_SHA", PRODUCTION_BRANCH: "BLOG_PROD_CONTENT_SHA"}
 APPROVAL_KEYS = {"id", "digest", "reviewer", "evidence"}
 
 
@@ -168,7 +170,7 @@ def write_publish_environment(environment, snapshot, temporary, approvals, pin):
 
 
 def prepare(environment, pin):
-    production = environment.get("BRANCH_NAME") == "prod"
+    production = environment.get("BRANCH_NAME") == PRODUCTION_BRANCH
     approvals = production_approvals(environment) if production else None
     source, temporary = checked_checkout(environment, pin)
     snapshot = snapshot_public_content(source, temporary)

@@ -147,7 +147,7 @@ export const PracticeOverviewCard = ({
             {schedule && (
               <div className="min-w-0">
                 <dt className="text-xs text-text-dark">{t("form_execution_timing")}</dt>
-                <dd className="break-words text-lg font-medium text-logo-cyan">
+                <dd className="break-words text-sm font-medium text-logo-cyan">
                   {timingLabels.length > 0 ? timingLabels.join(" · ") : t("timing_unset")}
                 </dd>
               </div>

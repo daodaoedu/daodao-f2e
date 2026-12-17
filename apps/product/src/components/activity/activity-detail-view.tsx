@@ -16,7 +16,7 @@ import {
   MapPin,
   PencilRuler,
 } from "lucide-react";
-import { cloneElement } from "react";
+import { cloneElement, type ReactNode } from "react";
 import { CohortSessionSchedule } from "@/components/cohort/cohort-session-schedule";
 import { UserStar, UsersCollaboration } from "@/components/icons/lucide-extra";
 import { type ActivityDetailCta, resolveActivityDetailCta } from "@/constants/activity-detail-cta";
@@ -38,6 +38,7 @@ type ExploreT = ReturnType<typeof useTranslations<"explore_activities">>;
 
 interface ActivityDetailViewProps {
   activity: ActivityDetailType;
+  headerActions?: ReactNode;
   /**
    * 發布前預覽（daodao#543）：隱藏狀態與「返回探索活動」，加入按鈕與發起人連結不可操作，
    * 不觸發報名、加入或頁面跳轉；其餘資訊與正式活動詳情頁共用同一份版面。
@@ -47,21 +48,27 @@ interface ActivityDetailViewProps {
 }
 
 /**
- * 活動詳情內容：已加入與未加入者都看得到完整活動資訊；已加入僅改變 CTA（「已加入」→ /cohorts/{id}）。
+ * 活動詳情內容：已加入成員可查看地點與會議連結。
  * 已結束活動仍可查看但不能加入。正式活動詳情頁與場次設定預覽共用。
  */
 export function ActivityDetailView({
   activity,
+  headerActions,
   preview = false,
   className,
 }: Readonly<ActivityDetailViewProps>) {
   const t = useTranslations("explore_activities");
+  const tCohort = useTranslations("cohort");
   const isEnded = activity.runStatus === "ended";
   const location = resolveLocationDisplay(activity.location, activity.isJoined);
+  const meetingUrl = !preview && activity.isJoined ? toSafeHttpUrl(activity.meetingUrl) : undefined;
+  const meetingLinkLocked = !activity.isJoined && activity.hasMeetingUrl;
   const practice = resolvePracticeDisplay(activity.templateCount);
-  let locationText = t("detail_location_na");
+  let locationText: string | undefined;
   if (location.kind === "visible") locationText = location.value;
+  else if (meetingLinkLocked) locationText = t("detail_meeting_link_locked");
   else if (location.kind === "locked") locationText = t("detail_location_locked");
+  else if (!meetingUrl) locationText = t("detail_location_na");
   const hostIdentifier = preview ? null : (activity.host.identifier ?? activity.host.userId);
 
   // 預覽放在 Dialog 內，不能再出現第二個 main landmark
@@ -74,15 +81,17 @@ export function ActivityDetailView({
         className
       )}
     >
-      {/* 返回連結 */}
       {!preview && (
-        <Link
-          href="/activities"
-          className="flex items-center gap-1.5 text-sm text-text-dark/70 hover:text-text-dark"
-        >
-          <ArrowLeft className="size-4" />
-          {t("detail_back")}
-        </Link>
+        <header className="flex items-center justify-between gap-3">
+          <Link
+            href="/activities"
+            className="flex items-center gap-1.5 text-sm text-text-dark/70 hover:text-text-dark"
+          >
+            <ArrowLeft className="size-4" />
+            {t("detail_back")}
+          </Link>
+          {headerActions}
+        </header>
       )}
 
       {/* 狀態 + 標題 */}
@@ -174,7 +183,20 @@ export function ActivityDetailView({
 
             {/* 地點：夾在聚會時段與費用之間 */}
             <DetailRow icon={<MapPin />} label={t("detail_location_label")}>
-              <span className="text-sm text-bg-dark">{locationText}</span>
+              <div className="flex flex-col items-start gap-1 text-sm">
+                {locationText && <span className="text-bg-dark">{locationText}</span>}
+                {meetingUrl && (
+                  <a
+                    href={meetingUrl}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="inline-flex min-h-6 items-center gap-1 rounded-sm font-medium text-text-dark underline underline-offset-2"
+                  >
+                    {tCohort("session_schedule_join_online")}
+                    <ExternalLink className="size-3.5" aria-hidden="true" />
+                  </a>
+                )}
+              </div>
             </DetailRow>
 
             {/* 費用 */}

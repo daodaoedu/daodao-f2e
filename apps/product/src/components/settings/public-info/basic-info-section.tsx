@@ -22,7 +22,7 @@ import { cn } from "@daodao/ui/lib/utils";
 import { CheckCircleIcon, LoaderIcon, MapPin, XCircleIcon } from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { UseFormReturn } from "react-hook-form";
-import type { PublicInfoFormValues } from "./schema";
+import { PROFESSIONAL_TITLE_MAX_LENGTH, type PublicInfoFormValues } from "./schema";
 
 interface IBasicInfoSectionProps {
   form: UseFormReturn<PublicInfoFormValues>;
@@ -137,6 +137,30 @@ export const BasicInfoSection = ({ form, initialCustomId }: IBasicInfoSectionPro
                 {...field}
                 placeholder={t("public_info_name_placeholder")}
                 className={cn(form.formState.errors.name && "border-red focus-visible:border-red")}
+              />
+            </FormControl>
+            <FormMessage />
+          </FormItem>
+        )}
+      />
+
+      <FormField
+        control={form.control}
+        name="professionalTitle"
+        render={({ field }) => (
+          <FormItem>
+            <FormLabel className="block font-medium text-text-dark mb-3">
+              {t("public_info_professional_title_label")}
+            </FormLabel>
+            <FormControl>
+              <Input
+                {...field}
+                placeholder={t("public_info_professional_title_placeholder")}
+                maxLength={PROFESSIONAL_TITLE_MAX_LENGTH}
+                autoComplete="organization-title"
+                className={cn(
+                  form.formState.errors.professionalTitle && "border-red focus-visible:border-red"
+                )}
               />
             </FormControl>
             <FormMessage />

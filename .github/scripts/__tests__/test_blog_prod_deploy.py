@@ -63,7 +63,7 @@ class Docker:
         self.commands.append(argv)
         output = ""
         if argv[0] == "git":
-            output = self.frontend + "\trefs/heads/prod"
+            output = self.frontend + "\trefs/heads/main"
         elif argv[:2] == ["docker", "ps"]:
             output = (
                 self.product
@@ -499,7 +499,7 @@ class DeploymentTests(unittest.TestCase):
         self.assertEqual(observed, ["sha256:" + "1" * 64])
 
     def test_real_subprocess_fake_docker_restores_on_public_failure(self):
-        fake_source = 'import json,sys\nfrom pathlib import Path\nstatefile=Path(sys.argv[1]); args=sys.argv[2:]\nstate=json.loads(statefile.read_text()); state["calls"].append(args)\noutput=""\nif args[0]=="-c":\n output="a"*40+"\\trefs/heads/prod"\nelif args[0]=="ps":\n output=state["product"] if "label=com.docker.compose.service=prod_product" in args else state["active"]\nelif args[0]=="inspect":\n output=json.dumps({"id":state["active"],"image":state["image"],"project":"daodao-f2e","service":"prod_website"})\nelif args[0]=="exec":\n if args[2]=="test":\n  statefile.write_text(json.dumps(state))\n  sys.exit(0 if args[-1]=="/app/apps/website/out/zh-TW/blog.html" else 1)\n output="regular file|/app/apps/website/out/zh-TW/blog.html"\nelif args[0]=="compose" and "up" in args:\n override=Path(args[args.index("-f",args.index("-f")+1)+1])\n state["image"]=json.loads(override.read_text())["services"]["prod_website"]["image"]\n state["active"]="candidate" if "@" in state["image"] else "restored"\nstatefile.write_text(json.dumps(state)); print(output)\n'
+        fake_source = 'import json,sys\nfrom pathlib import Path\nstatefile=Path(sys.argv[1]); args=sys.argv[2:]\nstate=json.loads(statefile.read_text()); state["calls"].append(args)\noutput=""\nif args[0]=="-c":\n output="a"*40+"\\trefs/heads/main"\nelif args[0]=="ps":\n output=state["product"] if "label=com.docker.compose.service=prod_product" in args else state["active"]\nelif args[0]=="inspect":\n output=json.dumps({"id":state["active"],"image":state["image"],"project":"daodao-f2e","service":"prod_website"})\nelif args[0]=="exec":\n if args[2]=="test":\n  statefile.write_text(json.dumps(state))\n  sys.exit(0 if args[-1]=="/app/apps/website/out/zh-TW/blog.html" else 1)\n output="regular file|/app/apps/website/out/zh-TW/blog.html"\nelif args[0]=="compose" and "up" in args:\n override=Path(args[args.index("-f",args.index("-f")+1)+1])\n state["image"]=json.loads(override.read_text())["services"]["prod_website"]["image"]\n state["active"]="candidate" if "@" in state["image"] else "restored"\nstatefile.write_text(json.dumps(state)); print(output)\n'
         with tempfile.TemporaryDirectory() as folder:
             root = Path(folder)
             fake = root / "docker.py"

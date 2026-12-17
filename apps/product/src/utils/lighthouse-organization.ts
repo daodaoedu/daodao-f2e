@@ -34,7 +34,7 @@ export function lighthouseOrganizationHref(href: string, organizationId?: number
   if (!match) return href;
   url.searchParams.delete("organizationId");
   const section = (match[2] ?? "").replace(/\/$/, "");
-  if (["", "/programs", "/templates", "/organization", "/archive"].includes(section)) {
+  if (["", "/programs", "/templates", "/organization", "/archive", "/sample"].includes(section)) {
     url.pathname = `${match[1]}/o/${organizationId}${section}`;
   }
   return `${url.pathname}${url.search}${url.hash}`;

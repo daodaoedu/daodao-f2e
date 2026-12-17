@@ -82,6 +82,7 @@ describe("homepage cohort quick access", () => {
     const cohort = {
       status: "published",
       startDate: "2026-11-12T00:00:00Z",
+      endDate: "2026-11-13T00:00:00Z",
       timezone: "Asia/Taipei",
     };
     expect(isCohortQuickAccessVisible(cohort, now)).toBe(true);
@@ -94,26 +95,34 @@ describe("homepage cohort quick access", () => {
     const cohort = {
       status: "published",
       startDate: "2026-11-12T00:00:00Z",
+      endDate: "2026-11-13T00:00:00Z",
       timezone: "America/Los_Angeles",
     };
     expect(isCohortQuickAccessVisible(cohort, new Date("2026-11-12T07:59:59Z"))).toBe(false);
     expect(isCohortQuickAccessVisible(cohort, new Date("2026-11-12T08:00:00Z"))).toBe(true);
   });
 
-  it("retains joined cohorts after the end date regardless of lifecycle status", () => {
+  it("hides joined cohorts after the end date even if still published", () => {
     const cohort = {
-      status: "archived",
+      status: "published",
       startDate: "2026-10-01T00:00:00Z",
       endDate: "2026-10-31T00:00:00Z",
       timezone: "Asia/Taipei",
     };
-    expect(isCohortQuickAccessVisible(cohort, new Date("2026-11-12T00:00:00Z"))).toBe(true);
+    expect(isCohortQuickAccessVisible(cohort, new Date("2026-10-31T15:59:59Z"))).toBe(true);
+    expect(isCohortQuickAccessVisible(cohort, new Date("2026-10-31T16:00:00Z"))).toBe(false);
   });
 
-  it("uses the start date as a calendar label, not UTC midnight in the cohort zone", () => {
-    const cohort = { startDate: "2026-11-12T00:00:00Z", timezone: "Pacific/Honolulu" };
+  it("uses the date labels for a one-day cohort in Honolulu", () => {
+    const cohort = {
+      startDate: "2026-11-12T00:00:00Z",
+      endDate: "2026-11-12T00:00:00Z",
+      timezone: "Pacific/Honolulu",
+    };
     expect(isCohortQuickAccessVisible(cohort, new Date("2026-11-12T09:59:59Z"))).toBe(false);
     expect(isCohortQuickAccessVisible(cohort, new Date("2026-11-12T10:00:00Z"))).toBe(true);
+    expect(isCohortQuickAccessVisible(cohort, new Date("2026-11-13T09:59:59Z"))).toBe(true);
+    expect(isCohortQuickAccessVisible(cohort, new Date("2026-11-13T10:00:00Z"))).toBe(false);
   });
 });
 

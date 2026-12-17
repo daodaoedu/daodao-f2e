@@ -1,6 +1,7 @@
 """Authorize exact production CI and freeze private Blog release inputs."""
 
 import argparse
+import datetime as dt
 import hashlib
 import importlib.util
 import json
@@ -15,8 +16,16 @@ from pathlib import Path
 REPOSITORY = "daodaoedu/daodao-f2e"
 PREFIX = f"repos/{REPOSITORY}"
 CI_PATH = ".github/workflows/linode-ci.yml"
+# Production is released from main (the prod branch is frozen).
+PRODUCTION_BRANCH = "main"
 ROOT = Path(__file__).resolve().parents[2]
 MAX_SNAPSHOT_BYTES = 1024 * 1024
+
+QUEUE_SPEC = importlib.util.spec_from_file_location(
+    "blog_prod_queue", Path(__file__).with_name("blog_prod_queue.py")
+)
+queue = importlib.util.module_from_spec(QUEUE_SPEC)
+QUEUE_SPEC.loader.exec_module(queue)
 
 
 def preview_helper():
@@ -49,24 +58,66 @@ def digest(value):
 
 
 def context(environment):
+    return release_context(environment)[:3]
+
+
+def release_context(environment):
     required = {
         "GITHUB_REPOSITORY": REPOSITORY,
         "GITHUB_EVENT_NAME": "workflow_dispatch",
-        "GITHUB_REF": "refs/heads/prod",
+        "GITHUB_REF": f"refs/heads/{PRODUCTION_BRANCH}",
         "BLOG_PROD_RELEASE_MANAGED": "true",
     }
     if any(environment.get(key) != value for key, value in required.items()):
         raise ValueError(
             "Only the official managed production manual workflow is allowed"
         )
+    frontend = full_sha(environment.get("GITHUB_SHA"))
     expected_content = environment.get("BLOG_PROD_EXPECTED_CONTENT_SHA", "")
+    expected_baseline = environment.get("BLOG_PROD_EXPECTED_BASELINE_CONTENT_SHA", "")
+    raw_queue = environment.get("BLOG_PROD_PUBLICATION_QUEUE", "").strip()
+    legacy_schedule = environment.get("BLOG_PROD_PUBLICATION_SCHEDULE", "").strip()
+    if expected_baseline:
+        if not raw_queue or legacy_schedule or environment.get("BLOG_PROD_LEGACY_BOOTSTRAP") == "true":
+            raise ValueError("Publication queue is not active")
+        content = full_sha(expected_content)
+        baseline = full_sha(expected_baseline)
+        releases = queue.parse_queue(raw_queue)
+        position = queue.current_position(releases, baseline)
+        if content == baseline:
+            return frontend, content, baseline, None
+        if position == len(releases):
+            raise ValueError("No publication follows the requested baseline")
+        release = releases[position]
+        if release.content != content or release.due > dt.datetime.now(dt.UTC):
+            raise ValueError("Requested release is not the next due entry for its baseline")
+        return frontend, content, baseline, release.article_id
+    if raw_queue and not legacy_schedule:
+        raise ValueError("Use the prepared publication queue or clear it before a manual release")
     if expected_content and full_sha(expected_content) != environment.get("BLOG_PROD_CONTENT_SHA"):
         raise ValueError("Prepared content differs from the scheduled revision")
     return (
-        full_sha(environment.get("GITHUB_SHA")),
+        frontend,
         full_sha(environment.get("BLOG_PROD_CONTENT_SHA")),
         full_sha(environment.get("BLOG_PROD_PUBLISHED_CONTENT_SHA")),
+        None,
     )
+
+
+def approved_content(environment, content, baseline):
+    helper = preview_helper()
+    if not environment.get("BLOG_PROD_EXPECTED_BASELINE_CONTENT_SHA"):
+        return helper.production_approvals(environment)
+    approval_sets = json.loads(environment.get("BLOG_PROD_QUEUE_APPROVALS", "{}"))
+    if not isinstance(approval_sets, dict):
+        raise ValueError("Expected approval sets keyed by queued content revision")
+    if content in approval_sets:
+        return helper.production_approvals(
+            {**environment, "BLOG_PROD_APPROVALS": json.dumps(approval_sets[content])}
+        )
+    if content == baseline == environment.get("BLOG_PROD_PUBLISHED_CONTENT_SHA"):
+        return helper.production_approvals(environment)
+    raise ValueError("Exact content revision has no queue approvals")
 
 
 def official_repository(value):
@@ -82,7 +133,7 @@ def require_idle_legacy_cd(api):
     for page in range(1, 1001):
         endpoint = (
             f"{PREFIX}/actions/workflows/linode-cd.yml/runs"
-            f"?branch=prod&per_page=100&page={page}"
+            f"?branch={PRODUCTION_BRANCH}&per_page=100&page={page}"
         )
         result = api(endpoint)
         runs = result.get("workflow_runs")
@@ -98,12 +149,12 @@ def require_idle_legacy_cd(api):
 
 def authorize(environment, ci_run_id, checkout_sha, api):
     """Return bound release data only after every current source/CI check passes."""
-    frontend, content, baseline_content = context(environment)
+    frontend, content, baseline_content, article_id = release_context(environment)
     run_id = positive_id(ci_run_id)
-    approvals = preview_helper().production_approvals(environment)
+    approvals = approved_content(environment, content, baseline_content)
     if checkout_sha != frontend:
         raise ValueError("Frontend checkout differs from the workflow revision")
-    current = api(f"{PREFIX}/git/ref/heads/prod")
+    current = api(f"{PREFIX}/git/ref/heads/{PRODUCTION_BRANCH}")
     if current.get("object", {}).get("sha") != frontend:
         raise ValueError("Production source advanced; start a new release")
     workflow = api(f"{PREFIX}/actions/workflows/linode-ci.yml")
@@ -123,7 +174,7 @@ def authorize(environment, ci_run_id, checkout_sha, api):
         or run.get("path") != CI_PATH
         or not official_repository(run.get("repository"))
         or not official_repository(run.get("head_repository"))
-        or run.get("head_branch") != "prod"
+        or run.get("head_branch") != PRODUCTION_BRANCH
         or run.get("head_sha") != frontend
         or run.get("event") not in ("push", "workflow_dispatch")
         or run.get("status") != "completed"
@@ -144,6 +195,7 @@ def authorize(environment, ci_run_id, checkout_sha, api):
         "approvals": approvals,
         "approvals_sha256": approvals_digest,
         "release_id": f"blog-{frontend}-{content}-{approvals_digest[:16]}",
+        **({"queue_article_id": article_id} if article_id else {}),
     }
 
 
@@ -366,6 +418,16 @@ def published_baseline(report):
     return baseline
 
 
+def require_only_queued_article(article_id, previous, candidate):
+    changes = {
+        identifier
+        for identifier in previous.keys() | candidate.keys()
+        if previous.get(identifier) != candidate.get(identifier)
+    }
+    if changes != {article_id}:
+        raise ValueError("Queued content must change only the selected bilingual article")
+
+
 def stage_snapshot(snapshot, environment):
     """Keep runner-generated scope objects authoritative, never re-read output data."""
     helper = preview_helper()
@@ -395,6 +457,8 @@ def stage_snapshot(snapshot, environment):
         {article["metadata"]["id"] for article in report["articles"]}
     ):
         raise ValueError("A publication cannot remove or replace existing article IDs")
+    if article_id := snapshot.get("queue_article_id"):
+        require_only_queued_article(article_id, old_report["digests"], report["digests"])
     values = {
         "BLOG_CONTENT_DIR": str(content),
         "BLOG_CONTENT_MODE": "publish",

@@ -1,4 +1,5 @@
 import type { ActivityDetailType } from "@daodao/api";
+import { toSafeHttpUrl } from "@/utils/safe-url";
 
 /** 不可加入原因 → i18n key（explore_activities namespace） */
 export const ACTIVITY_UNAVAILABLE_REASON_KEY = {
@@ -41,8 +42,10 @@ export const resolveActivityDetailCta = (activity: CtaInput): ActivityDetailCta 
   }
 
   if (activity.canJoin && activity.runStatus !== "ended") {
-    if (activity.signupMethod === "external" && activity.externalSignupUrl) {
-      return { kind: "external", href: activity.externalSignupUrl };
+    // 外部報名網址由主辦方輸入：只有 http(s) 才當成按鈕連結（f2e#963）
+    const externalHref = toSafeHttpUrl(activity.externalSignupUrl);
+    if (activity.signupMethod === "external" && externalHref) {
+      return { kind: "external", href: externalHref };
     }
     if (activity.joinToken) {
       return { kind: "join", href: `/cohorts/join/${activity.joinToken}` };

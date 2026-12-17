@@ -83,6 +83,7 @@ export const usePracticeSummaryImage = ({
       return null;
     }
 
+    const element = summaryCardRef.current;
     const generation = ++generationRef.current;
     setIsGenerating(true);
     setError(null);
@@ -101,10 +102,14 @@ export const usePracticeSummaryImage = ({
     });
 
     try {
-      const result = await Promise.race([
-        captureElementAsImage(summaryCardRef.current, undefined, minScale),
-        timedOut,
-      ]);
+      const captureWhenReady = async () => {
+        await document.fonts.ready;
+        // Let font-ready fitting callbacks finish even in background tabs.
+        await Promise.resolve();
+        if (generation !== generationRef.current || summaryCardRef.current !== element) return null;
+        return captureElementAsImage(element, undefined, minScale);
+      };
+      const result = await Promise.race([captureWhenReady(), timedOut]);
 
       // 清除超時計時器
       clearTimeout(timeoutId);

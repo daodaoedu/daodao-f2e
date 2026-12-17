@@ -48,21 +48,23 @@ export const SocialLinksSection = ({ form }: ISocialLinksSectionProps) => {
         )}
       />
 
-      {/* Facebook */}
+      {/* X */}
       <FormField
         control={form.control}
-        name="facebook"
+        name="x"
         render={({ field }) => (
           <FormItem>
-            <FormLabel className="block font-medium text-text-dark mb-3">Facebook</FormLabel>
+            <FormLabel className="block font-medium text-text-dark mb-3">X</FormLabel>
             <FormControl>
               <Input
                 {...field}
-                placeholder={t("public_info_social_url_placeholder", { platform: "Facebook" })}
+                placeholder={t("public_info_social_url_placeholder", { platform: "X" })}
                 type="url"
-                className={cn(
-                  form.formState.errors.facebook && "border-red focus-visible:border-red"
-                )}
+                maxLength={2048}
+                autoCapitalize="none"
+                autoCorrect="off"
+                spellCheck={false}
+                className={cn(form.formState.errors.x && "border-red focus-visible:border-red")}
               />
             </FormControl>
             <FormMessage />
@@ -129,46 +131,6 @@ export const SocialLinksSection = ({ form }: ISocialLinksSectionProps) => {
                 className={cn(
                   form.formState.errors.github && "border-red focus-visible:border-red"
                 )}
-              />
-            </FormControl>
-            <FormMessage />
-          </FormItem>
-        )}
-      />
-
-      {/* Discord */}
-      <FormField
-        control={form.control}
-        name="discord"
-        render={({ field }) => (
-          <FormItem>
-            <FormLabel className="block font-medium text-text-dark mb-3">Discord</FormLabel>
-            <FormControl>
-              <Input
-                {...field}
-                placeholder={t("public_info_discord_placeholder")}
-                className={cn(
-                  form.formState.errors.discord && "border-red focus-visible:border-red"
-                )}
-              />
-            </FormControl>
-            <FormMessage />
-          </FormItem>
-        )}
-      />
-
-      {/* Line */}
-      <FormField
-        control={form.control}
-        name="line"
-        render={({ field }) => (
-          <FormItem>
-            <FormLabel className="block font-medium text-text-dark mb-3">LINE</FormLabel>
-            <FormControl>
-              <Input
-                {...field}
-                placeholder={t("public_info_line_placeholder")}
-                className={cn(form.formState.errors.line && "border-red focus-visible:border-red")}
               />
             </FormControl>
             <FormMessage />

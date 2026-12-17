@@ -109,6 +109,8 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           CONTENT_SHA: ${{ inputs.content_sha }}
           OPERATION: ${{ inputs.operation }}
+          # Public value; prepare_publication.py adds it as NEXT_PUBLIC_TURNSTILE_SITE_KEY to the build env.
+          TURNSTILE_SITE_KEY: ${{ vars.TURNSTILE_SITE_KEY_DEV }}
         run: |
           if [ "$OPERATION" = "frontend-refresh" ]; then
             # Live articles only: an empty input fails instead of using the fixture.

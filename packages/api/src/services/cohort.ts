@@ -189,6 +189,8 @@ export const lighthouseCohortEnrollmentsResponseSchema = apiSuccessSchema(
       joinedAt: nullableDateTimeSchema,
       exitedAt: nullableDateTimeSchema,
       exportOptIn: z.boolean(),
+      /** 用個人邀請連結加入、但帳號信箱與受邀信箱不同的時間（daodao#619）；舊版 server 不回傳時視為 null */
+      emailMismatchAt: nullableDateTimeSchema.optional().transform((value) => value ?? null),
     })
   )
 );
@@ -406,6 +408,7 @@ export const lighthouseMessageSchema = z.object({
   authorRole: z.enum(LIGHTHOUSE_AUTHOR_ROLES),
   /** checkinId 指向的打卡已無法查看時為 false；仍保留 checkinId，不改成實踐留言 */
   targetAvailable: z.boolean(),
+  visibility: z.enum(["private", "public"]).nullish(),
 });
 export type LighthouseMessage = z.infer<typeof lighthouseMessageSchema>;
 export const lighthouseMessageListResponseSchema = apiSuccessSchema(
@@ -710,6 +713,25 @@ export const sendLighthouseMessage = async (
     "/api/v1/lighthouse/programs/{programId}/cohorts/{cohortId}/participants/{userId}/messages",
     { params: { path: { programId, cohortId, userId } }, body, signal: options?.signal }
   );
+
+/** Resolve the clicked dashboard row without reusing a previous lookup's error or stale URL. */
+export async function getLighthouseParticipantPracticeId(
+  programId: number,
+  cohortId: number,
+  userId: number,
+  practiceId: number,
+  signal?: AbortSignal
+) {
+  const response = await client.GET(
+    "/api/v1/lighthouse/programs/{programId}/cohorts/{cohortId}/participants/{userId}/practices/{practiceId}/checkins",
+    { params: { path: { programId, cohortId, userId, practiceId } }, signal }
+  );
+  if (response.error) return null;
+  const parsed = lighthouseParticipantCheckinsResponseSchema.safeParse(response.data);
+  if (!parsed.success) return null;
+  const { participant, practice } = parsed.data.data;
+  return participant.userId === userId && practice.id === practiceId ? practice.externalId : null;
+}
 
 export const getLighthouseOrganizationCohorts = async (organizationId: number) =>
   client.GET("/api/v1/lighthouse/organizations/{organizationId}/cohorts", {

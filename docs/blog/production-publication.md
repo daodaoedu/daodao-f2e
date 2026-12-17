@@ -1,14 +1,16 @@
 # Publish approved Blog content to production
 
-This entry updates Website only, after checking successful CI for the exact current `prod` frontend. Frontend-only releases are dispatched automatically (see "Automatic frontend releases"); content releases can be explicitly scheduled with the daily GitHub-hosted check below. It does not merge the held content migration PR9, and does not enable cross-repository automatic publishing.
+Production is released from the `main` branch (it replaced the frozen `prod` branch in 2026-12; the environment, image tag `prod`, `prod_website` container and `.env.prod` keep their names).
+
+This entry updates Website only, after checking successful CI for the exact current `main` frontend. Frontend-only releases are dispatched automatically (see "Automatic frontend releases"); content releases can be explicitly scheduled with the daily GitHub-hosted check below. It does not merge the held content migration PR9, and does not enable cross-repository automatic publishing.
 
 ## Install before first use
 
-1. Review and merge the implementation into `dev`, then prepare a narrow release into `prod` containing the publisher, shared ownership guard and coordination lock, matching tests and the existing content contract. Do not deploy unrelated dev product changes. A dev merge alone does not install the production entry.
-2. Verify both the repository's trusted default workflow source and `prod` contain the production ownership guard. Verify `production` environment permissions/reviewers and existing SSH/registry credentials with the operator. The checked-in SSH host key must match the production host; do not use `ssh-keyscan` or disable verification as a workaround.
+1. Review and merge the implementation into `dev`, then prepare a narrow release into `main` containing the publisher, shared ownership guard and coordination lock, matching tests and the existing content contract. Do not deploy unrelated dev product changes. A dev merge alone does not install the production entry.
+2. Verify both the repository's trusted default workflow source and `main` contain the production ownership guard. Verify `production` environment permissions/reviewers and existing SSH/registry credentials with the operator. The checked-in SSH host key must match the production host; do not use `ssh-keyscan` or disable verification as a workaround.
 3. Set `BLOG_PROD_RELEASE_MANAGED=true` only as an explicitly authorized cutover. Legacy CD will stop updating prod Website while retaining Product deployment. Keep the entry disabled until this installation and cutover are reviewed; do not change the flag during an active publication.
 4. Drain all existing legacy production CD runs, including queued and waiting runs, without cancelling another session's work. The new entry also rejects any unfinished legacy production CD found through complete paginated inventory. Recheck after CI completes because it can trigger legacy CD.
-5. Run ordinary Linode CI on the installed exact current `prod` commit. Wait for success, then wait for any resulting legacy CD to finish. PR CI, a different branch/SHA, a failed or rerunning attempt, or an unrelated workflow does not authorize publication.
+5. Run ordinary Linode CI on the installed exact current `main` commit. Wait for success, then wait for any resulting legacy CD to finish. PR CI, a different branch/SHA, a failed or rerunning attempt, or an unrelated workflow does not authorize publication.
 
 ## Prepare an article release
 
@@ -22,10 +24,10 @@ The workflow freezes the inputs once, checks a matching successful CI attempt, s
 
 ## Automatic frontend releases
 
-Frontend changes merged to `prod` no longer wait for a manual run (daodaoedu/daodao#563). After each Linode CD run finishes, and every 30 minutes, `Website managed sync` compares the public marker's `frontend_sha` with the `prod` head. It dispatches this workflow with that head's successful push Linode CI run only when all of the following hold:
+Frontend changes merged to `main` no longer wait for a manual run (daodaoedu/daodao#563). After each Linode CD run finishes, and every 30 minutes, `Website managed sync` compares the public marker's `frontend_sha` with the `main` head. It dispatches this workflow with that head's successful push Linode CI run only when all of the following hold:
 
 - The head carries website changes.
-- No legacy prod CD run is unfinished.
+- No legacy production (`main`) CD run is unfinished.
 - The live marker `content_sha`, `BLOG_PROD_PUBLISHED_CONTENT_SHA` and `BLOG_PROD_CONTENT_SHA` are identical.
 
 The last condition means ordinary frontend sync only moves the frontend under the articles already live. A staged content release is published only by an explicit manual invocation or a configured approved publication schedule. Ordinary sync holds pending schedules for the daily publication check; without a schedule, it retains the existing 60-minute lag alert. A failed run for the same head is retried once, and both that sync run and a second failure fail the check with a Discord alert. All gates in this workflow still apply to the dispatched run.
@@ -39,14 +41,14 @@ For the GitHub-hosted daily check (09:00 Taipei), setup, cancellation and verifi
 After the above prerequisites and release authorization, invoke:
 
 ```sh
-gh workflow run blog-prod-publish.yml --repo daodaoedu/daodao-f2e --ref prod -f ci_run_id=<successful-prod-Linode-CI-run-ID>
+gh workflow run blog-prod-publish.yml --repo daodaoedu/daodao-f2e --ref main -f ci_run_id=<successful-main-Linode-CI-run-ID>
 ```
 
-There is no force input. The supplied CI run is checked against the canonical workflow ID/path, official repository, exact current `prod` SHA, branch, event and latest completed successful attempt. A missing/mismatching source, approval digest or unfinished legacy CD fails before host access.
+There is no force input. The supplied CI run is checked against the canonical workflow ID/path, official repository, exact current `main` SHA, branch, event and latest completed successful attempt. A missing/mismatching source, approval digest or unfinished legacy CD fails before host access.
 
-The host holds the shared production deployment lock, checks current official prod HEAD again, preserves the previous Website image, and activates only `prod_website` using frozen Compose configuration. Public HTTPS verification checks the version marker, bilingual article/index routes and images against exact hashes and MIME. It rejects removal of existing published Blog HTML routes. Image URLs contain a content digest and may change during a valid article revision; the old images are captured for rollback verification rather than required in the new candidate. Nginx uses `no-transform` to prevent edge email obfuscation from changing verified HTML.
+The host holds the shared production deployment lock, checks current official `main` HEAD again, preserves the previous Website image, and activates only `prod_website` using frozen Compose configuration. Public HTTPS verification checks the version marker, bilingual article/index routes and images against exact hashes and MIME. It rejects removal of existing published Blog HTML routes. Image URLs contain a content digest and may change during a valid article revision; the old images are captured for rollback verification rather than required in the new candidate. Nginx uses `no-transform` to prevent edge email obfuscation from changing verified HTML.
 
-Legacy Product-only production deployments still select the `production` GitHub environment. Their successful verified revision is recorded independently at `refs/deploy/prod-product`, so a skipped managed Website does not force repeated Product rebuilds. The existing shared ref is not advanced to certify a skipped Website.
+Legacy Product-only production deployments still select the `production` GitHub environment. Their successful verified revision is recorded independently at `refs/deploy/main-product` (`refs/deploy/prod-product` before the 2026-12 cutover), so a skipped managed Website does not force repeated Product rebuilds. The existing shared ref is not advanced to certify a skipped Website.
 
 Verify the Actions run and host recovery report separately. Success requires exact public content and an unchanged Product container identity. Do not call a registry push or container start a successful publication. A new public marker at `/blog-release.json` identifies both source revisions; confirm the intended article and images as well.
 

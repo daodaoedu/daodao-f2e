@@ -24,7 +24,7 @@ def environment():
     return {
         "GITHUB_REPOSITORY": REPOSITORY,
         "GITHUB_EVENT_NAME": "workflow_dispatch",
-        "GITHUB_REF": "refs/heads/prod",
+        "GITHUB_REF": "refs/heads/main",
         "GITHUB_SHA": SHA,
         "BLOG_PROD_CONTENT_SHA": CONTENT,
         "BLOG_PROD_PUBLISHED_CONTENT_SHA": "d" * 40,
@@ -56,7 +56,7 @@ class GateTests(unittest.TestCase):
             "path": ".github/workflows/linode-ci.yml",
             "repository": {"full_name": REPOSITORY, "fork": False},
             "head_repository": {"full_name": REPOSITORY, "fork": False},
-            "head_branch": "prod",
+            "head_branch": "main",
             "head_sha": SHA,
             "event": "push",
             "status": "completed",
@@ -67,7 +67,7 @@ class GateTests(unittest.TestCase):
 
     def api(self, endpoint):
         self.calls.append(endpoint)
-        if endpoint.endswith("git/ref/heads/prod"):
+        if endpoint.endswith("git/ref/heads/main"):
             return {"object": {"sha": SHA}}
         if endpoint.endswith("actions/workflows/linode-ci.yml"):
             return copy.deepcopy(self.workflow)
@@ -91,6 +91,93 @@ class GateTests(unittest.TestCase):
         self.assertIn(SHA, result["release_id"])
         self.assertIn(CONTENT, result["release_id"])
         self.assertEqual(len(self.calls), 4)
+
+    def queue_environment(self):
+        first_baseline = self.env["BLOG_PROD_PUBLISHED_CONTENT_SHA"]
+        second = "e" * 40
+        first_approval = json.loads(self.env["BLOG_PROD_APPROVALS"])
+        second_approval = [{
+            "id": "following", "digest": "f" * 64, "reviewer": "pm", "evidence": "review-540",
+        }]
+        self.env.update(
+            BLOG_PROD_PUBLICATION_QUEUE=json.dumps([
+                {
+                    "article_id": "guide",
+                    "publish_at": "2020-01-01T09:00:00+08:00",
+                    "content_sha": CONTENT,
+                    "baseline_content_sha": first_baseline,
+                },
+                {
+                    "article_id": "following",
+                    "publish_at": "9999-01-02T09:00:00+08:00",
+                    "content_sha": second,
+                    "baseline_content_sha": CONTENT,
+                },
+            ]),
+            BLOG_PROD_QUEUE_APPROVALS=json.dumps({
+                CONTENT: first_approval, second: first_approval + second_approval,
+            }),
+            BLOG_PROD_EXPECTED_CONTENT_SHA=CONTENT,
+            BLOG_PROD_EXPECTED_BASELINE_CONTENT_SHA=first_baseline,
+        )
+        return first_baseline, second
+
+    def test_queue_freezes_only_the_selected_revision_and_its_approvals(self):
+        baseline, _ = self.queue_environment()
+        snapshot = self.authorize()
+        self.assertEqual(snapshot["baseline_content_sha"], baseline)
+        self.assertEqual(snapshot["content_sha"], CONTENT)
+        self.assertEqual(snapshot["queue_article_id"], "guide")
+        self.assertEqual([x["id"] for x in snapshot["approvals"]], ["guide"])
+
+        approval_sets = json.loads(self.env["BLOG_PROD_QUEUE_APPROVALS"])
+        approval_sets[CONTENT][0]["evidence"] = "changed"
+        self.env["BLOG_PROD_QUEUE_APPROVALS"] = json.dumps(approval_sets)
+        with self.assertRaises(ValueError):
+            gate.check_snapshot(snapshot, self.env, SHA, self.api)
+
+    def test_queue_gate_rejects_future_or_stale_pairs_and_legacy_override(self):
+        baseline, second = self.queue_environment()
+        cases = [
+            {"BLOG_PROD_EXPECTED_CONTENT_SHA": second,
+             "BLOG_PROD_EXPECTED_BASELINE_CONTENT_SHA": CONTENT},
+            {"BLOG_PROD_EXPECTED_CONTENT_SHA": second,
+             "BLOG_PROD_EXPECTED_BASELINE_CONTENT_SHA": baseline},
+            {"BLOG_PROD_QUEUE_APPROVALS": "{}"},
+            {"BLOG_PROD_PUBLICATION_QUEUE": ""},
+            {"BLOG_PROD_EXPECTED_BASELINE_CONTENT_SHA": ""},
+            {"BLOG_PROD_PUBLICATION_SCHEDULE": "{}"},
+            {"BLOG_PROD_LEGACY_BOOTSTRAP": "true"},
+        ]
+        for change in cases:
+            with self.subTest(change=change), patch.dict(self.env, change):
+                with self.assertRaises(ValueError):
+                    self.authorize()
+        self.assertEqual(self.calls, [])
+
+    def test_queue_frontend_refresh_uses_the_live_versions_own_approvals(self):
+        _, second = self.queue_environment()
+        self.env.update(
+            BLOG_PROD_EXPECTED_CONTENT_SHA=second,
+            BLOG_PROD_EXPECTED_BASELINE_CONTENT_SHA=second,
+        )
+        snapshot = self.authorize()
+        self.assertEqual(snapshot["content_sha"], snapshot["baseline_content_sha"])
+        self.assertEqual([x["id"] for x in snapshot["approvals"]], ["guide", "following"])
+        self.assertNotIn("queue_article_id", snapshot)
+
+    def test_queue_changes_must_match_the_selected_article(self):
+        previous = {"first": "review-one"}
+        candidate = {**previous, "second": "review-two"}
+        gate.require_only_queued_article("second", previous, candidate)
+        for unexpected in (
+            {**candidate, "third": "review-three"},
+            {**candidate, "first": "another-review"},
+            {"second": "review-two"},
+            previous,
+        ):
+            with self.subTest(unexpected=unexpected), self.assertRaises(ValueError):
+                gate.require_only_queued_article("second", previous, unexpected)
 
     def test_manual_nonprod_fork_and_disabled_managed_contexts_reject_before_api(self):
         for key, value in [
@@ -137,6 +224,8 @@ class GateTests(unittest.TestCase):
             ("path", ".github/workflows/fake.yml"),
             ("head_sha", "d" * 40),
             ("head_branch", "dev"),
+            # CI on the frozen prod branch no longer certifies a production release.
+            ("head_branch", "prod"),
             ("event", "pull_request"),
             ("status", "in_progress"),
             ("conclusion", "failure"),
@@ -359,8 +448,10 @@ class GateTests(unittest.TestCase):
             date="2026-11-13" if change == "date" else "2026-11-12",
             slug="renamed" if change == "slug" else "guide",
         )
-        if change == "new-pair":
+        if change in ("new-pair", "extra-pair"):
             self.add_pair(source, "second", "2026-11-13", "second")
+        if change == "extra-pair":
+            self.add_pair(source, "third", "2026-11-14", "third")
         snapshot = self.authorize()
         snapshot["content_sha"] = self.commit_fixture(source)
         snapshot["baseline_content_sha"] = self.commit_fixture(previous)
@@ -427,6 +518,15 @@ class GateTests(unittest.TestCase):
                 with self.assertRaises(ValueError):
                     gate.stage_snapshot(snapshot, self.env)
                 self.assertNotIn("published-baseline.json", output.read_text())
+
+    def test_queue_rejects_an_additional_article_even_if_its_digest_is_approved(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary).resolve()
+            snapshot, output, _ = self.stage_fixture(root, "extra-pair")
+            snapshot["queue_article_id"] = "second"
+            with self.assertRaisesRegex(ValueError, "only the selected bilingual article"):
+                gate.stage_snapshot(snapshot, self.env)
+            self.assertEqual(output.read_text(), "")
 
     def test_baseline_checkout_sha_mismatch_rejects_before_staging(self):
         with tempfile.TemporaryDirectory() as temporary:

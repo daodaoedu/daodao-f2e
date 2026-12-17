@@ -9,6 +9,7 @@ import { useParams } from "next/navigation";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useServerErrorMessage } from "@/lib/server-error/use-server-error-message";
 import { useSurveyResponse } from "../../hooks/use-survey-response";
+import { parseSavedAnswers } from "../../lib/draft-storage";
 import { trackPartial, trackView } from "../../services/survey";
 import type { Answer } from "../../types";
 import { CohortFeedbackForm } from "./CohortFeedbackForm";
@@ -72,8 +73,12 @@ export function SurveyResponsePage() {
   useEffect(() => {
     if (!shareId || !survey || survey.cohortFeedback || survey.managedVersion === 1) return;
     try {
-      const saved = localStorage.getItem(`survey-answers-${shareId}`);
-      if (saved) setAnswers(JSON.parse(saved));
+      const key = `survey-answers-${shareId}`;
+      const saved = localStorage.getItem(key);
+      if (!saved) return;
+      const restored = parseSavedAnswers(saved);
+      if (restored) setAnswers(restored);
+      else localStorage.removeItem(key);
     } catch {
       /* ignore */
     }

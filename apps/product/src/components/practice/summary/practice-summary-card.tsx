@@ -71,6 +71,31 @@ function truncateReflectionForCard(text: string, isLandscape: boolean) {
     : normalized;
 }
 
+/** Fit one text node to its caller's rendered bounds; literal dots survive PNG capture. */
+function fitCardText(element: HTMLElement, text: string, fits: () => boolean, overflowText = text) {
+  const textNode = element.firstChild;
+  if (!textNode || textNode.nodeType !== Node.TEXT_NODE) return;
+  // Preserve React's text node so later prop updates still target the same node.
+  textNode.nodeValue = text;
+  if (fits()) return;
+  const characters = Array.from(overflowText);
+  let minimum = 0;
+  let maximum = characters.length;
+  let excerpt = "...";
+  while (minimum <= maximum) {
+    const count = Math.floor((minimum + maximum) / 2);
+    const candidate = `${characters.slice(0, count).join("").trimEnd()}...`;
+    textNode.nodeValue = candidate;
+    if (fits()) {
+      excerpt = candidate;
+      minimum = count + 1;
+    } else {
+      maximum = count - 1;
+    }
+  }
+  textNode.nodeValue = excerpt;
+}
+
 /** Fit public check-in text to its fixed quote frame using a literal ellipsis. */
 function CardNoteExcerpt({ text, landscape = false }: { text: string; landscape?: boolean }) {
   const paragraphRef = useRef<HTMLParagraphElement>(null);
@@ -85,8 +110,6 @@ function CardNoteExcerpt({ text, landscape = false }: { text: string; landscape?
     let lastParagraphWidth = 0;
     const fitExcerpt = () => {
       if (!active) return;
-      const textNode = element.firstChild;
-      if (!textNode || textNode.nodeType !== Node.TEXT_NODE) return;
       const frameBounds = frame.getBoundingClientRect();
       lastWidth = frameBounds.width;
       lastHeight = frameBounds.height;
@@ -105,29 +128,8 @@ function CardNoteExcerpt({ text, landscape = false }: { text: string; landscape?
           bounds.right <= element.getBoundingClientRect().right
         );
       };
-      // Keep React's text node in place while measuring; later prop updates
-      // still target the same node before this layout effect refits it.
-      textNode.nodeValue = text;
-      if (fits()) return;
-
-      // Existing normalized character caps remain upper bounds. Only visual
-      // overflow shortens further, and literal dots survive PNG serialization.
-      const characters = Array.from(text.replace(/\.\.\.$/, ""));
-      let minimum = 0;
-      let maximum = characters.length;
-      let excerpt = "...";
-      while (minimum <= maximum) {
-        const count = Math.floor((minimum + maximum) / 2);
-        const candidate = `${characters.slice(0, count).join("").trimEnd()}...`;
-        textNode.nodeValue = candidate;
-        if (fits()) {
-          excerpt = candidate;
-          minimum = count + 1;
-        } else {
-          maximum = count - 1;
-        }
-      }
-      textNode.nodeValue = excerpt;
+      // Existing normalized character caps remain upper bounds.
+      fitCardText(element, text, fits, text.replace(/\.\.\.$/, ""));
     };
     fitExcerpt();
     // The flex/min-h-0 frame is independent of its text, so observing its
@@ -159,6 +161,49 @@ function CardNoteExcerpt({ text, landscape = false }: { text: string; landscape?
     >
       {text}
     </p>
+  );
+}
+
+/** Keep exported metadata within two lines with an explicit raster-safe ellipsis. */
+function CardMetadata({ text, landscape = false }: { text: string; landscape?: boolean }) {
+  const metadataRef = useRef<HTMLDivElement>(null);
+
+  useLayoutEffect(() => {
+    const element = metadataRef.current;
+    if (!element) return;
+    let active = true;
+    let lastWidth = 0;
+    const fitMetadata = () => {
+      if (!active) return;
+      lastWidth = element.clientWidth;
+      const lineHeight = Number.parseFloat(getComputedStyle(element).lineHeight);
+      const fits = () =>
+        element.getBoundingClientRect().height <= lineHeight * 2 + 0.5 &&
+        element.scrollWidth <= element.clientWidth;
+      fitCardText(element, text, fits);
+    };
+    fitMetadata();
+    const observer = new ResizeObserver(() => {
+      if (element.clientWidth !== lastWidth) fitMetadata();
+    });
+    observer.observe(element);
+    void document.fonts.ready.then(fitMetadata);
+    return () => {
+      active = false;
+      observer.disconnect();
+    };
+  }, [text]);
+
+  return (
+    <div
+      ref={metadataRef}
+      className={cn(
+        "max-w-full shrink-0 text-logo-gray [overflow-wrap:anywhere]",
+        landscape ? "text-xs" : "text-[10px]"
+      )}
+    >
+      {text}
+    </div>
   );
 }
 
@@ -242,8 +287,55 @@ function TagWordCloud({ tags, isLandscape }: { tags: FeaturedTag[]; isLandscape:
   const t = useTranslations("practice.summary_view");
   const cloud = getSummaryTagCloud(tags);
 
+  const cloudRef = useRef<HTMLUListElement>(null);
+
+  useLayoutEffect(() => {
+    const element = cloudRef.current;
+    if (!element || tags.length === 0) return;
+    let active = true;
+    const fitCloud = () => {
+      if (!active) return;
+      const bounds = element.getBoundingClientRect();
+      const style = getComputedStyle(element);
+      const top = bounds.top + Number.parseFloat(style.paddingTop);
+      const bottom = bounds.bottom - Number.parseFloat(style.paddingBottom);
+      let minimum = 0.01;
+      let maximum = 1;
+      const fits = () =>
+        Array.from(element.children).every((child) => {
+          const rect = child.getBoundingClientRect();
+          return (
+            child.scrollWidth <= child.clientWidth + 1 &&
+            rect.top >= top - 1 &&
+            rect.bottom <= bottom + 1 &&
+            rect.left >= bounds.left &&
+            rect.right <= bounds.right
+          );
+        });
+      element.style.setProperty("--summary-tag-scale", "1");
+      if (fits()) return;
+      // Scale every tag together so frequency ratios survive a fixed-size export.
+      for (let attempt = 0; attempt < 9; attempt += 1) {
+        const candidate = (minimum + maximum) / 2;
+        element.style.setProperty("--summary-tag-scale", String(candidate));
+        if (fits()) minimum = candidate;
+        else maximum = candidate;
+      }
+      element.style.setProperty("--summary-tag-scale", String(minimum));
+    };
+    fitCloud();
+    const observer = new ResizeObserver(fitCloud);
+    observer.observe(element);
+    void document.fonts.ready.then(fitCloud);
+    return () => {
+      active = false;
+      observer.disconnect();
+    };
+  }, [tags]);
+
   return (
     <ul
+      ref={cloudRef}
       className={cn(
         "w-full flex-1 px-2 py-4",
         cloud.containerClassName,
@@ -254,9 +346,9 @@ function TagWordCloud({ tags, isLandscape }: { tags: FeaturedTag[]; isLandscape:
       {cloud.entries.map(({ tag, className, fontScale }) => (
         <li
           key={tag}
-          className={cn("inline-flex font-bold leading-none", className)}
+          className={cn("inline-flex font-bold leading-none", className, "whitespace-nowrap")}
           style={{
-            fontSize: `${12 * fontScale}px`,
+            fontSize: `calc(${12 * fontScale}px * var(--summary-tag-scale, 1))`,
           }}
         >
           {tag}
@@ -346,9 +438,7 @@ export const PracticeSummaryCard = forwardRef<HTMLDivElement, PracticeSummaryCar
                     {formatDate(summary.startDate)} → {formatDate(summary.endDate)}
                   </div>
                 )}
-                {cohortAndOrganization && (
-                  <div className="line-clamp-1 text-xs text-logo-gray">{cohortAndOrganization}</div>
-                )}
+                {cohortAndOrganization && <CardMetadata text={cohortAndOrganization} landscape />}
               </div>
               <h2 className="font-inter mt-6 shrink-0 text-text-dark">
                 <PracticeCardTitle
@@ -432,11 +522,7 @@ export const PracticeSummaryCard = forwardRef<HTMLDivElement, PracticeSummaryCar
                   {formatDate(summary.startDate)} → {formatDate(summary.endDate)}
                 </div>
               )}
-              {cohortAndOrganization && (
-                <div className="line-clamp-1 text-[10px] text-logo-gray">
-                  {cohortAndOrganization}
-                </div>
-              )}
+              {cohortAndOrganization && <CardMetadata text={cohortAndOrganization} />}
             </div>
             <h2
               className={cn(

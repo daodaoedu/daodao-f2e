@@ -2,10 +2,12 @@
 
 import { useAuth } from "@daodao/auth";
 import { getSafeLoginRedirect } from "@daodao/auth/lib/safe-redirect";
-import { useTranslations } from "@daodao/i18n";
+import { useLocale, useTranslations } from "@daodao/i18n";
 import { useSearchParams } from "next/navigation";
 import { useEffect } from "react";
+import { getProductLoginDestination } from "@/lib/auth/login-destination";
 import { shouldKeepInvitationLoginOpen } from "@/lib/auth/post-logout";
+import { isReflectionLoginRedirect } from "@/utils/practice-summary";
 
 /**
  * 登入頁面
@@ -13,6 +15,7 @@ import { shouldKeepInvitationLoginOpen } from "@/lib/auth/post-logout";
  */
 export default function LoginPage() {
   const t = useTranslations("auth");
+  const locale = useLocale();
   const { openLoginDialog, isAuthenticated, isLoading } = useAuth();
   const searchParams = useSearchParams();
   const invitationReauthentication = shouldKeepInvitationLoginOpen(
@@ -22,10 +25,15 @@ export default function LoginPage() {
 
   useEffect(() => {
     // 從 URL 參數中取得 redirect URL
-    const redirectUrl = getSafeLoginRedirect(searchParams.get("redirect"));
+    const rawRedirect = searchParams.get("redirect");
+    const redirectUrl = getSafeLoginRedirect(rawRedirect);
+    // 結束信「寫下我的回顧」的未登入入口顯示回顧專用提示（FR-002）
+    const title = isReflectionLoginRedirect(rawRedirect)
+      ? t("login.writeReflectionTitle")
+      : undefined;
     // 打開登入 Dialog，強制不可關閉
-    openLoginDialog({ redirectUrl, source: "app", dismissible: false });
-  }, [searchParams, openLoginDialog]);
+    openLoginDialog({ redirectUrl, source: "app", dismissible: false, title });
+  }, [searchParams, openLoginDialog, t]);
 
   // Android Chrome Custom Tab 場景：CCT 完成 OAuth 後主 tab 會觸發 checkAuth()
   // 認證成功後跳轉到目標頁面
@@ -38,9 +46,9 @@ export default function LoginPage() {
     // A failed logout may leave a valid cookie: let the recipient choose Google again.
     if (!isLoading && isAuthenticated && !invitationReauthentication) {
       const redirectUrl = getSafeLoginRedirect(searchParams.get("redirect"));
-      window.location.href = redirectUrl;
+      window.location.href = getProductLoginDestination(redirectUrl, locale);
     }
-  }, [isLoading, isAuthenticated, invitationReauthentication, searchParams]);
+  }, [isLoading, isAuthenticated, invitationReauthentication, locale, searchParams]);
 
   return (
     <div className="flex min-h-screen items-center justify-center">

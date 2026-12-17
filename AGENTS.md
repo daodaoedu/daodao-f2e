@@ -23,6 +23,13 @@ commit 時必須依序執行：
 - `pnpm run typecheck` — TypeScript 類型檢查
 - `pnpm run check:fix` — 自動修復 lint + format 問題
 
+## 發 PR 前
+
+- PR body 要有「## 驗證證據」（格式見 `.github/pull_request_template.md`），CI「PR evidence」是 dev 的必要檢查，缺了不能 merge
+- 改到介面（tsx/jsx/css）就要附畫面證據：Google 文件驗證報告連結，或單一畫面小改動貼前後截圖；「核心旅程不適用」不能免這項
+- 需求卡用 `Refs #<n>`；沒有中央卡 `daodaoedu/daodao#<n>` 時不要寫 `Closes`，merge 會直接關卡、跳過 PM 驗收
+- 從 issue 開發優先在本機跑 daodao plugin 的 develop（Claude Desktop 選 Local）；雲端 session 缺驗證報告所需的憑證
+
 ## Push 流程
 
 使用者說要 push 時，先詢問「要 review 嗎？」：

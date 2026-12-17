@@ -445,7 +445,7 @@ class PublicationDeployTests(unittest.TestCase):
                                     {
                                         "id": 101,
                                         "status": "in_progress",
-                                        "head_branch": "prod",
+                                        "head_branch": "main",
                                     }
                                 ]
                             },

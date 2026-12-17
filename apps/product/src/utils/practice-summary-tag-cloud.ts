@@ -23,7 +23,7 @@ export function getSummaryTagCloud(tags: readonly SummaryTag[]) {
   return {
     containerClassName: fixed
       ? "relative min-h-40"
-      : "grid min-h-40 grid-cols-3 content-center items-center justify-items-center gap-x-3 gap-y-4",
+      : "grid min-h-40 grid-cols-[repeat(3,auto)] content-center items-center justify-items-center gap-x-3 gap-y-4",
     entries: ordered.map(({ tag, count }, index) => ({
       tag,
       count,

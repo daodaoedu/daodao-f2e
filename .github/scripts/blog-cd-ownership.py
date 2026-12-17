@@ -10,15 +10,19 @@ import os
 from pathlib import Path
 
 
+# The production channel ("prod" image tag/env) is deployed from the main branch.
+PRODUCTION_BRANCH = "main"
+
+
 def decide(branch, requested, managed, production_managed=""):
     dev = branch == "dev"
     managed_dev = dev and managed.lower() not in ("", "false")
-    managed_prod = branch == "prod" and production_managed.lower() not in ("", "false")
+    managed_prod = branch == PRODUCTION_BRANCH and production_managed.lower() not in ("", "false")
     managed_website = managed_dev or managed_prod
     return {
         "website": requested and not managed_website,
         "dev": dev,
-        "controlled": branch in ("dev", "prod"),
+        "controlled": branch in ("dev", PRODUCTION_BRANCH),
         "managed": managed_website,
         "reason": (
             f"{branch} website belongs to managed Blog release; legacy website skipped"

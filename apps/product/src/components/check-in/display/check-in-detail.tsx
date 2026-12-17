@@ -16,7 +16,7 @@ import {
 import { ChartColumnIncreasingSvg, DialogOutlineSvg, FlagOutlineSvg } from "@daodao/assets";
 import type { MentionCandidate } from "@daodao/features-mention";
 import { useLocale, useTranslations } from "@daodao/i18n";
-import { Link } from "@daodao/i18n/navigation";
+import { Link, usePathname } from "@daodao/i18n/navigation";
 import { useSheetManager } from "@daodao/ui/components/animate-ui/components/radix/sheet";
 import { Button } from "@daodao/ui/components/button";
 import {
@@ -30,14 +30,17 @@ import { toast } from "@daodao/ui/components/sonner";
 import { type Locale as DateFnsLocale, formatDistanceToNow, isValid, parseISO } from "date-fns";
 import { enUS, zhTW } from "date-fns/locale";
 import { ArrowLeft, Ellipsis, Pencil, Share2 } from "lucide-react";
+import { useSearchParams } from "next/navigation";
 import * as React from "react";
 import { useCallback, useTransition } from "react";
+import { createPortal } from "react-dom";
 import {
   CommentSection,
   type IComment,
   type ICommentReply,
   ReactionPickerButton,
 } from "@/components/check-in/reactions";
+import { CopyLinkButton } from "@/components/copy-link-button";
 import {
   BrowseActivityContent,
   type IBrowseActivityFollower,
@@ -45,6 +48,7 @@ import {
 import type { ReactionTypeType } from "@/constants/reaction-type";
 import { useEditCheckInSheet } from "@/hooks/use-edit-check-in-sheet";
 import { useShareCheckInSheet } from "@/hooks/use-share-check-in-sheet";
+import { getCheckInCommentsHref } from "@/utils/check-in-comment-link";
 import { countTotalComments } from "@/utils/count-comments";
 import { formatRelativeTime } from "@/utils/format-time";
 import type { ICheckInDisplayData, ICheckInFormData } from "../types";
@@ -57,6 +61,7 @@ export { isApiCommentNode } from "./api-comment-node";
 
 interface ICheckInDetailProps {
   checkInData: ICheckInDisplayData;
+  headerActionsContainer?: HTMLDivElement | null;
   cohortName?: string;
   organizationName?: string;
   /** 編輯完成回調 */
@@ -143,6 +148,8 @@ export function mapComment(comment: ApiCommentNode, options: CommentFormatOption
 
 export interface ICheckInCommentSheetContentProps {
   readonly checkInId: string;
+  readonly checkInHref: string;
+  readonly focusedCommentId?: string;
   readonly currentUserName?: string;
   readonly currentUserId?: string;
   readonly currentUserPhotoURL?: string;
@@ -150,6 +157,8 @@ export interface ICheckInCommentSheetContentProps {
 
 export function CheckInCommentSheetContent({
   checkInId,
+  checkInHref,
+  focusedCommentId,
   currentUserName,
   currentUserId,
   currentUserPhotoURL,
@@ -157,7 +166,12 @@ export function CheckInCommentSheetContent({
   const t = useTranslations("check_in");
   const locale = useLocale();
   const dateFnsLocale = React.useMemo(() => getDateFnsLocale(locale), [locale]);
-  const { data: commentsData, mutate: mutateComments } = useComments({
+  const {
+    data: commentsData,
+    mutate: mutateComments,
+    isLoading: commentsLoading,
+    isValidating: commentsValidating,
+  } = useComments({
     targetType: "checkin",
     targetId: checkInId,
   });
@@ -226,7 +240,7 @@ export function CheckInCommentSheetContent({
       toast.success(t("comment_success"));
       await mutateComments();
     },
-    [checkInId, mutateComments]
+    [checkInId, mutateComments, t]
   );
 
   const handleEditComment = useCallback(
@@ -267,6 +281,9 @@ export function CheckInCommentSheetContent({
 
   return (
     <CommentSection
+      checkInHref={checkInHref}
+      focusedCommentId={focusedCommentId}
+      commentsLoading={commentsLoading || commentsValidating}
       comments={comments}
       selectedReactions={[]}
       onSubmit={handleSubmitComment}
@@ -287,6 +304,7 @@ export function CheckInCommentSheetContent({
 
 export const CheckInDetail = ({
   checkInData,
+  headerActionsContainer,
   cohortName,
   organizationName,
   onEditComplete,
@@ -297,6 +315,8 @@ export const CheckInDetail = ({
 }: ICheckInDetailProps) => {
   const t = useTranslations("check_in");
   const locale = useLocale();
+  const pathname = usePathname();
+  const searchParams = useSearchParams();
   const { date, mood, content, tags, images, practiceTitle, authorName, viewCount } = checkInData;
   const checkInId = checkInData.id;
 
@@ -369,6 +389,55 @@ export const CheckInDetail = ({
     (currentUser as { photoURL?: string; photoUrl?: string } | undefined)?.photoURL ??
     (currentUser as { photoURL?: string; photoUrl?: string } | undefined)?.photoUrl ??
     undefined;
+
+  const checkInHref = parentPracticeHref
+    ? `${parentPracticeHref.split(/[?#]/)[0]}/check-ins/${checkInId}`
+    : pathname;
+  const handleOpenComments = useCallback(
+    (focusedCommentId?: string) => {
+      return openSheet({
+        title: t("sheet_comment"),
+        headerActions: (
+          <CopyLinkButton href={getCheckInCommentsHref(checkInHref)} className="text-light-gray" />
+        ),
+        content: (
+          <CheckInCommentSheetContent
+            checkInId={checkInId}
+            checkInHref={checkInHref}
+            focusedCommentId={focusedCommentId}
+            currentUserName={currentUserName}
+            currentUserId={currentUserId}
+            currentUserPhotoURL={currentUserPhotoURL}
+          />
+        ),
+        dismissible: true,
+        closeOnEscape: true,
+        showCloseButton: true,
+      });
+    },
+    [openSheet, t, checkInHref, checkInId, currentUserName, currentUserId, currentUserPhotoURL]
+  );
+
+  const focusedCommentId = searchParams.get("commentId") || undefined;
+  const sharedCheckInId =
+    searchParams.get("comments") === "1" || focusedCommentId ? checkInId : null;
+  // Keep the current opener without reopening a dismissed sheet on profile refresh.
+  const openSharedThread = React.useRef(handleOpenComments);
+  React.useEffect(() => {
+    openSharedThread.current = handleOpenComments;
+  }, [handleOpenComments]);
+  React.useEffect(() => {
+    if (!sharedCheckInId) return;
+    // The sheet provider outlives this route. Only dismiss the sheet this URL opened.
+    let close: (() => void) | undefined;
+    const frame = requestAnimationFrame(() => {
+      close = openSharedThread.current(focusedCommentId).close;
+    });
+    return () => {
+      cancelAnimationFrame(frame);
+      close?.();
+    };
+  }, [sharedCheckInId, focusedCommentId]);
 
   // ── Browse Activity ────────────────────────────────────────────────────────
   const handleOpenBrowseActivity = useCallback(() => {
@@ -444,29 +513,11 @@ export const CheckInDetail = ({
         />
       </div>
 
-      {/* Divider */}
-      <div className="w-px h-5 bg-[#E4EAE9]" />
-
       {/* Comment button */}
       <div className="flex-1 flex justify-center rounded-xl hover:bg-gray-100 transition-colors py-1">
         <button
           type="button"
-          onClick={() =>
-            openSheet({
-              title: t("sheet_comment"),
-              content: (
-                <CheckInCommentSheetContent
-                  checkInId={checkInId}
-                  currentUserName={currentUserName}
-                  currentUserId={currentUserId}
-                  currentUserPhotoURL={currentUserPhotoURL}
-                />
-              ),
-              dismissible: true,
-              closeOnEscape: true,
-              showCloseButton: true,
-            })
-          }
+          onClick={() => handleOpenComments()}
           aria-label={t("open_comments")}
           className="flex items-center gap-1.5 p-1.5 text-text-dark cursor-pointer"
         >
@@ -474,62 +525,62 @@ export const CheckInDetail = ({
           {commentCount > 0 && <span className="text-sm font-medium">{commentCount}</span>}
         </button>
       </div>
+      <CopyLinkButton className="flex-1 rounded-xl hover:bg-gray-100" />
     </div>
+  );
+
+  const actionsMenu = (
+    <DropdownMenu>
+      <DropdownMenuTrigger asChild>
+        <Button
+          variant="ghost"
+          size="icon"
+          aria-label={t("more_options")}
+          className="size-9 rounded-full bg-primary-darker/60 text-white hover:bg-primary-darker/80 hover:text-white"
+        >
+          <Ellipsis className="size-5" />
+        </Button>
+      </DropdownMenuTrigger>
+      <DropdownMenuContent align="end">
+        {isOwner ? (
+          <>
+            {onEditComplete && (
+              <DropdownMenuItem onClick={openEditCheckInSheet} className="gap-2 text-text-dark">
+                <Pencil className="size-4 shrink-0" />
+                {t("edit_check_in")}
+              </DropdownMenuItem>
+            )}
+            <DropdownMenuItem onClick={handleOpenBrowseActivity} className="gap-2 text-text-dark">
+              <ChartColumnIncreasingSvg className="size-4 shrink-0" />
+              {t("browse_activity")}
+            </DropdownMenuItem>
+          </>
+        ) : (
+          <>
+            <DropdownMenuItem
+              onClick={() => window.open("https://tally.so/r/BzGQy4", "_blank")}
+              className="gap-2 text-text-dark"
+            >
+              <FlagOutlineSvg className="size-4 shrink-0" />
+              {t("report")}
+            </DropdownMenuItem>
+            <DropdownMenuItem onClick={handleOpenBrowseActivity} className="gap-2 text-text-dark">
+              <ChartColumnIncreasingSvg className="size-4 shrink-0" />
+              {t("browse_activity")}
+            </DropdownMenuItem>
+          </>
+        )}
+      </DropdownMenuContent>
+    </DropdownMenu>
   );
 
   return (
     <div className="max-w-[350px] mx-auto">
-      {/* 三點選單 */}
-      <div className="flex justify-end mb-2">
-        <DropdownMenu>
-          <DropdownMenuTrigger asChild>
-            <Button
-              variant="ghost"
-              size="icon"
-              aria-label={t("more_options")}
-              className="size-9 rounded-full bg-primary-darker/60 text-white hover:bg-primary-darker/80 hover:text-white"
-            >
-              <Ellipsis className="size-5" />
-            </Button>
-          </DropdownMenuTrigger>
-          <DropdownMenuContent align="end">
-            {isOwner ? (
-              <>
-                {onEditComplete && (
-                  <DropdownMenuItem onClick={openEditCheckInSheet} className="gap-2 text-text-dark">
-                    <Pencil className="size-4 shrink-0" />
-                    {t("edit_check_in")}
-                  </DropdownMenuItem>
-                )}
-                <DropdownMenuItem
-                  onClick={handleOpenBrowseActivity}
-                  className="gap-2 text-text-dark"
-                >
-                  <ChartColumnIncreasingSvg className="size-4 shrink-0" />
-                  {t("browse_activity")}
-                </DropdownMenuItem>
-              </>
-            ) : (
-              <>
-                <DropdownMenuItem
-                  onClick={() => window.open("https://tally.so/r/BzGQy4", "_blank")}
-                  className="gap-2 text-text-dark"
-                >
-                  <FlagOutlineSvg className="size-4 shrink-0" />
-                  {t("report")}
-                </DropdownMenuItem>
-                <DropdownMenuItem
-                  onClick={handleOpenBrowseActivity}
-                  className="gap-2 text-text-dark"
-                >
-                  <ChartColumnIncreasingSvg className="size-4 shrink-0" />
-                  {t("browse_activity")}
-                </DropdownMenuItem>
-              </>
-            )}
-          </DropdownMenuContent>
-        </DropdownMenu>
-      </div>
+      {headerActionsContainer ? (
+        createPortal(actionsMenu, headerActionsContainer)
+      ) : (
+        <div className="mb-2 flex justify-end">{actionsMenu}</div>
+      )}
 
       <CheckInCard
         taskTitle={practiceTitle}
@@ -575,22 +626,30 @@ export const CheckInDetail = ({
         showEmptyHint={isOwner}
       />
 
-      <div className="flex flex-col w-fit gap-4 mx-auto">
+      <section className="flex w-full items-stretch gap-2">
         {parentPracticeHref && (
-          <Button variant="white" className="px-8" asChild>
+          <Button
+            variant="white"
+            className="h-auto min-h-11 min-w-0 flex-1 gap-2 px-2 py-2 text-sm"
+            asChild
+          >
             <Link href={parentPracticeHref}>
-              <ArrowLeft className="size-4 mr-2" />
-              {t("view_practice")}
+              <ArrowLeft className="size-4" />
+              <span className="min-w-0 whitespace-normal text-center">{t("view_practice")}</span>
             </Link>
           </Button>
         )}
 
         {/* 分享按鈕 */}
-        <Button variant="white" className="px-8" onClick={openShareSheet}>
-          <Share2 className="size-4 mr-2" />
-          {t("share_check_in")}
+        <Button
+          variant="white"
+          className="h-auto min-h-11 min-w-0 flex-1 gap-2 px-2 py-2 text-sm"
+          onClick={openShareSheet}
+        >
+          <Share2 className="size-4" />
+          <span className="min-w-0 whitespace-normal text-center">{t("share_check_in")}</span>
         </Button>
-      </div>
+      </section>
 
       {/* 圖片 Lightbox */}
       {images && images.length > 0 && (
