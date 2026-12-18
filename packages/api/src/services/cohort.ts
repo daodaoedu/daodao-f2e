@@ -945,13 +945,7 @@ export const archiveLighthouseTemplate = async (organizationId: number, template
 // ---------------------------------------------------------------------------
 // 組織自帶 AI API key（FR-ORG-03、FR-OUT-02/08）；API 永遠不回明文 key
 // ---------------------------------------------------------------------------
-export const LIGHTHOUSE_AI_PROVIDERS = [
-  "openai",
-  "anthropic",
-  "gemini",
-  "groq",
-  "openrouter",
-] as const;
+export const LIGHTHOUSE_AI_PROVIDERS = ["openai", "anthropic", "gemini", "openrouter"] as const;
 export type LighthouseAiProvider = (typeof LIGHTHOUSE_AI_PROVIDERS)[number];
 export const lighthouseAiCredentialStatusSchema = z.enum([
   "unset",

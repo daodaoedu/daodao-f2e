@@ -230,7 +230,6 @@
   "organization_ai_provider_openai": "OpenAI",
   "organization_ai_provider_anthropic": "Anthropic",
   "organization_ai_provider_gemini": "Google Gemini",
-  "organization_ai_provider_groq": "Groq",
   "organization_ai_provider_openrouter": "OpenRouter",
   "organization_ai_key_label": "API key",
   "organization_ai_key_replace_placeholder": "輸入新的 key 以更換",
