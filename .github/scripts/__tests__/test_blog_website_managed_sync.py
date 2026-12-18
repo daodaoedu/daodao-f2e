@@ -79,7 +79,7 @@ class DecideTests(unittest.TestCase):
             state(
                 channel="prod",
                 marker={"frontend_sha": OLD, "content_sha": CONTENT},
-                content_pins={"content": CONTENT, "published": CONTENT},
+                content_pins={"content": CONTENT},
             )
         )
         self.assertEqual(decision["action"], "dispatch")
@@ -87,12 +87,67 @@ class DecideTests(unittest.TestCase):
         self.assertEqual(decision["ref"], "main")
         self.assertEqual(decision["inputs"], {"ci_run_id": "111", "expected_content_sha": CONTENT})
 
+    def test_prod_frontend_follows_content_that_is_already_live_without_bookkeeping(self):
+        # 2026-12-06: content went live via a scheduled publication; nobody
+        # touched any published-revision variable or the finished schedule.
+        # The frontend must still follow main, keeping exactly the live content.
+        previous = "2ee0aa" + "0" * 34
+        finished_schedule = (
+            '{"publish_at": "2026-12-01T09:00:00+08:00", '
+            f'"content_sha": "{CONTENT}", "baseline_content_sha": "{previous}"}}'
+        )
+        for schedule in ("", finished_schedule):
+            with self.subTest(schedule=bool(schedule)):
+                decision = sync.decide(
+                    state(
+                        channel="prod",
+                        marker={"frontend_sha": OLD, "content_sha": CONTENT},
+                        content_pins={"content": CONTENT},
+                        publication_schedule=schedule,
+                        ci={
+                            "id": 111,
+                            "status": "completed",
+                            "conclusion": "success",
+                            # Far past the lag window: must dispatch, not alert.
+                            "updated_at": "2026-11-23T08:00:00Z",
+                        },
+                    )
+                )
+                self.assertEqual(decision["action"], "dispatch")
+                self.assertEqual(
+                    decision["inputs"], {"ci_run_id": "111", "expected_content_sha": CONTENT}
+                )
+
+    def test_collect_ignores_the_retired_published_variable(self):
+        responses = {
+            "repos/daodaoedu/daodao-f2e/git/ref/heads/main": {"object": {"sha": HEAD}},
+        }
+
+        def api(endpoint):
+            if endpoint in responses:
+                return responses[endpoint]
+            if "/compare/" in endpoint:
+                return {"status": "ahead", "files": [{"filename": "apps/website/x.ts"}]}
+            return {"workflow_runs": []}
+
+        collected = sync.collect(
+            "prod",
+            {
+                "BLOG_PROD_RELEASE_MANAGED": "true",
+                "BLOG_PROD_CONTENT_SHA": CONTENT,
+                "BLOG_PROD_PUBLISHED_CONTENT_SHA": "2ee0aa" + "0" * 34,
+            },
+            api=api,
+            marker_reader=lambda url: {"frontend_sha": OLD, "content_sha": CONTENT},
+        )
+        self.assertEqual(collected.content_pins, {"content": CONTENT})
+
     def test_prod_never_auto_publishes_a_staged_content_release(self):
         staged = "7" * 40
         for pins in [
-            {"content": staged, "published": CONTENT},
-            {"content": CONTENT, "published": staged},
-            {"content": "", "published": ""},
+            {"content": staged},
+            {"content": ""},
+            {},
         ]:
             with self.subTest(pins=pins):
                 decision = sync.decide(
@@ -109,7 +164,7 @@ class DecideTests(unittest.TestCase):
             state(
                 channel="prod",
                 marker={"frontend_sha": OLD, "content_sha": CONTENT},
-                content_pins={"content": "7" * 40, "published": CONTENT},
+                content_pins={"content": "7" * 40},
                 ci={
                     "id": 111,
                     "status": "completed",
@@ -119,6 +174,27 @@ class DecideTests(unittest.TestCase):
             )
         )
         self.assertEqual(decision["action"], "alert")
+        # The alert names the exact setting and both revisions to act on.
+        self.assertIn("BLOG_PROD_CONTENT_SHA 77777777", decision["reason"])
+        self.assertIn(f"live {CONTENT[:8]}", decision["reason"])
+
+    def test_prod_unreadable_marker_or_content_alerts_instead_of_dispatching(self):
+        for marker in [None, {}, {"frontend_sha": OLD}, {"frontend_sha": OLD, "content_sha": "short"}]:
+            with self.subTest(marker=marker):
+                decision = sync.decide(
+                    state(
+                        channel="prod",
+                        marker=marker,
+                        content_pins={"content": "short"},
+                        ci={
+                            "id": 111,
+                            "status": "completed",
+                            "conclusion": "success",
+                            "updated_at": "2026-11-23T08:00:00Z",
+                        },
+                    )
+                )
+                self.assertEqual(decision["action"], "alert")
 
     def test_site_already_on_head_does_nothing(self):
         decision = sync.decide(

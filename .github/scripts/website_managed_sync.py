@@ -82,7 +82,8 @@ class State:
     ci: dict | None
     legacy_cd_idle: bool
     managed_runs: list = field(default_factory=list)
-    # prod only: operator content pins (BLOG_PROD_CONTENT_SHA, *_PUBLISHED_*).
+    # prod only: operator content pin (BLOG_PROD_CONTENT_SHA). The published
+    # revision is never a setting: it is the live marker's content_sha.
     content_pins: dict = field(default_factory=dict)
     publication_schedule: str = ""
     publication_queue: str = ""
@@ -141,10 +142,19 @@ def scheduled_publication(state):
         if state.publication_check or state.marker["frontend_sha"] == state.head_sha:
             return result("up-to-date", "scheduled content is already live")
         return None
-    if state.content_pins != {"content": content, "published": baseline}:
-        return result("alert", "publication schedule no longer matches the prepared content pins")
+    if state.content_pins.get("content") != content:
+        prepared = str(state.content_pins.get("content") or "")[:8] or "(unset)"
+        return result(
+            "alert",
+            f"BLOG_PROD_PUBLICATION_SCHEDULE content_sha {content[:8]} is not live and differs from "
+            f"BLOG_PROD_CONTENT_SHA {prepared}; replace or delete the schedule variable",
+        )
     if live != baseline:
-        return result("alert", "live content changed after scheduling; review the baseline before publishing")
+        return result(
+            "alert",
+            f"live content {str(live)[:8]} differs from the schedule baseline {baseline[:8]}; "
+            "review the release, then replace or delete BLOG_PROD_PUBLICATION_SCHEDULE",
+        )
     return publication_decision(state, due, content)
 
 
@@ -310,15 +320,18 @@ def decide(state):
     else:
         pins = state.content_pins
         live = marker.get("content_sha")
-        if not use_queue and not (live and pins.get("content") == live == pins.get("published")):
+        if not use_queue and not (SHA.fullmatch(str(live or "")) and pins.get("content") == live):
             # A staged content release is an explicit operator publication;
             # automation only moves the frontend under the live articles.
+            staged = str(pins.get("content") or "")[:8] or "(unset)"
             if lagging_too_long(state):
                 return result(
                     "alert",
-                    "prod content release is staged; publish it manually to ship the frontend",
+                    f"prod content release is staged (BLOG_PROD_CONTENT_SHA {staged} differs from "
+                    f"live {str(live or '?')[:8]}); publish it, or set BLOG_PROD_CONTENT_SHA to the "
+                    "live content_sha, to ship the frontend",
                 )
-            return result("wait", "prod content pins differ from the live content")
+            return result("wait", "BLOG_PROD_CONTENT_SHA differs from the live content")
         inputs = {"ci_run_id": str(ci["id"]), "expected_content_sha": live}
         if use_queue:
             inputs["expected_baseline_content_sha"] = live
@@ -433,10 +446,7 @@ def collect(channel, environment, api=gh_api, marker_reader=read_marker, publica
         )
         if managed
         else [],
-        content_pins={
-            "content": environment.get("BLOG_PROD_CONTENT_SHA", "").strip(),
-            "published": environment.get("BLOG_PROD_PUBLISHED_CONTENT_SHA", "").strip(),
-        }
+        content_pins={"content": environment.get("BLOG_PROD_CONTENT_SHA", "").strip()}
         if channel == "prod"
         else {},
         publication_schedule=environment.get("BLOG_PROD_PUBLICATION_SCHEDULE", "")
