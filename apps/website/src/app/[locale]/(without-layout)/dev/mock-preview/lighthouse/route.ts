@@ -153,6 +153,16 @@ section{padding-block:clamp(64px,8vw,112px)}
 @media (min-width:760px){
   .pillar-grid{grid-template-columns:repeat(3,1fr);gap:24px}
 }
+/* z-index keeps the video above the body::after dark overlay */
+.full-video{position:relative;z-index:4;aspect-ratio:16/9;background:var(--bg-dark)}
+.full-video video{display:block;width:100%;height:100%}
+.fv-btn{position:absolute;bottom:clamp(10px,3vw,40px);display:flex;align-items:center;justify-content:center;gap:8px;height:44px;border:1px solid rgba(255,255,255,.35);border-radius:999px;background:rgba(13,48,54,.72);color:var(--white);font:inherit;font-weight:600;cursor:pointer;transition:background .2s}
+.fv-btn:hover{background:var(--bg-dark)}
+.fv-btn:focus-visible{outline:3px solid var(--primary-lighter);outline-offset:2px}
+.fv-btn[hidden],.fv-btn [hidden]{display:none}
+.fv-play{left:50%;transform:translateX(-50%);padding:0 22px}
+.fv-sound{right:clamp(10px,3vw,40px);width:44px;padding:0}
+@media (max-width:599px){.fv-btn{height:34px;bottom:8px;font-size:.8rem}.fv-btn svg{width:16px;height:16px}.fv-play{padding:0 14px}.fv-sound{width:34px}}
 .pain-section{background:var(--bg-dark);padding-block:clamp(80px,10vw,140px);position:relative;z-index:4}
 body::after{content:'';position:fixed;inset:0;background:var(--bg-dark);opacity:0;pointer-events:none;transition:opacity .5s ease;z-index:3}
 html.dark-nav body::after{opacity:1}
@@ -435,6 +445,13 @@ footer .wrap{max-width:1200px;margin-inline:auto;padding-inline:clamp(16px,5vw,4
       </div>
     </div>
   </div>
+  <div class="full-video">
+    <video muted playsinline preload="none" poster="/assets/landing-page/lighthouse-intro.jpg" aria-label="燈塔介紹影片">
+      <source src="/assets/landing-page/lighthouse-intro.mp4" type="video/mp4">
+    </video>
+    <button type="button" class="fv-btn fv-play" hidden><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/></svg><span>重播</span></button>
+    <button type="button" class="fv-btn fv-sound" aria-label="開啟聲音"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M11 5 6 9H2v6h4l5 4z"/><path class="fv-off" d="m22 9-6 6M16 9l6 6"/><path class="fv-on" hidden d="M15.5 8.5a5 5 0 0 1 0 7M18.5 5.5a9 9 0 0 1 0 13"/></svg></button>
+  </div>
 <section id="pain-section" class="pain-section" aria-labelledby="p-title">
     <div class="wrap">
       <div class="pain-intro"><h2>你也常遇到這些狀況嗎？</h2></div>
@@ -597,6 +614,13 @@ footer .wrap{max-width:1200px;margin-inline:auto;padding-inline:clamp(16px,5vw,4
 </div>
 <div data-page="tutorial" hidden>
 <main>
+  <div class="full-video">
+    <video muted playsinline preload="none" poster="/assets/landing-page/lighthouse-cohort-detail.jpg" aria-label="燈塔梯次細節影片">
+      <source src="/assets/landing-page/lighthouse-cohort-detail.mp4" type="video/mp4">
+    </video>
+    <button type="button" class="fv-btn fv-play" hidden><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/></svg><span>重播</span></button>
+    <button type="button" class="fv-btn fv-sound" aria-label="開啟聲音"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M11 5 6 9H2v6h4l5 4z"/><path class="fv-off" d="m22 9-6 6M16 9l6 6"/><path class="fv-on" hidden d="M15.5 8.5a5 5 0 0 1 0 7M18.5 5.5a9 9 0 0 1 0 13"/></svg></button>
+  </div>
   <section aria-labelledby="feat-title">
     <div class="wrap">
       <div class="sec-head"><p class="eyebrow">燈塔管理</p><h2 id="feat-title" class="h2">看見一群人如何持續往前</h2><p class="lede" style="max-width:36em">燈塔是給導師、教練、講師等專業帶領者的專屬後台。從職涯諮詢、陪跑到工作坊，你可以在課程或會談之間持續支持學員。</p></div>
@@ -922,6 +946,32 @@ footer .wrap{max-width:1200px;margin-inline:auto;padding-inline:clamp(16px,5vw,4
     });
   });
   initReveal();
+  // full-width videos: play muted while in view, offer replay when finished
+  const reduceMotion=window.matchMedia('(prefers-reduced-motion:reduce)').matches;
+  document.querySelectorAll('.full-video').forEach(box=>{
+    const video=box.querySelector('video'),playBtn=box.querySelector('.fv-play'),soundBtn=box.querySelector('.fv-sound');
+    const offer=label=>{playBtn.querySelector('span').textContent=label;playBtn.hidden=false};
+    // AbortError only means we paused before playback began, so it needs no button
+    const play=()=>video.play().catch(err=>{if(err.name!=='AbortError')offer('播放')});
+    video.addEventListener('playing',()=>{playBtn.hidden=true});
+    video.addEventListener('ended',()=>offer('重播'));
+    playBtn.addEventListener('click',play);
+    soundBtn.addEventListener('click',()=>{
+      video.muted=!video.muted;
+      soundBtn.setAttribute('aria-label',video.muted?'開啟聲音':'關閉聲音');
+      soundBtn.querySelector('.fv-off').toggleAttribute('hidden',!video.muted);
+      soundBtn.querySelector('.fv-on').toggleAttribute('hidden',video.muted);
+    });
+    const canAutoplay=!reduceMotion&&'IntersectionObserver' in window;
+    if(!canAutoplay) offer('播放');
+    if(!('IntersectionObserver' in window)) return;
+    new IntersectionObserver(entries=>{
+      if(!entries.at(-1).isIntersecting){
+        video.pause();
+        if(!canAutoplay&&!video.ended) offer('播放');
+      } else if(canAutoplay&&!video.ended) play();
+    },{threshold:0.4}).observe(box);
+  });
   // dark navbar when pain section is visible
   const painEl=document.getElementById('pain-section');
   if(painEl&&'IntersectionObserver' in window){
