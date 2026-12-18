@@ -1,11 +1,5 @@
-import { getEnv } from "@daodao/config";
 import { routing } from "@daodao/i18n/routing";
 import { NextResponse } from "next/server";
-
-const API_URL = (getEnv("NEXT_PUBLIC_API_URL") ?? "https://api.daodao.so").replace(/\/$/, "");
-// Public external_id of the pilot application survey created in DaoDao Admin (admin.daodao.so/admin/surveys).
-// Empty string keeps the form in prototype mode (no submission).
-const PILOT_SURVEY_EXTERNAL_ID = "";
 
 export const dynamic = "force-static";
 
@@ -381,7 +375,8 @@ footer .wrap{max-width:1200px;margin-inline:auto;padding-inline:clamp(16px,5vw,4
 .ft-social-links{display:flex;gap:16px}
 .ft-social-links img{width:36px;height:35px}
 .ft-copy{text-align:center;color:#8AA8AD;font-size:.8rem}
-.version-badge{position:fixed;bottom:max(16px,env(safe-area-inset-bottom,0px));right:16px;z-index:100;font:600 .72rem var(--f-mono);padding:4px 10px;border-radius:999px;background:var(--bg-dark);color:var(--primary-lighter);opacity:.75}
+body:has(#pilot-form:focus-within) .version-badge{display:none}
+.version-badge{pointer-events:none;position:fixed;bottom:max(16px,env(safe-area-inset-bottom,0px));right:16px;z-index:100;font:600 .72rem var(--f-mono);padding:4px 10px;border-radius:999px;background:var(--bg-dark);color:var(--primary-lighter);opacity:.75}
 @media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
 @keyframes fadeUp{from{opacity:0;transform:translateY(32px)}to{opacity:1;transform:translateY(0)}}
 .reveal{opacity:0;transform:translateY(32px)}
@@ -555,10 +550,10 @@ footer .wrap{max-width:1200px;margin-inline:auto;padding-inline:clamp(16px,5vw,4
         <img src="/assets/landing-page/staircase.svg" alt="" aria-hidden="true" style="width:75%;margin:24px auto 0;display:block">
       </div>
       <form id="pilot-form" novalidate>
-        <label for="f-name">你的名字或品牌<input id="f-name" name="name" autocomplete="name" required></label>
+        <label for="f-name"><span>你的名字或品牌 <span class="hint">必填</span></span><input id="f-name" name="name" autocomplete="name" required></label>
         <label for="f-email"><span>Email <span class="hint">必填</span></span><input id="f-email" name="email" type="email" autocomplete="email" required></label>
-        <label for="f-site"><span>網站或社群媒體 <span class="hint">選填</span></span><input id="f-site" name="site" placeholder="個人網站、Threads 或 IG 帳號"></label>
-        <fieldset class="checks"><legend>你的角色 <span class="hint">可複選</span></legend>
+        <label for="f-site"><span>網站或社群媒體 <span class="hint">選填</span></span><input id="f-site" name="site" type="url" placeholder="個人網站、Threads 或 IG 完整網址"></label>
+        <fieldset class="checks"><legend>你的角色 <span class="hint">必填，可複選</span></legend>
           <label><input type="checkbox" name="role" value="Mentor／導師">Mentor／導師</label>
           <label><input type="checkbox" name="role" value="Coach／教練">Coach／教練</label>
           <label><input type="checkbox" name="role" value="講師／老師">講師／老師</label>
@@ -934,22 +929,29 @@ footer .wrap{max-width:1200px;margin-inline:auto;padding-inline:clamp(16px,5vw,4
     io.observe(chatEl);
   } else if(chatEl) chatEl.classList.add('started');
   const form=document.getElementById('pilot-form'),msg=document.getElementById('form-msg');
-  const SURVEY_ID='${PILOT_SURVEY_EXTERNAL_ID}',API='${API_URL}';
-  const norm=t=>String(t||'').replace(/\\s+/g,'').toLowerCase();
-  // Map form fields to survey questions by question text so Admin can reorder questions freely.
+  // Static exports can be served on multiple hosts. Only the live site collects real applications.
+  const host=location.hostname;
+  const base=['daodao.so','www.daodao.so'].includes(host)
+    ? 'https://server.daodao.so/api/v1/surveys/public/960b9b13-4745-4a30-bdeb-b1aebe1356b0'
+    : ['dev.daodao.so','feat.daodao.so','localhost','127.0.0.1'].includes(host)
+      ? 'https://server-dev.daodao.so/api/v1/surveys/public/9a847a33-871a-406b-beba-e9a47c69cda1'
+      : null;
   function buildAnswers(questions,vals){
-    const find=(...keys)=>questions.find(q=>keys.some(k=>norm(q.question_text).includes(norm(k))));
-    const answers=[];
-    const text=(q,v)=>{if(q&&v)answers.push({question_id:q.id,answer_text:v})};
-    text(find('名字','品牌'),vals.name);
-    text(questions.find(q=>q.input_type==='email')||find('email'),vals.email);
-    text(find('網站','社群'),vals.site);
-    text(find('想先讓我們知道','備註'),vals.note);
-    const roleQ=find('角色');
-    if(roleQ&&vals.roles.length){
-      const ids=(roleQ.options||[]).filter(o=>vals.roles.some(r=>norm(o.option_text)===norm(r))).map(o=>o.id);
-      if(ids.length) answers.push({question_id:roleQ.id,selected_option_ids:ids});
-    }
+    const question=label=>{
+      const matches=questions.filter(q=>q.question_text.trim()===label);
+      if(matches.length!==1) throw new Error('Survey question mismatch');
+      return matches[0];
+    };
+    const role=question('你的角色');
+    const ids=vals.roles.map(value=>{
+      const option=role.options.find(o=>o.option_text===value);
+      if(!option) throw new Error('Survey option mismatch');
+      return option.id;
+    });
+    const answers=[['你的名字或品牌',vals.name],['Email',vals.email],['網站或社群媒體',vals.site],['想先讓我們知道的事',vals.note]]
+      .filter(([,value])=>value)
+      .map(([label,value])=>({question_id:question(label).id,answer_text:value}));
+    answers.push({question_id:role.id,selected_option_ids:ids});
     return answers;
   }
   if(form) form.addEventListener('submit',async e=>{
@@ -958,18 +960,23 @@ footer .wrap{max-width:1200px;margin-inline:auto;padding-inline:clamp(16px,5vw,4
     const show=t=>{msg.textContent=t;msg.hidden=false};
     if(!n.value.trim()){show('請填寫你的名字或品牌。');n.focus();return}
     if(!em.value.trim()||!em.checkValidity()){show('請填寫正確的 Email。');em.focus();return}
-    if(!SURVEY_ID){show('這是原型頁面，表單尚未串接。');return}
+    if(!base){show('此預覽網址未開放申請。');return}
     const vals={name:n.value.trim(),email:em.value.trim(),site:document.getElementById('f-site').value.trim(),note:document.getElementById('f-note').value.trim(),roles:[...form.querySelectorAll('input[name="role"]:checked')].map(i=>i.value)};
     const btn=form.querySelector('button[type="submit"]');
+    if(btn.disabled) return;
+    if(vals.site&&(!/^https?:\\/\\//i.test(vals.site)||!document.getElementById('f-site').checkValidity())){
+      show('請填寫以 https:// 或 http:// 開頭的完整網址。');document.getElementById('f-site').focus();return;
+    }
+    if(!vals.roles.length){show('請至少選擇一個角色。');form.querySelector('[name="role"]').focus();return}
     btn.disabled=true;show('送出中…');
     try{
-      const base=API+'/api/v1/surveys/public/'+encodeURIComponent(SURVEY_ID);
       const sr=await fetch(base,{credentials:'omit',cache:'no-store'});
       if(!sr.ok) throw new Error('survey '+sr.status);
       const survey=(await sr.json()).data;
       const answers=buildAnswers(survey.questions||[],vals);
       const r=await fetch(base+'/responses',{method:'POST',credentials:'omit',headers:{'Content-Type':'application/json'},body:JSON.stringify({answers})});
-      if(!r.ok) throw new Error('submit '+r.status);
+      if(r.status===400){show((await r.json()).error?.message||'請檢查填寫內容後再試。');return}
+      if(!r.ok||!(await r.json()).success) throw new Error('submit '+r.status);
       form.reset();show('已收到你的申請，島島團隊會用 Email 與你聯繫。');
     }catch(err){
       console.error('Pilot form submit failed:',err);
