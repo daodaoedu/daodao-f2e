@@ -7,6 +7,7 @@ interface IBasicProfile {
   name?: string | null;
   customId?: string | null;
   photoURL?: string | null;
+  isOpenLocation?: boolean | null;
   locationNameZh?: string | null;
   locationNameEn?: string | null;
   personalSlogan?: string | null;
@@ -28,7 +29,10 @@ export function projectPublicProfile(
     identifier: data.customId || basic.customId || data.id,
     name: data.name || basic.name || unnamed,
     photoURL: data.photoURL || basic.photoURL || undefined,
-    location: (locale === "en" ? basic.locationNameEn : basic.locationNameZh) || undefined,
+    location:
+      basic.isOpenLocation === true
+        ? (locale === "en" ? basic.locationNameEn : basic.locationNameZh) || undefined
+        : undefined,
     slogan:
       data.headline === undefined
         ? (data.personalSlogan ?? basic.personalSlogan ?? undefined)

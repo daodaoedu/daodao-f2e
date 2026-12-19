@@ -8,6 +8,7 @@ const basic = {
   professionalTitle: "Old",
   email: "secret",
   contactEmail: "secret",
+  isOpenLocation: true,
   locationNameZh: "台北",
   locationNameEn: "Taipei",
   selfIntroduction: "Hi",
@@ -33,6 +34,19 @@ const data: UserProfileData = {
   professionalTitle: null,
 };
 describe("public projection", () => {
+  it("hides the city without explicit consent even on legacy responses", () => {
+    for (const isOpenLocation of [false, undefined]) {
+      for (const language of ["zh-TW", "en"]) {
+        const result = projectPublicProfile(
+          { ...basic, isOpenLocation },
+          data,
+          language,
+          "Unknown"
+        );
+        expect(result?.profile.location).toBeUndefined();
+      }
+    }
+  });
   it("refuses to combine different identities", () => {
     expect(projectPublicProfile(basic, { ...data, id: "other" }, "en", "Unknown")).toBeNull();
   });
