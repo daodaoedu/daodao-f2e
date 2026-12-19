@@ -1,9 +1,11 @@
 "use client";
 
 import { cn } from "@daodao/ui/lib/utils";
-import { useState } from "react";
+import { createContext, useState } from "react";
 import { useLayoutGuest } from "./session-hint";
 import { Sidebar } from "./sidebar";
+
+export const GuestPreviewContext = createContext<((active: boolean) => void) | null>(null);
 
 export function WithLayoutFrame({
   children,
@@ -17,7 +19,8 @@ export function WithLayoutFrame({
   const [isSidebarCollapsed, setIsSidebarCollapsed] = useState(false);
   // 確定是訪客時不留側欄空位（daodao#567）；判斷方式見 useLayoutGuest
   const isGuest = useLayoutGuest();
-  const reserveSidebar = showSidebarForGuests || !isGuest;
+  const [guestPreview, setGuestPreview] = useState(false);
+  const reserveSidebar = !guestPreview && (showSidebarForGuests || !isGuest);
 
   return (
     <>
@@ -34,13 +37,17 @@ export function WithLayoutFrame({
           className
         )}
       >
-        {children}
+        <GuestPreviewContext.Provider value={setGuestPreview}>
+          {children}
+        </GuestPreviewContext.Provider>
       </div>
-      <Sidebar
-        isCollapsed={isSidebarCollapsed}
-        onToggleSidebar={() => setIsSidebarCollapsed((collapsed) => !collapsed)}
-        showForGuests={showSidebarForGuests}
-      />
+      {!guestPreview && (
+        <Sidebar
+          isCollapsed={isSidebarCollapsed}
+          onToggleSidebar={() => setIsSidebarCollapsed((collapsed) => !collapsed)}
+          showForGuests={showSidebarForGuests}
+        />
+      )}
     </>
   );
 }
