@@ -302,6 +302,10 @@
   .page[data-member="true"] .grid {
     padding-bottom: calc(150px + env(safe-area-inset-bottom));
   }
+  .page[data-member="true"] .tabs {
+    padding-left: 48px;
+    min-height: 64px;
+  }
   .page[data-member="true"] .bar {
     min-height: 78px;
     padding-left: 48px;
