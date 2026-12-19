@@ -142,3 +142,15 @@ describe("profile introduction updates", () => {
     expect(body.get("selfIntroduction")).toBe(expected);
   });
 });
+
+describe("public profile access", () => {
+  it.each([401, 403, 404])("preserves the API refusal status %i", async (status) => {
+    wrapFetch.mockReset();
+    wrapFetch.mockResolvedValue(Response.json({ success: false }, { status }));
+    await expect(getUserProfileByIdentifier("angie")).rejects.toMatchObject({ status });
+    expect(wrapFetch).toHaveBeenCalledWith(
+      expect.any(String),
+      expect.objectContaining({ cache: "no-store" })
+    );
+  });
+});

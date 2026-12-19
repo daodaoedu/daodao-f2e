@@ -9,6 +9,7 @@ export * from "./activity-hooks";
 // Admin Service
 export * from "./admin";
 export * from "./admin-hooks";
+export * from "./anonymous-participation";
 // Auth Service
 export * from "./auth";
 export * from "./auth-hooks";
@@ -72,6 +73,8 @@ export * from "./practice";
 export * from "./practice-hooks";
 export * from "./practice-summary-page";
 export * from "./practice-summary-page-hooks";
+// User Service
+export * from "./profile-portfolio";
 // Reaction Service
 export * from "./reaction";
 export * from "./reaction-hooks";
@@ -94,7 +97,6 @@ export * from "./tag-hooks";
 // Timeline Service
 export * from "./timeline";
 export * from "./timeline-hooks";
-// User Service
 export * from "./user";
 export * from "./user-hooks";
 // User Island Service

@@ -1,18 +1,17 @@
 "use client";
 
-import { useUserPractices } from "@daodao/api";
+import { getAnonymousPersonaPrompt, getAnonymousPractices, useUserPractices } from "@daodao/api";
 import { ArrowRightOutlineSvg, BookSvg, ExperimentSvg, FlagSvg, NoteSvg } from "@daodao/assets";
 import { useAuth } from "@daodao/auth";
-import { useTranslations } from "@daodao/i18n";
-import { useIsMobile, useScrollVisibility } from "@daodao/shared";
+import { useLocale, useTranslations } from "@daodao/i18n";
 import { Badge } from "@daodao/ui/components/badge";
 import { Button } from "@daodao/ui/components/button";
 import { Checkbox } from "@daodao/ui/components/checkbox";
 import { CustomLink } from "@daodao/ui/components/custom-link";
 import { cn } from "@daodao/ui/lib/utils";
 import type { ElementType } from "react";
-import { useEffect, useMemo, useState } from "react";
-import { createPortal } from "react-dom";
+import { useId, useMemo, useState } from "react";
+import useSWR, { SWRConfig } from "swr";
 import { PersonaProfileMe } from "@/components/persona/persona-profile-me";
 import { PersonaProfileUser } from "@/components/persona/persona-profile-user";
 import type { PracticeStatus } from "@/constants/practice-status";
@@ -39,6 +38,7 @@ interface PracticeSectionProps {
    * 用戶 ID，如果提供則獲取該用戶的實踐，否則獲取當前登入用戶的實踐
    */
   userId: string;
+  anonymous?: boolean;
 }
 
 interface Tab {
@@ -52,36 +52,102 @@ interface Tab {
 /**
  * 「主題實踐」區塊組件
  */
-export function PracticeSection({ userId }: PracticeSectionProps) {
+export function PracticeSection({ userId, anonymous }: PracticeSectionProps) {
+  if (anonymous) {
+    // Discard this snapshot on exit, including when re-entering preview for the same user.
+    return (
+      <SWRConfig key={userId} value={{ provider: () => new Map() }}>
+        <AnonymousPractices userId={userId} />
+      </SWRConfig>
+    );
+  }
+  return <MemberPractices key={userId} userId={userId} />;
+}
+
+function MemberPractices({ userId }: { userId: string }) {
+  const { user } = useAuth();
+  const { data, isLoading, error } = useUserPractices(userId, { status: "all" });
+  return (
+    <PracticeList
+      userId={userId}
+      isOwnData={user?.id === userId}
+      items={data?.data}
+      isLoading={isLoading}
+      error={error}
+    />
+  );
+}
+
+function AnonymousPractices({ userId }: { userId: string }) {
+  const { data, isLoading, error } = useSWR(["anonymous-practices", userId], () =>
+    getAnonymousPractices(userId)
+  );
+  return (
+    <PracticeList
+      anonymous
+      userId={userId}
+      isOwnData={false}
+      items={data}
+      isLoading={isLoading}
+      error={error}
+    />
+  );
+}
+
+function AnonymousPersona({ userId }: { userId: string }) {
+  const t = useTranslations("persona");
+  const locale = useLocale() === "en" ? "en" : "zh-TW";
+  const [exclude, setExclude] = useState<number>();
+  const { data, isLoading, error } = useSWR(["anonymous-prompt", userId, locale, exclude], () =>
+    getAnonymousPersonaPrompt(userId, locale, exclude)
+  );
+  if (isLoading) return <p>{t("userProfile.loading")}</p>;
+  if (error) return <p role="alert">{t("myProfile.loadError")}</p>;
+  if (!data) return <p>{t("userProfile.noAnswer")}</p>;
+  return (
+    <div className="space-y-3">
+      <p>{data.prompt}</p>
+      <p className="text-sm text-[var(--muted)]">{t("unansweredHint")}</p>
+      <Button
+        type="button"
+        variant="ghost"
+        className="text-[var(--accent)]"
+        onClick={() => setExclude(data.id)}
+      >
+        {t("userProfile.switchQuestion")}
+      </Button>
+    </div>
+  );
+}
+
+interface PracticeListProps extends PracticeSectionProps {
+  isOwnData: boolean;
+  items?: Awaited<ReturnType<typeof getAnonymousPractices>>;
+  isLoading: boolean;
+  error: unknown;
+}
+
+function PracticeList({
+  userId,
+  anonymous,
+  isOwnData,
+  items,
+  isLoading,
+  error,
+}: PracticeListProps) {
   const t = useTranslations("app_product");
   const dashboardT = useTranslations("dashboard");
   const [activeTab, setActiveTab] = useState<TabType>("practices");
   const [includeCompleted, setIncludeCompleted] = useState(true);
-  const [isMounted, setIsMounted] = useState(false);
-  const isMobile = useIsMobile();
-  const isScrolled = useScrollVisibility({ threshold: 167 });
-  const { user } = useAuth();
-
-  const {
-    data: practicesData,
-    isLoading,
-    error,
-  } = useUserPractices(userId, {
-    status: "all", // 獲取所有狀態的實踐（未開始、進行中、已完成等）
-  });
-
-  // 判斷是否為自己的資料
-  const isOwnData = useMemo(() => {
-    return user?.id === userId;
-  }, [user?.id, userId]);
+  const filterId = useId();
 
   // 將 API 資料轉換為組件需要的格式
   const practices: PracticeItem[] = useMemo(() => {
-    if (!practicesData?.data) {
+    if (!items) {
       return [];
     }
 
-    return practicesData.data.map((practice) => ({
+    return items.map((practice) => ({
       id: practice.id,
       // 燈塔場次實踐依自身期間顯示，不顯示草稿（daodao#544）
       status: mapPracticeStatusToTaskStatus(
@@ -92,11 +158,7 @@ export function PracticeSection({ userId }: PracticeSectionProps) {
       description: practice.practiceAction || "",
       tags: practice.tags || [],
     }));
-  }, [practicesData]);
-
-  useEffect(() => {
-    setIsMounted(true);
-  }, []);
+  }, [items]);
 
   const personaT = useTranslations("persona");
   const tabs: Tab[] = [
@@ -151,14 +213,15 @@ export function PracticeSection({ userId }: PracticeSectionProps) {
     : practices.filter((p) => p.status !== TaskStatus.completed);
 
   const renderSubNavigation = () => {
-    const content = (
-      <>
+    return (
+      <div className="mb-5 grid grid-cols-4 gap-1">
         {tabs.map(({ Icon, ...tab }) => (
           <Button
             key={tab.id}
             variant="ghost"
             onClick={() => setActiveTab(tab.id)}
-            className="flex flex-col items-center gap-0.5 p-0 h-auto"
+            aria-pressed={activeTab === tab.id}
+            className="flex min-w-0 flex-col items-center gap-0.5 p-0 h-auto whitespace-normal"
             aria-label={tab.label}
             animation="none"
             disabled={tab.disabled}
@@ -167,16 +230,16 @@ export function PracticeSection({ userId }: PracticeSectionProps) {
               className={cn(
                 "size-10 flex items-center justify-center rounded-full transition-colors",
                 activeTab === tab.id
-                  ? "text-logo-cyan bg-logo-cyan/10 md:bg-logo-cyan md:text-white"
-                  : "bg-white text-bg-dark"
+                  ? "text-[var(--accent)] bg-[var(--soft)]"
+                  : "bg-[var(--surface)] text-[var(--ink)]"
               )}
             >
               <Icon className="size-6" />
             </div>
             <div
               className={cn(
-                "text-xs text-bg-dark leading-normal text-center",
-                activeTab !== tab.id && "opacity-50"
+                "text-xs text-[var(--ink)] leading-normal text-center",
+                activeTab !== tab.id && "text-[var(--muted)]"
               )}
             >
               <span className="md:hidden">{tab.mobileLabel ?? tab.label}</span>
@@ -184,53 +247,32 @@ export function PracticeSection({ userId }: PracticeSectionProps) {
             </div>
           </Button>
         ))}
-      </>
-    );
-
-    if (!isMounted) return null;
-
-    if (isMobile) {
-      return createPortal(
-        <div
-          className={cn(
-            "fixed top-0 inset-x-0 z-40 grid grid-cols-4 bg-white border-b border-light-gray px-5 py-2.5 transition-transform",
-            isScrolled ? "translate-y-0" : "-translate-y-full"
-          )}
-        >
-          {content}
-        </div>,
-        document.body
-      );
-    }
-
-    return (
-      <div
-        className={cn(
-          "hidden md:absolute md:top-0 md:right-full md:flex md:flex-col md:gap-4 md:mt-6 md:mr-3"
-        )}
-      >
-        {content}
       </div>
     );
   };
 
+  function renderPersona() {
+    if (anonymous) return <AnonymousPersona userId={userId} />;
+    return isOwnData ? <PersonaProfileMe /> : <PersonaProfileUser targetUserId={userId} />;
+  }
+
   return (
-    <div className="relative bg-white rounded-2xl p-6">
+    <div className="relative">
       {/* 標題和篩選 */}
-      <div className="flex items-center justify-between mb-6">
-        <h2 className="text-lg font-medium text-bg-dark">
+      <div className="flex flex-wrap items-center justify-between mb-6">
+        <h2 className="text-lg font-medium text-[var(--ink)]">
           {activeTab === "persona" ? personaT("tabLabel") : t("practice_section_title")}
         </h2>
         {activeTab !== "persona" && practices.length > 0 && (
           <div className="flex items-center gap-2">
             <Checkbox
-              id="include-completed"
+              id={filterId}
               checked={includeCompleted}
               onCheckedChange={(checked) => setIncludeCompleted(checked === true)}
             />
             <label
-              htmlFor="include-completed"
-              className="text-sm text-text-dark cursor-pointer select-none"
+              htmlFor={filterId}
+              className="text-sm text-[var(--ink)] cursor-pointer select-none"
             >
               {t("practice_include_completed")}
             </label>
@@ -243,22 +285,18 @@ export function PracticeSection({ userId }: PracticeSectionProps) {
 
       {/* 內容區域 */}
       {activeTab === "persona" ? (
-        isOwnData ? (
-          <PersonaProfileMe />
-        ) : (
-          <PersonaProfileUser targetUserId={userId} />
-        )
+        renderPersona()
       ) : (
         <div className="space-y-2.5">
           {isLoading ? (
-            <div className="text-center py-8 text-basic-400">{t("loading")}</div>
+            <div className="text-center py-8 text-[var(--muted)]">{t("loading")}</div>
           ) : error ? (
-            <div className="text-center py-8 text-basic-400">{t("load_failed_retry")}</div>
+            <div className="text-center py-8 text-[var(--muted)]">{t("load_failed_retry")}</div>
           ) : filteredPractices.length === 0 ? (
             isOwnData ? (
               <RandomPracticesSection compact />
             ) : (
-              <div className="text-center py-8 text-basic-400">
+              <div className="text-center py-8 text-[var(--muted)]">
                 {activeTab === "practices" && t("practice_empty_practices")}
                 {activeTab === "plans" && t("practice_empty_plans")}
                 {activeTab === "ideas" && t("practice_empty_ideas")}
@@ -269,7 +307,7 @@ export function PracticeSection({ userId }: PracticeSectionProps) {
               <CustomLink
                 key={practice.id}
                 href={`/practices/${practice.id}`}
-                className="block p-4 rounded-lg border-b border-bg-gray hover:shadow-sm transition-shadow bg-white"
+                className="block p-4 rounded-lg border-b border-[var(--line)] hover:shadow-sm transition-shadow bg-[var(--surface)]"
               >
                 <div className="flex-1 min-w-0">
                   <div className="flex items-center justify-between gap-2 mb-2">
@@ -281,7 +319,7 @@ export function PracticeSection({ userId }: PracticeSectionProps) {
                         </Badge>
                       ))}
                       {practice.tags.length > 2 && (
-                        <span className="text-xs text-basic-400 py-0.5">
+                        <span className="text-xs text-[var(--muted)] py-0.5">
                           +{practice.tags.length - 2}
                         </span>
                       )}
@@ -289,10 +327,12 @@ export function PracticeSection({ userId }: PracticeSectionProps) {
                   </div>
                   <div className="flex items-center gap-2">
                     <div className="flex-1 min-w-0">
-                      <h3 className="text-base font-medium text-text-dark line-clamp-1 mb-1">
+                      <h3 className="text-base font-medium text-[var(--ink)] line-clamp-1 mb-1">
                         {practice.title}
                       </h3>
-                      <p className="text-xs text-text-dark line-clamp-1">{practice.description}</p>
+                      <p className="text-xs text-[var(--ink)] line-clamp-1">
+                        {practice.description}
+                      </p>
                     </div>
                     <div className="shrink-0">
                       <ArrowRightOutlineSvg className="size-5 text-light-gray" />

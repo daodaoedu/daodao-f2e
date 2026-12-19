@@ -7,6 +7,7 @@ import { z } from "zod";
 import { client, getApiBaseUrl, unauthorizedHandler } from "../client";
 import { type ApiError, apiErrorFromBody } from "../errors";
 import type { components, paths } from "../types";
+import { type ProfilePortfolio, readProfilePortfolio } from "./profile-portfolio";
 
 // ============================================================================
 // Types
@@ -17,6 +18,7 @@ import type { components, paths } from "../types";
  * 對應後端 GET /api/v1/users/profile/:identifier
  */
 export interface UserProfileData {
+  portfolio?: ProfilePortfolio;
   id: string;
   name: string | null;
   headline?: string | null;
@@ -180,6 +182,7 @@ export const getUserProfileByIdentifier = async (
     {
       method: "GET",
       credentials: "include",
+      cache: "no-store",
       headers,
     }
   );
@@ -187,7 +190,7 @@ export const getUserProfileByIdentifier = async (
     const errorData = await response
       .json()
       .catch(() => ({ error: { message: "Failed to fetch user profile" } }));
-    throw new Error(errorData?.error?.message ?? "Failed to fetch user profile");
+    throw apiErrorFromBody(response.status, errorData, "Failed to fetch user profile");
   }
   const result: UserProfileResponse = await response.json();
   // Copy only public fields. A legacy response may also contain the account email
@@ -199,6 +202,7 @@ export const getUserProfileByIdentifier = async (
   const empty = data.publicEmailStatus === "empty" && data.publicEmail === null;
   const links = data.contactList;
   result.data = {
+    portfolio: readProfilePortfolio(data.portfolio),
     id: data.id,
     name: data.name,
     professionalTitle: data.professionalTitle,

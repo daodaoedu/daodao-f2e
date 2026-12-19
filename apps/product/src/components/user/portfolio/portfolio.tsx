@@ -13,7 +13,8 @@ import {
   TowerControl,
   Users,
 } from "lucide-react";
-import { type ReactNode, useEffect, useRef, useState } from "react";
+import { type ReactNode, useContext, useEffect, useLayoutEffect, useRef, useState } from "react";
+import { GuestPreviewContext } from "@/components/layout/with-layout-frame";
 import { resolveActivityCardHref } from "@/constants/activity-card-href";
 import { Contact, OwnerActions } from "./actions";
 import { type IPortfolio, type IProgramme, portfolioView } from "./model";
@@ -33,7 +34,7 @@ type ViewerType =
   | {
       role: "owner";
       loadAnonymous: (signal: AbortSignal) => Promise<IContent>;
-      saveServices: (items: IService[]) => Promise<IService[]>;
+      saveServices?: (items: IService[]) => Promise<IService[]>;
     };
 
 interface PortfolioProps extends IContent {
@@ -62,6 +63,13 @@ function PortfolioSession({ locale, viewer, header, ...initial }: PortfolioProps
   const [retry, setRetry] = useState<IService[] | null>(null);
   const [saved, setSaved] = useState<IService[]>();
   const [preview, setPreview] = useState<"loading" | "error" | IContent>();
+  const setGuestPreview = useContext(GuestPreviewContext);
+  const previewing = preview !== undefined;
+  useLayoutEffect(() => {
+    if (!previewing || !setGuestPreview) return;
+    setGuestPreview(true);
+    return () => setGuestPreview(false);
+  }, [previewing, setGuestPreview]);
   const request = useRef<AbortController | null>(null);
   useEffect(() => {
     const pref = getStorage<string>(StorageEnum.ProfileTheme).get();
@@ -88,6 +96,7 @@ function PortfolioSession({ locale, viewer, header, ...initial }: PortfolioProps
   }
 
   const owner = viewer.role === "owner" && !preview;
+  const saveServices = owner ? viewer.saveServices : undefined;
   const content = typeof preview === "object" ? preview : initial;
   const profile = content.profile;
   const view = portfolioView(profile, owner);
@@ -102,9 +111,18 @@ function PortfolioSession({ locale, viewer, header, ...initial }: PortfolioProps
     resolveContact(profile.publicEmailStatus, profile.publicEmail).kind === "empty";
 
   return (
-    <div className={styles.page} data-theme={dark ? "dark" : "light"}>
+    <div
+      className={styles.page}
+      data-member={viewer.role !== "visitor" && !previewing}
+      data-theme={dark ? "dark" : "light"}
+    >
       <header className={styles.bar}>
         {header}
+        {!header && (viewer.role === "visitor" || previewing) && (
+          <a className={styles.home} href={english ? "/en" : "/"}>
+            {english ? "Dao Dao" : "島島阿學"}
+          </a>
+        )}
         {preview && (
           <Button
             variant="ghost"
@@ -205,7 +223,7 @@ function PortfolioSession({ locale, viewer, header, ...initial }: PortfolioProps
               >
                 {view.recent.length > 0 && <a href="#recent">{upcoming}</a>}
                 {view.past.length > 0 && <a href="#past">{past}</a>}
-                {view.showServices && (
+                {view.showServices && (saveServices || view.services.length > 0) && (
                   <a href="#services">{english ? "My services" : "我的服務"}</a>
                 )}
                 {content.participation && <a href="#participation">{participation}</a>}
@@ -214,7 +232,7 @@ function PortfolioSession({ locale, viewer, header, ...initial }: PortfolioProps
               <Programmes locale={locale} items={view.past} title={past} id="past" />
             </>
           )}
-          {owner && view.showServices && (
+          {saveServices && view.showServices && (
             <section id="services">
               <Services
                 english={english}
@@ -222,14 +240,14 @@ function PortfolioSession({ locale, viewer, header, ...initial }: PortfolioProps
                 retry={retry}
                 setRetry={setRetry}
                 onSave={async (items) => {
-                  const result = await viewer.saveServices(items);
+                  const result = await saveServices(items);
                   setSaved(result);
                   return result;
                 }}
               />
             </section>
           )}
-          {ready && !owner && view.showServices && (
+          {ready && !saveServices && view.showServices && (
             <section id="services">
               <Services english={english} items={view.services} />
             </section>
@@ -290,7 +308,25 @@ function Programmes({
               <ArrowUpRight aria-hidden size={18} />
             </h3>
             {item.description && <p>{item.description}</p>}
-            {item.format && <span className={styles.tag}>{item.format}</span>}
+            {item.format && (
+              <span className={styles.tag}>
+                {item.format
+                  .split(",")
+                  .map((mode) => {
+                    switch (mode.trim()) {
+                      case "sync":
+                        return locale === "en" ? "Live online" : "線上同步";
+                      case "async":
+                        return locale === "en" ? "Asynchronous" : "非同步";
+                      case "physical":
+                        return locale === "en" ? "In person" : "實體";
+                      default:
+                        return mode;
+                    }
+                  })
+                  .join(locale === "en" ? ", " : "、")}
+              </span>
+            )}
           </a>
         ))}
       </div>

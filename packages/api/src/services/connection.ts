@@ -1,4 +1,5 @@
-import { getApiBaseUrl, unauthorizedHandler } from "../client";
+import { getRequiredEnv } from "@daodao/config";
+import { client, getApiBaseUrl, unauthorizedHandler } from "../client";
 import { apiErrorFromBody } from "../errors";
 
 // ============================================================================
@@ -141,6 +142,42 @@ export const getConnections = async (
   if (!res.ok) throw new Error("載入夥伴列表失敗");
   return res.json();
 };
+
+/** SSR only. Call after verifying that the session owns the requested profile. */
+export async function getOwnerConnectionCount(cookieHeader: string): Promise<number | null> {
+  if (typeof window !== "undefined" || !/^[\w-]+=[^;\s]+$/.test(cookieHeader)) return null;
+
+  try {
+    // Use the same Web API origin as the session lookup, never a mobile or default origin.
+    const baseUrl = getRequiredEnv("NEXT_PUBLIC_API_URL").replace(/\/$/, "");
+    const limit = 100;
+    const ids = new Set<number>();
+    const signal = AbortSignal.timeout(5000);
+    // The public profile hides the owner's total too. The list response omits pagination.
+    for (let page = 1; !signal.aborted; page++) {
+      const { data, error, response } = await client.GET("/api/v1/connections", {
+        baseUrl,
+        params: { query: { page, limit } },
+        headers: { Cookie: cookieHeader },
+        cache: "no-store",
+        signal,
+      });
+      if (error || !response.ok || data?.success !== true || !Array.isArray(data.data)) return null;
+      if (data.data.length > limit) return null;
+      for (const { connectionId } of data.data) {
+        if (!Number.isSafeInteger(connectionId) || connectionId < 1 || ids.has(connectionId)) {
+          return null;
+        }
+        ids.add(connectionId);
+      }
+      if (data.data.length < limit) return ids.size;
+    }
+  } catch {
+    // An unavailable count must never appear as zero or as a partial total.
+    return null;
+  }
+  return null;
+}
 
 export const getIncomingConnectionRequests = async (
   params?: IPaginationParams
