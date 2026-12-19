@@ -30,11 +30,13 @@ type ResetPasswordRequest = paths["/api/v1/auth/reset-password"]["post"]["reques
 }
   ? T
   : never;
-type VerifyEmailRequest = paths["/api/v1/auth/verify-email"]["post"]["requestBody"] extends {
-  content: { "application/json": infer T };
-}
-  ? T
-  : never;
+// requestBody 在 OpenAPI 型別裡是選填，要先去掉 undefined 才推得出 body 型別（原本推成 never）
+type VerifyEmailRequest =
+  NonNullable<paths["/api/v1/auth/verify-email"]["post"]["requestBody"]> extends {
+    content: { "application/json": infer T };
+  }
+    ? T
+    : never;
 type ResendVerificationRequest =
   NonNullable<paths["/api/v1/auth/resend-verification"]["post"]["requestBody"]> extends {
     content: { "application/json": infer T };

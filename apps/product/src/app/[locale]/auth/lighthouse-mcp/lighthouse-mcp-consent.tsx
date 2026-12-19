@@ -1,0 +1,134 @@
+"use client";
+
+import { useAuth } from "@daodao/auth";
+import { useLocale, useTranslations } from "@daodao/i18n";
+import { getPathname, Link } from "@daodao/i18n/navigation";
+import { Button } from "@daodao/ui/components/button";
+import { useRef, useState } from "react";
+import { requestLighthouseMcpCode } from "@/lib/lighthouse-mcp-consent";
+
+interface Props {
+  transactionId: string | null;
+  callback: string | null;
+  apiOrigin: string | null;
+}
+
+export function LighthouseMcpConsent({ transactionId, callback, apiOrigin }: Props) {
+  const t = useTranslations("auth.lighthouseMcp");
+  const locale = useLocale();
+  const { user, isAuthenticated, isLoading, authCheckUnavailable, refreshAuth } = useAuth();
+  const [pending, setPending] = useState(false);
+  const [failed, setFailed] = useState(false);
+  const submission = useRef(false);
+
+  const callbackForm = (fields: Record<string, string>) => {
+    if (!callback) return;
+    const form = document.createElement("form");
+    form.method = "POST";
+    form.action = callback;
+    form.hidden = true;
+    for (const [name, value] of Object.entries(fields)) {
+      const input = document.createElement("input");
+      input.type = "hidden";
+      input.name = name;
+      input.value = value;
+      form.append(input);
+    }
+    document.body.append(form);
+    try {
+      form.submit();
+    } finally {
+      form.remove();
+    }
+  };
+
+  const approve = async () => {
+    if (
+      !transactionId ||
+      !callback ||
+      !apiOrigin ||
+      !isAuthenticated ||
+      !user ||
+      submission.current
+    ) {
+      return;
+    }
+    submission.current = true;
+    setPending(true);
+    setFailed(false);
+    try {
+      const code = await requestLighthouseMcpCode(apiOrigin, transactionId);
+      if (code) {
+        callbackForm({ transactionId, code });
+        return;
+      }
+    } catch {
+      // Use local copy for backend errors so credentials and upstream messages never appear.
+    }
+    submission.current = false;
+    setPending(false);
+    setFailed(true);
+  };
+
+  const deny = () => {
+    if (!transactionId || !callback || submission.current) return;
+    submission.current = true;
+    setPending(true);
+    callbackForm({ transactionId, error: "access_denied" });
+  };
+
+  const loginDestination = getPathname({
+    locale,
+    href: { pathname: "/auth/lighthouse-mcp", query: { transactionId: transactionId ?? "" } },
+  });
+
+  return (
+    <main className="mx-auto flex min-h-screen max-w-lg flex-col justify-center gap-5 px-5 py-12">
+      <h1 className="text-2xl font-semibold text-text-dark">{t("title")}</h1>
+      {transactionId && callback && apiOrigin ? (
+        <>
+          <p className="text-text-gray">{t("scope")}</p>
+          {isAuthenticated && user && (
+            <p className="break-words text-sm text-text-dark">
+              {t("account", { name: user.name || user.email || t("accountFallback") })}
+            </p>
+          )}
+          {isLoading && <output>{t("loading")}</output>}
+          {failed && <p role="alert">{t("failed")}</p>}
+          {authCheckUnavailable && <p role="alert">{t("authUnavailable")}</p>}
+          <div className="flex flex-wrap gap-3">
+            {authCheckUnavailable ? (
+              <Button onClick={() => void refreshAuth()} variant="outline" disabled={pending}>
+                {t("retryAuth")}
+              </Button>
+            ) : !isLoading && (!isAuthenticated || !user) ? (
+              <Button asChild variant="orange">
+                <Link href={{ pathname: "/auth/login", query: { redirect: loginDestination } }}>
+                  {t("signIn")}
+                </Link>
+              </Button>
+            ) : (
+              <Button
+                onClick={() => void approve()}
+                variant="orange"
+                disabled={pending || isLoading}
+              >
+                {pending ? t("pending") : t("approve")}
+              </Button>
+            )}
+            <Button onClick={deny} variant="outline" disabled={pending || isLoading}>
+              {t("deny")}
+            </Button>
+          </div>
+        </>
+      ) : (
+        <p role="alert" className="text-text-dark">
+          {t("invalid")}
+        </p>
+      )}
+      <Link href="/auth/lighthouse-mcp/access" className="self-start underline text-text-dark">
+        {t("manageAccess")}
+      </Link>
+    </main>
+  );
+}

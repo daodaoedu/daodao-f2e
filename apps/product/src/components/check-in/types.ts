@@ -67,6 +67,11 @@ export interface ICheckInStatusOptions {
    * 用於判斷實踐是否已到期，到期後顯示「觀看總結」按鈕
    */
   endDate?: string | null;
+  /**
+   * 判斷到期與開始日用的日曆日（local midnight）；未提供時用瀏覽器今天。
+   * 首頁場次實踐傳場次當地日，讓跨時區學員在場次最後一天仍可打卡（daodao#613）
+   */
+  today?: Date;
 }
 
 /**

@@ -42,6 +42,8 @@ export interface LoginDialogProps {
   onLogin?: () => void;
   /** 是否允許關閉（預設: true） */
   dismissible?: boolean;
+  /** 覆寫標題（預設：歡迎回來島島阿學） */
+  title?: string;
 }
 
 /**
@@ -67,6 +69,7 @@ export const LoginDialog = ({
   className,
   onLogin,
   dismissible = true,
+  title,
 }: LoginDialogProps) => {
   const t = useTranslations("auth");
   const locale = useLocale();
@@ -125,7 +128,7 @@ export const LoginDialog = ({
         >
           <SheetHeader showCloseButton={dismissible}>
             <SheetTitle className="text-3xl font-medium text-bg-dark mb-2 mt-10">
-              {t("login_dialog_title")}
+              {title ?? t("login_dialog_title")}
             </SheetTitle>
             <SheetDescription className="text-base text-center text-text-dark">
               {t("login_dialog_subtitle")}
@@ -197,7 +200,7 @@ export const LoginDialog = ({
             <div>
               <DialogHeader className="w-full mb-10 pt-0">
                 <DialogTitle className="text-3xl text-left font-medium text-bg-dark mb-2">
-                  {t("login_dialog_title")}
+                  {title ?? t("login_dialog_title")}
                 </DialogTitle>
                 <DialogDescription className="text-base text-left text-text-dark">
                   {t("login_dialog_subtitle")}

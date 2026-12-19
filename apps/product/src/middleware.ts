@@ -158,7 +158,19 @@ function normalizeRedirectLocation(request: NextRequest, response: NextResponse)
 }
 
 export default async function middleware(request: NextRequest) {
+  if (request.nextUrl.pathname === "/guide") return NextResponse.next();
   const { pathname } = request.nextUrl;
+  if (/^\/(?:en\/|zh-TW\/)?auth\/landing\/?$/.test(pathname)) {
+    const access = await hasLighthouseAccess(request);
+    const hasActiveOrganization = access.organizations?.some(({ status }) => status === "active");
+    const destination = request.nextUrl.clone();
+    const locale = /^\/(en|zh-TW)\//.exec(pathname)?.[1] ?? routing.defaultLocale;
+    destination.pathname = hasActiveOrganization ? `/${locale}/lighthouse` : `/${locale}`;
+    destination.search = "";
+    const response = normalizeRedirectLocation(request, NextResponse.redirect(destination));
+    response.headers.set("Cache-Control", "private, no-store");
+    return response;
+  }
   if (pathname === "/zh-TW/dev/practice-expectations" && getEnv("NODE_ENV") === "development") {
     return NextResponse.next();
   }

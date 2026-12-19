@@ -16,4 +16,5 @@ export interface ICheckInDateSelectorProps {
   title?: string;
   /** 關閉按鈕的目標路由 */
   closeActionTo?: string;
+  headerActionsRef?: (element: HTMLDivElement | null) => void;
 }

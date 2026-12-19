@@ -236,7 +236,7 @@ class BlogDevPreviewTests(unittest.TestCase):
 
     def prod_env(self, **extra):
         return {
-            "BRANCH_NAME": "prod",
+            "BRANCH_NAME": "main",
             "BLOG_DEV_PREVIEW_CONTENT_SHA": "",
             "BLOG_PROD_CONTENT_SHA": self.sha,
             "BLOG_PROD_APPROVALS": self.APPROVALS,
@@ -291,8 +291,9 @@ class BlogDevPreviewTests(unittest.TestCase):
                 self.assertFalse(self.env_file.exists())
                 self.assertEqual(list(self.runner_temp.iterdir()), [])
 
-    def test_prod_pin_is_ignored_outside_prod_and_invalid_prod_pin_fails(self):
-        for branch in ("dev", "main", "feat/demo"):
+    def test_prod_pin_is_ignored_outside_main_and_invalid_prod_pin_fails(self):
+        # The frozen prod branch must not build production Blog content any more.
+        for branch in ("dev", "prod", "feat/demo"):
             with self.subTest(branch=branch):
                 self.output_file.unlink(missing_ok=True)
                 result = self.run_helper(
@@ -388,8 +389,8 @@ class BlogDevPreviewTests(unittest.TestCase):
 
         for index, (branch, pin, helper, success, expected) in enumerate(
             [
-                ("prod", self.sha, False, True, None),
-                ("prod", self.sha, True, True, None),
+                ("main", self.sha, False, True, None),
+                ("main", self.sha, True, True, None),
                 ("feat/older", self.sha, False, True, None),
                 ("dev", self.sha, False, True, "enabled=false\n"),
                 (
@@ -434,14 +435,14 @@ class BlogDevPreviewTests(unittest.TestCase):
                 else:
                     self.assertEqual(output.read_text(), expected)
 
-    def test_prod_content_pin_selects_only_on_prod_branch(self):
+    def test_prod_content_pin_selects_only_on_main_branch(self):
         workflow = yaml.safe_load(WORKFLOW.read_text())
         step = next(
             s
             for s in workflow["jobs"]["build-website"]["steps"]
             if s.get("id") == "blog-preview"
         )
-        for branch, expected in (("prod", True), ("dev", False), ("main", False)):
+        for branch, expected in (("main", True), ("dev", False), ("prod", False)):
             with self.subTest(branch=branch):
                 self.assertEqual(
                     workflow_condition(

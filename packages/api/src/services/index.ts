@@ -47,6 +47,8 @@ export * from "./footprint-hooks";
 // Future Letter Service
 export * from "./future-letter";
 export * from "./future-letter-hooks";
+export * from "./google-calendar";
+export * from "./google-calendar-hooks";
 // Image Service
 export * from "./image";
 export * from "./lighthouse-access-hooks";

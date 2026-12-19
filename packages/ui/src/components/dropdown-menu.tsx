@@ -25,6 +25,7 @@ function useDropdownMenuContext() {
 
 export function DropdownMenu({ children }: DropdownMenuProps) {
   const [open, setOpen] = React.useState(false);
+  const menuRef = React.useRef<HTMLDivElement>(null);
 
   React.useEffect(() => {
     const handleClickOutside = (event: MouseEvent) => {
@@ -34,15 +35,35 @@ export function DropdownMenu({ children }: DropdownMenuProps) {
       }
     };
 
+    const handleEscape = (event: KeyboardEvent) => {
+      const menu = menuRef.current;
+      if (
+        event.key !== "Escape" ||
+        event.defaultPrevented ||
+        !menu ||
+        !(event.target instanceof Element) ||
+        event.target.closest("[data-dropdown-menu]") !== menu
+      ) {
+        return;
+      }
+      event.preventDefault();
+      setOpen(false);
+      menu.querySelector<HTMLButtonElement>("[data-dropdown-menu-trigger]")?.focus();
+    };
+
     if (open) {
       document.addEventListener("click", handleClickOutside);
-      return () => document.removeEventListener("click", handleClickOutside);
+      document.addEventListener("keydown", handleEscape);
+      return () => {
+        document.removeEventListener("click", handleClickOutside);
+        document.removeEventListener("keydown", handleEscape);
+      };
     }
   }, [open]);
 
   return (
     <DropdownMenuContext.Provider value={{ open, setOpen }}>
-      <div className="relative" data-dropdown-menu>
+      <div ref={menuRef} className="relative" data-dropdown-menu>
         {children}
       </div>
     </DropdownMenuContext.Provider>
@@ -67,15 +88,19 @@ export function DropdownMenuTrigger({
     onClick?.(e);
   };
 
+  const triggerProps = {
+    ...props,
+    "aria-expanded": open,
+    "data-dropdown-menu-trigger": "",
+    onClick: handleClick,
+  };
+
   if (asChild && React.isValidElement<React.ButtonHTMLAttributes<HTMLButtonElement>>(children)) {
-    return React.cloneElement(children, {
-      ...props,
-      onClick: handleClick,
-    });
+    return React.cloneElement(children, triggerProps);
   }
 
   return (
-    <Button type="button" onClick={handleClick} {...props}>
+    <Button type="button" {...triggerProps}>
       {children}
     </Button>
   );

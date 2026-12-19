@@ -14,7 +14,7 @@ import {
 } from "@daodao/ui/components/select";
 import { toast } from "@daodao/ui/components/sonner";
 import { Download, ImagePlus, LoaderCircle, Share2 } from "lucide-react";
-import { useEffect, useId, useRef, useState } from "react";
+import { type ReactNode, useEffect, useId, useRef, useState } from "react";
 import type { PracticeSummaryNoteEntry, PracticeSummaryView } from "@/utils/practice-summary";
 import { usePracticeSummaryImage } from "./hooks";
 import { PracticeSummaryCard } from "./practice-summary-card";
@@ -23,6 +23,7 @@ const NO_CHECK_IN = "none";
 
 interface PracticeSummaryShareImageProps {
   summary: PracticeSummaryView;
+  headerAction?: ReactNode;
   /** 可分享的打卡文字（已排除本人隱藏的打卡；不含私人回顧） */
   shareableNotes: PracticeSummaryNoteEntry[];
 }
@@ -32,6 +33,7 @@ interface PracticeSummaryShareImageProps {
  */
 export function PracticeSummaryShareImage({
   summary,
+  headerAction,
   shareableNotes,
 }: PracticeSummaryShareImageProps) {
   const t = useTranslations("practice.summary_view");
@@ -112,6 +114,7 @@ export function PracticeSummaryShareImage({
       <div className="mb-6 flex flex-wrap items-center justify-between gap-4">
         <div className="flex flex-wrap items-center gap-4">
           <h2 className="text-xl font-bold text-text-dark">{t("summary_share_title")}</h2>
+          {headerAction}
           <Button
             type="button"
             variant="ctaOrange"

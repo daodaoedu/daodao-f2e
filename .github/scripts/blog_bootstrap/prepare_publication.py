@@ -20,11 +20,14 @@ PUBLIC_ENV = {
     "NEXT_PUBLIC_WEBSITE_URL": "https://dev.daodao.so",
     "NEXT_PUBLIC_PRODUCT_URL": "https://app-dev.daodao.so",
     "NEXT_PUBLIC_API_URL": "https://server-dev.daodao.so",
+    # action-maker must call the preview worker; the production worker rejects dev Origins.
+    "NEXT_PUBLIC_WORKER_URL": "https://worker-dev.daodao.so",
     "NEXT_PUBLIC_BLOG_SOURCE_CONTEXT_TTL_SECONDS": "2592000",
     "NEXT_PUBLIC_BLOG_SOURCE_CONTEXT_DOMAIN": "daodao.so",
     "NEXT_PUBLIC_BLOG_SOURCE_CONTEXT_COOKIE": "daodao_blog_context_dev",
 }
 SHA = re.compile(r"^[a-f0-9]{40}$")
+TURNSTILE_SITE_KEY = re.compile(r"^[A-Za-z0-9_-]{1,256}$")
 FIXTURE_ID = "development-rollback-fixture"
 
 
@@ -48,6 +51,21 @@ def controller():
     module = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(module)
     return module
+
+
+def public_environment(environ=None):
+    """Public build values; adds the dev Turnstile site key from vars.TURNSTILE_SITE_KEY_DEV.
+
+    Same rule as .github/scripts/append-turnstile-site-key.sh (daodao-worker#36).
+    """
+    environ = os.environ if environ is None else environ
+    result = dict(PUBLIC_ENV)
+    key = environ.get("TURNSTILE_SITE_KEY", "")
+    if key:
+        if not TURNSTILE_SITE_KEY.fullmatch(key):
+            raise ValueError("TURNSTILE_SITE_KEY contains unexpected characters")
+        result["NEXT_PUBLIC_TURNSTILE_SITE_KEY"] = key
+    return result
 
 
 def safe_environment(content=None, private=None):
@@ -207,7 +225,7 @@ def prepare_one(
     )
     receipt.chmod(0o600)
     public = private / "development-public-environment.json"
-    public.write_text(json.dumps(PUBLIC_ENV))
+    public.write_text(json.dumps(public_environment()))
     public.chmod(0o600)
     command = [
         sys.executable,

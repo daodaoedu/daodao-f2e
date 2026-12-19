@@ -20,10 +20,14 @@ import { useServerErrorMessage } from "@/lib/server-error/use-server-error-messa
 import { ActivityTypeBadge, formatActivityDateTime } from "./cohort-activity-badge";
 import { LIGHTHOUSE_SCOPE } from "./lighthouse-scope";
 
+export type ActivitySelection =
+  | LighthouseActivityItem
+  | Pick<LighthouseActivityItem, "type" | "id">;
+
 interface CohortActivityDetailDialogProps {
   programId: number;
   cohortId: number;
-  item: LighthouseActivityItem | null;
+  item: ActivitySelection | null;
   /** 組織時區（API range.timezone），日期時間依此顯示 */
   timezone: string;
   onClose: () => void;
@@ -49,21 +53,29 @@ export function CohortActivityDetailDialog({
     setDetail(null);
     setError(null);
     setLoading(true);
-    void getLighthouseActivityDetail(programId, cohortId, item.type, item.id).then((response) => {
-      if (cancelled) return;
-      setLoading(false);
-      if (response.error || !response.data) {
-        setError(
-          errorMessage(response.error, t("load_failed"), { status: response.response.status })
-        );
-        return;
-      }
-      setDetail(response.data.data);
-    });
+    void getLighthouseActivityDetail(programId, cohortId, item.type, item.id)
+      .then((response) => {
+        if (cancelled) return;
+        setLoading(false);
+        if (response.error || !response.data) {
+          setError(
+            errorMessage(response.error, t("load_failed"), { status: response.response.status })
+          );
+          return;
+        }
+        setDetail(response.data.data);
+      })
+      .catch(() => {
+        if (cancelled) return;
+        setLoading(false);
+        setError(t("load_failed"));
+      });
     return () => {
       cancelled = true;
     };
   }, [item, programId, cohortId, t, errorMessage]);
+
+  const activity = item && "occurredAt" in item ? item : detail;
 
   return (
     <Dialog open={item !== null} onOpenChange={(open) => !open && onClose()}>
@@ -79,13 +91,13 @@ export function CohortActivityDetailDialog({
         <header className="flex items-start justify-between gap-3 bg-[#F7FCFB] px-5 py-4">
           <div className="min-w-0">
             <p className="font-mono text-[11px] text-[#0D7773]">
-              {item ? formatActivityDateTime(item.occurredAt, timezone) : ""}
+              {activity ? formatActivityDateTime(activity.occurredAt, timezone) : ""}
             </p>
             <DialogTitle className="mt-1 truncate text-xl font-semibold text-[#0D3036]">
-              {item?.member.nickname ?? t("learner")}
+              {activity ? (activity.member.nickname ?? t("learner")) : t("activity_type_checkin")}
             </DialogTitle>
             <DialogDescription className="mt-0.5 text-[13px] text-[#5A7B79]">
-              {item?.practice.title}
+              {activity?.practice.title ?? t("activity_open_detail")}
             </DialogDescription>
           </div>
           <button
@@ -99,7 +111,7 @@ export function CohortActivityDetailDialog({
           </button>
         </header>
         <div className="space-y-4 px-5 py-5">
-          {item && <ActivityTypeBadge item={item} />}
+          {activity && <ActivityTypeBadge item={activity} />}
           <div>
             <h3 className="text-[13px] font-semibold text-[#0D3036]">
               {t("activity_detail_body")}

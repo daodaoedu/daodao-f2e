@@ -2,7 +2,7 @@ name: Linode CD
 
 # ===== 並發控制設定 =====
 concurrency:
-  # workflow_run 的 github.ref 一律是預設分支：以觸發 CI 的分支分組，feature 分支部署才不會取消 dev／prod。
+  # workflow_run 的 github.ref 一律是預設分支：以觸發 CI 的分支分組，feature 分支部署才不會取消 dev／main。
   # 不同分支的部署在主機上由 /var/lock/daodao-production-deploy.lock 依序執行。
   group: linode-cd-${{ github.event.workflow_run.head_branch || github.ref_name }}-${{ github.event.workflow_run.event }}
   cancel-in-progress: true
@@ -16,10 +16,11 @@ on:
     workflows: ["Linode CI"]
     types:
       - completed
+    # 正式環境分支是 main（2026-12 起取代 prod；prod 凍結保留作回溯參考，不再部署）。
+    # 映像 tag、容器名稱、.env.prod 仍沿用 prod 這個「環境」名稱。
     branches:
       - main
       - dev
-      - prod
       - 'feat/**'
   workflow_dispatch:
     inputs:
@@ -70,8 +71,8 @@ jobs:
           BRANCH_NAME: ${{ env.BRANCH_NAME }}
         run: |
           git fetch --depth 1 origin "refs/deploy/${BRANCH_NAME}:refs/deploy/${BRANCH_NAME}" 2>/dev/null || echo "Deploy ref not found yet (first deploy)"
-          if [ "$BRANCH_NAME" = "prod" ]; then
-            git fetch --depth 1 origin refs/deploy/prod-product:refs/deploy/prod-product 2>/dev/null || echo "No Product-specific deployment ref yet"
+          if [ "$BRANCH_NAME" = "main" ]; then
+            git fetch --depth 1 origin refs/deploy/main-product:refs/deploy/main-product 2>/dev/null || echo "No Product-specific deployment ref yet"
           fi
 
       - name: Detect file changes
@@ -123,8 +124,8 @@ jobs:
 
           CHANGED_FILES=$(git diff --name-only $BASE_SHA $HEAD_SHA)
           PRODUCT_CHANGED_FILES="$CHANGED_FILES"
-          if [ "$BRANCH_NAME" = "prod" ] && git show-ref --verify --quiet refs/deploy/prod-product; then
-            PRODUCT_CHANGED_FILES=$(git diff --name-only refs/deploy/prod-product HEAD)
+          if [ "$BRANCH_NAME" = "main" ] && git show-ref --verify --quiet refs/deploy/main-product; then
+            PRODUCT_CHANGED_FILES=$(git diff --name-only refs/deploy/main-product HEAD)
           fi
 
           echo "Changed files since $BASE_SHA:"
@@ -158,7 +159,7 @@ jobs:
           TRUSTED_WORKFLOW_SHA: ${{ github.workflow_sha }}
         run: |
           # Job vars are snapshots, not a live lease. Set managed ownership and drain old CD before each channel cutover.
-          if [ "$BRANCH_NAME" = "dev" ] || [ "$BRANCH_NAME" = "prod" ]; then
+          if [ "$BRANCH_NAME" = "dev" ] || [ "$BRANCH_NAME" = "main" ]; then
             if ! [[ "$TRUSTED_WORKFLOW_SHA" =~ ^[a-f0-9]{40}$ ]]; then
               echo 'Invalid trusted workflow source SHA' >&2
               exit 1
@@ -257,7 +258,7 @@ jobs:
           BRANCH="${{ env.BRANCH_NAME }}"
           echo "Creating environment files for branch: $BRANCH"
 
-          if [ "$BRANCH" = "main" ] || [ "$BRANCH" = "prod" ]; then
+          if [ "$BRANCH" = "main" ]; then
             echo "Using PROD environment"
             echo "${{ secrets.ENV_PROD }}" > .env
           else
@@ -265,12 +266,24 @@ jobs:
             echo "${{ secrets.ENV_DEV }}" > .env
           fi
 
+          # Turnstile site key 是公開值，放 repo variables TURNSTILE_SITE_KEY_PROD／_DEV，不塞進 ENV_* secret
+          # 非 main 建置的 action-maker 要打 preview worker（worker-dev），正式 worker 的 Origin 白名單不收 dev／feat
+          if [ "$BRANCH" = "main" ]; then
+            TURNSTILE_SITE_KEY="${{ vars.TURNSTILE_SITE_KEY_PROD }}"
+            WORKER_URL=""
+          else
+            TURNSTILE_SITE_KEY="${{ vars.TURNSTILE_SITE_KEY_DEV }}"
+            WORKER_URL="https://worker-dev.daodao.so"
+          fi
+          # 與 managed 發布流程（blog-prod-publish.yml）共用同一支 script
+          TURNSTILE_SITE_KEY="$TURNSTILE_SITE_KEY" WORKER_URL="$WORKER_URL" sh .github/scripts/append-turnstile-site-key.sh .env
+
           cp .env apps/website/.env
           cp .env apps/product/.env
 
       - name: Select dev Blog draft preview
         id: blog-preview
-        if: (env.BRANCH_NAME == 'dev' && vars.BLOG_DEV_PREVIEW_CONTENT_SHA != '') || (env.BRANCH_NAME == 'prod' && vars.BLOG_PROD_CONTENT_SHA != '')
+        if: (env.BRANCH_NAME == 'dev' && vars.BLOG_DEV_PREVIEW_CONTENT_SHA != '') || (env.BRANCH_NAME == 'main' && vars.BLOG_PROD_CONTENT_SHA != '')
         env:
           BLOG_DEV_PREVIEW_CONTENT_SHA: ${{ vars.BLOG_DEV_PREVIEW_CONTENT_SHA }}
           BLOG_PROD_CONTENT_SHA: ${{ vars.BLOG_PROD_CONTENT_SHA }}
@@ -296,7 +309,7 @@ jobs:
         if: steps.blog-preview.outputs.enabled == 'true'
         env:
           BLOG_DEV_PREVIEW_CONTENT_SHA: ${{ env.BRANCH_NAME == 'dev' && steps.blog-preview.outputs.content-sha || '' }}
-          BLOG_PROD_CONTENT_SHA: ${{ env.BRANCH_NAME == 'prod' && steps.blog-preview.outputs.content-sha || '' }}
+          BLOG_PROD_CONTENT_SHA: ${{ env.BRANCH_NAME == 'main' && steps.blog-preview.outputs.content-sha || '' }}
           BLOG_PROD_APPROVALS: ${{ vars.BLOG_PROD_APPROVALS }}
         run: python3 .github/scripts/blog-dev-preview.py prepare
 
@@ -312,7 +325,7 @@ jobs:
           BRANCH="${{ env.BRANCH_NAME }}"
           echo "Building for branch: $BRANCH"
 
-          if [ "$BRANCH" = "main" ] || [ "$BRANCH" = "prod" ]; then
+          if [ "$BRANCH" = "main" ]; then
             echo "IMAGE_TAG=prod" >> $GITHUB_ENV
             echo "NODE_ENV=production" >> $GITHUB_ENV
             echo "image-tag=prod" >> $GITHUB_OUTPUT
@@ -444,7 +457,7 @@ jobs:
           BRANCH="${{ env.BRANCH_NAME }}"
           echo "Creating environment files for branch: $BRANCH"
 
-          if [ "$BRANCH" = "main" ] || [ "$BRANCH" = "prod" ]; then
+          if [ "$BRANCH" = "main" ]; then
             echo "Using PROD environment"
             echo "${{ secrets.ENV_PROD }}" > .env
           else
@@ -452,7 +465,31 @@ jobs:
             echo "${{ secrets.ENV_DEV }}" > .env
           fi
 
+          # Turnstile site key 是公開值，放 repo variables TURNSTILE_SITE_KEY_PROD／_DEV，不塞進 ENV_* secret
+          # 非 main 建置的 action-maker 要打 preview worker（worker-dev），正式 worker 的 Origin 白名單不收 dev／feat
+          if [ "$BRANCH" = "main" ]; then
+            TURNSTILE_SITE_KEY="${{ vars.TURNSTILE_SITE_KEY_PROD }}"
+            WORKER_URL=""
+          else
+            TURNSTILE_SITE_KEY="${{ vars.TURNSTILE_SITE_KEY_DEV }}"
+            WORKER_URL="https://worker-dev.daodao.so"
+          fi
+          # 與 managed 發布流程（blog-prod-publish.yml）共用同一支 script
+          TURNSTILE_SITE_KEY="$TURNSTILE_SITE_KEY" WORKER_URL="$WORKER_URL" sh .github/scripts/append-turnstile-site-key.sh .env
+
           cp .env apps/website/.env
+          cp .env apps/product/.env
+
+      - name: Configure dev Lighthouse MCP origin
+        if: env.BRANCH_NAME == 'dev' && vars.LIGHTHOUSE_MCP_DEV_ORIGIN != ''
+        env:
+          LIGHTHOUSE_MCP_DEV_ORIGIN: ${{ vars.LIGHTHOUSE_MCP_DEV_ORIGIN }}
+        run: |
+          if [[ ! "$LIGHTHOUSE_MCP_DEV_ORIGIN" =~ ^https://mcp-[a-z0-9-]+-dev\.daodao\.so$ ]]; then
+            echo "Invalid LIGHTHOUSE_MCP_DEV_ORIGIN" >&2
+            exit 1
+          fi
+          printf '\nNEXT_PUBLIC_LIGHTHOUSE_MCP_ORIGIN=%s\n' "$LIGHTHOUSE_MCP_DEV_ORIGIN" >> .env
           cp .env apps/product/.env
 
       - name: Install dependencies and build
@@ -467,7 +504,7 @@ jobs:
           BRANCH="${{ env.BRANCH_NAME }}"
           echo "Building for branch: $BRANCH"
 
-          if [ "$BRANCH" = "main" ] || [ "$BRANCH" = "prod" ]; then
+          if [ "$BRANCH" = "main" ]; then
             echo "IMAGE_TAG=prod" >> $GITHUB_ENV
             echo "NODE_ENV=production" >> $GITHUB_ENV
             echo "image-tag=prod" >> $GITHUB_OUTPUT
@@ -563,7 +600,7 @@ jobs:
     steps:
       - name: Checkout trusted workflow ownership helper
         id: ownership-source
-        if: env.BRANCH_NAME == 'dev' || env.BRANCH_NAME == 'prod'
+        if: env.BRANCH_NAME == 'dev' || env.BRANCH_NAME == 'main'
         uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
           ref: ${{ github.workflow_sha }}
@@ -578,7 +615,7 @@ jobs:
           REQUESTED: ${{ needs.build-website.result == 'success' }}
         run: |
           # Job vars are snapshots, not a live lease. Set managed ownership and drain old CD before each channel cutover.
-          if [ "$BRANCH_NAME" = "dev" ] || [ "$BRANCH_NAME" = "prod" ]; then
+          if [ "$BRANCH_NAME" = "dev" ] || [ "$BRANCH_NAME" = "main" ]; then
             python3 .github/scripts/blog-cd-ownership.py --branch "$BRANCH_NAME" --requested "$REQUESTED"
           else
             # Other channels retain their legacy ownership decision.
@@ -604,15 +641,20 @@ jobs:
 
       - name: Set up SSH
         if: ${{ steps.ownership.outputs.website == 'true' || needs.build-product.result == 'success' }}
-        uses: webfactory/ssh-agent@v0.9.0
+        uses: webfactory/ssh-agent@dc588b651fe13675774614f8e6a936a468676387 # v0.9.0
         with:
           ssh-private-key: ${{ secrets.LINODE_SSH_PRIVATE_KEY }}
 
       - name: Add Linode to known_hosts
         if: ${{ steps.ownership.outputs.website == 'true' || needs.build-product.result == 'success' }}
+        env:
+          LINODE_INSTANCE_IP: ${{ secrets.LINODE_INSTANCE_IP }}
         run: |
+          # 釘選主機公鑰，不再信任 ssh-keyscan 當下拿到的金鑰（#903）。
+          # 與 .github/known-hosts/linode-dev.pub（blog 部署使用）同一把；這個 job 不一定有 checkout，所以直接寫在這裡。
+          # Linode 主機重建、換 host key 時兩處要一起更新。
           mkdir -p ~/.ssh
-          ssh-keyscan -H "${{ secrets.LINODE_INSTANCE_IP }}" >> ~/.ssh/known_hosts
+          echo "$LINODE_INSTANCE_IP ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIJduLys7K/VpK846blOEm8ECqyf0fslXI7ip7hPdggHO" >> ~/.ssh/known_hosts
 
       - name: Create environment files on Linode
         if: ${{ steps.ownership.outputs.website == 'true' || needs.build-product.result == 'success' }}
@@ -622,13 +664,13 @@ jobs:
           ENV_DEV: ${{ secrets.ENV_DEV }}
         run: |
           # 確保目錄存在
-          ssh -o StrictHostKeyChecking=no root@$LINODE_INSTANCE_IP "mkdir -p /root/daodao-f2e"
+          ssh -o StrictHostKeyChecking=yes root@$LINODE_INSTANCE_IP "mkdir -p /root/daodao-f2e"
 
           # 創建 .env.prod
-          echo "$ENV_PROD" | ssh -o StrictHostKeyChecking=no root@$LINODE_INSTANCE_IP "flock -w 600 /var/lock/daodao-production-deploy.lock sh -c 'umask 077; cat > /root/daodao-f2e/.env.prod && chmod 600 /root/daodao-f2e/.env.prod'"
+          echo "$ENV_PROD" | ssh -o StrictHostKeyChecking=yes root@$LINODE_INSTANCE_IP "flock -w 600 /var/lock/daodao-production-deploy.lock sh -c 'umask 077; cat > /root/daodao-f2e/.env.prod && chmod 600 /root/daodao-f2e/.env.prod'"
 
           # 創建 .env.dev
-          echo "$ENV_DEV" | ssh -o StrictHostKeyChecking=no root@$LINODE_INSTANCE_IP "flock -w 600 /var/lock/daodao-production-deploy.lock sh -c 'umask 077; cat > /root/daodao-f2e/.env.dev && chmod 600 /root/daodao-f2e/.env.dev'"
+          echo "$ENV_DEV" | ssh -o StrictHostKeyChecking=yes root@$LINODE_INSTANCE_IP "flock -w 600 /var/lock/daodao-production-deploy.lock sh -c 'umask 077; cat > /root/daodao-f2e/.env.dev && chmod 600 /root/daodao-f2e/.env.dev'"
 
           echo "✅ Environment files created on Linode"
 
@@ -649,7 +691,7 @@ jobs:
           GIT_HUB_ACCESS_TOKEN: ${{ secrets.GIT_HUB_ACCESS_TOKEN }}
           GITHUB_REPOSITORY: ${{ github.repository }}
         run: |
-          ssh -o StrictHostKeyChecking=no -o ServerAliveInterval=30 -o ServerAliveCountMax=3 -o ConnectTimeout=10 root@$LINODE_INSTANCE_IP << ENDSSH
+          ssh -o StrictHostKeyChecking=yes -o ServerAliveInterval=30 -o ServerAliveCountMax=3 -o ConnectTimeout=10 root@$LINODE_INSTANCE_IP << ENDSSH
             set -e
             # All channels share this Docker daemon and checkout, including global cleanup.
             exec 9>/var/lock/daodao-production-deploy.lock
@@ -817,14 +859,19 @@ jobs:
     timeout-minutes: 10
     steps:
       - name: Set up SSH
-        uses: webfactory/ssh-agent@v0.9.0
+        uses: webfactory/ssh-agent@dc588b651fe13675774614f8e6a936a468676387 # v0.9.0
         with:
           ssh-private-key: ${{ secrets.LINODE_SSH_PRIVATE_KEY }}
 
       - name: Add Linode to known_hosts
+        env:
+          LINODE_INSTANCE_IP: ${{ secrets.LINODE_INSTANCE_IP }}
         run: |
+          # 釘選主機公鑰，不再信任 ssh-keyscan 當下拿到的金鑰（#903）。
+          # 與 .github/known-hosts/linode-dev.pub（blog 部署使用）同一把；這個 job 不一定有 checkout，所以直接寫在這裡。
+          # Linode 主機重建、換 host key 時兩處要一起更新。
           mkdir -p ~/.ssh
-          ssh-keyscan -H "${{ secrets.LINODE_INSTANCE_IP }}" >> ~/.ssh/known_hosts
+          echo "$LINODE_INSTANCE_IP ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIJduLys7K/VpK846blOEm8ECqyf0fslXI7ip7hPdggHO" >> ~/.ssh/known_hosts
 
       - name: Set Environment Variables
         run: |
@@ -841,7 +888,7 @@ jobs:
           DEPLOY_WEBSITE=${{ env.DEPLOY_WEBSITE }}
           DEPLOY_PRODUCT=${{ env.DEPLOY_PRODUCT }}
           APP_ENV=${{ env.APP_ENV }}
-          ssh -o ServerAliveInterval=30 -o ServerAliveCountMax=3 root@$LINODE_INSTANCE_IP << ENDSSH
+          ssh -o StrictHostKeyChecking=yes -o ServerAliveInterval=30 -o ServerAliveCountMax=3 root@$LINODE_INSTANCE_IP << ENDSSH
             set -e
             echo '=== Deployment Verification Started ==='
 
@@ -915,7 +962,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 5
     needs: [deploy, verify]
-    if: ${{ always() && ((github.event_name == 'workflow_run' && github.event.workflow_run.head_branch == 'prod') || (github.event_name == 'workflow_dispatch' && github.ref_name == 'prod')) && needs.deploy.result == 'success' && needs.deploy.outputs.product == 'true' && needs.verify.result == 'success' }}
+    if: ${{ always() && ((github.event_name == 'workflow_run' && github.event.workflow_run.head_branch == 'main') || (github.event_name == 'workflow_dispatch' && github.ref_name == 'main')) && needs.deploy.result == 'success' && needs.deploy.outputs.product == 'true' && needs.verify.result == 'success' }}
     permissions:
       contents: write
     steps:
@@ -928,17 +975,17 @@ jobs:
           [[ "$COMMIT_SHA" =~ ^[a-f0-9]{40}$ ]] || exit 1
           response=$(mktemp)
           trap 'rm -f "$response"' EXIT
-          endpoint=https://api.github.com/repos/daodaoedu/daodao-f2e/git/refs/deploy/prod-product
+          endpoint=https://api.github.com/repos/daodaoedu/daodao-f2e/git/refs/deploy/main-product
           status=$(curl --silent --show-error --output "$response" --write-out '%{http_code}' \
             -H "Authorization: Bearer $GH_TOKEN" -H 'Accept: application/vnd.github+json' "$endpoint")
           case "$status" in
             200)
-              gh api --method PATCH repos/daodaoedu/daodao-f2e/git/refs/deploy/prod-product \
+              gh api --method PATCH repos/daodaoedu/daodao-f2e/git/refs/deploy/main-product \
                 -f sha="$COMMIT_SHA" -F force=false
               ;;
             404)
               gh api --method POST repos/daodaoedu/daodao-f2e/git/refs \
-                -f ref=refs/deploy/prod-product -f sha="$COMMIT_SHA"
+                -f ref=refs/deploy/main-product -f sha="$COMMIT_SHA"
               ;;
             *) echo 'Unable to read Product deployment reference' >&2; exit 1 ;;
           esac

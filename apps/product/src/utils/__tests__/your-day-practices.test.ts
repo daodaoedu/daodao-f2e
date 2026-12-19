@@ -138,3 +138,32 @@ describe("selectYourDayPractices — one entry per cohort (AC-04)", () => {
     expect(ids(rows, today)).toEqual(["a", "b"]);
   });
 });
+
+describe("selectYourDayPractices — reference day per row (daodao#613)", () => {
+  const membership = {
+    cohortId: 12,
+    startDate: "2026-11-10T00:00:00.000Z",
+    endDate: "2026-11-20T00:00:00.000Z",
+    timezone: "Asia/Taipei",
+  };
+  // 台北 11/20 23:30；UTC 與東京已是 11/21 之後也一樣
+  const now = new Date("2026-11-20T15:30:00Z");
+
+  it("uses the cohort's local day for a cohort row, and now for personal rows", () => {
+    const rows = selectYourDayPractices(
+      [lighthouse("cohort-row"), personal("own", "2026-11-01", "2026-12-31")],
+      now,
+      [membership]
+    );
+
+    expect(rows.map((row) => row.id)).toEqual(["cohort-row", "own"]);
+    expect(rows[0]?.windowToday.toDateString()).toBe(new Date(2026, 10, 20).toDateString());
+    expect(rows[1]?.windowToday).toBe(now);
+  });
+
+  it("falls back to now when the membership (and its time zone) is missing", () => {
+    const [row] = selectYourDayPractices([lighthouse("legacy")], day("2026-11-15"));
+
+    expect(row?.windowToday.toDateString()).toBe(day("2026-11-15").toDateString());
+  });
+});

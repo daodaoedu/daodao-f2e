@@ -3,6 +3,7 @@
 import { useEffect, useMemo, useState } from "react";
 import type { CategoryType, IAction } from "../types";
 import { getTagActions } from "../utils/tag-actions-map";
+import { getTurnstileHeaders } from "../utils/turnstile";
 
 const WORKER_URL = process.env.NEXT_PUBLIC_WORKER_URL ?? "https://worker.daodao.so";
 
@@ -51,9 +52,11 @@ export function useGenerateActions(
 
     (async () => {
       try {
+        const turnstileHeaders = await getTurnstileHeaders("action_maker_generate");
+        if (cancelled) return;
         const response = await fetch(`${WORKER_URL}/action-maker/generate`, {
           method: "POST",
-          headers: { "Content-Type": "application/json" },
+          headers: { "Content-Type": "application/json", ...turnstileHeaders },
           body: JSON.stringify({ category, topic }),
           signal: controller.signal,
         });

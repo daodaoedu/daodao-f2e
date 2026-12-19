@@ -25,6 +25,21 @@ const appModuleAliases = new Set(["react", "react/jsx-runtime", "react/jsx-dev-r
 const defaultResolveRequest = config.resolver.resolveRequest;
 
 config.resolver.resolveRequest = (context, moduleName, platform) => {
+  // Expo Web SSR adds the Node export condition, but executes the result in Metro.
+  // Use tslib's portable ESM export so the Node wrapper does not load inside Metro.
+  if (platform === "web" && moduleName === "tslib" && context.isESMImport) {
+    return context.resolveRequest(
+      {
+        ...context,
+        unstable_conditionNames: context.unstable_conditionNames.filter(
+          (condition) => condition !== "node"
+        ),
+      },
+      moduleName,
+      platform
+    );
+  }
+
   if (appModuleAliases.has(moduleName)) {
     return context.resolveRequest(
       {

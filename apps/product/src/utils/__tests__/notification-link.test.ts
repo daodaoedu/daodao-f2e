@@ -86,3 +86,32 @@ describe("buildNotificationDeepLink — 群組聊天室通知（daodao#555）", 
     expect(buildNotificationDeepLink(chat(undefined))).toBeNull();
   });
 });
+
+describe("buildNotificationDeepLink — 邀請信箱不同通知（daodao#619）", () => {
+  const mismatch = (url: string | undefined) =>
+    makeItem({ type: "CohortInviteEmailMismatch", entityType: "cohort", entityId: "8", url });
+
+  it("帶領人點通知會到該場次的名單頁", () => {
+    expect(buildNotificationDeepLink(mismatch("/lighthouse/programs/3/cohorts/8/roster"))).toBe(
+      "/lighthouse/programs/3/cohorts/8/roster"
+    );
+    expect(
+      buildNotificationDeepLink(
+        mismatch("https://app-dev.daodao.so/zh-TW/lighthouse/programs/3/cohorts/8/roster")
+      )
+    ).toBe("/lighthouse/programs/3/cohorts/8/roster");
+  });
+
+  it("外部網域、其他路徑、帶查詢參數或缺網址時沒有目的地", () => {
+    expect(
+      buildNotificationDeepLink(
+        mismatch("https://evil.example/lighthouse/programs/3/cohorts/8/roster")
+      )
+    ).toBeNull();
+    expect(buildNotificationDeepLink(mismatch("/settings"))).toBeNull();
+    expect(
+      buildNotificationDeepLink(mismatch("/lighthouse/programs/3/cohorts/8/roster?x=1"))
+    ).toBeNull();
+    expect(buildNotificationDeepLink(mismatch(undefined))).toBeNull();
+  });
+});

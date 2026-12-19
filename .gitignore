@@ -72,6 +72,9 @@ pnpm-debug.log*
 
 # Git worktrees
 .worktrees/
+# Agent session worktrees（Claude desktop／cloud 交接時曾被快照 commit 進 dev，見 f45ae32d）
+.claude/worktrees/
+.claire/
 
 .omc
 

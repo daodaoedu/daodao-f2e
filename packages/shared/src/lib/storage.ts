@@ -3,6 +3,8 @@
 type StorageType = "localStorage" | "sessionStorage";
 
 export enum StorageEnum {
+  LighthouseDashboardReturn = "LighthouseDashboardReturn",
+  ProfileTheme = "ProfileTheme",
   /** 用於存儲使用者做島島測試的 sessionStorage */
   Quiz = "Quiz",
   /** 用於存儲使用者資訊的 localStorage（非敏感資料） */
@@ -33,12 +35,18 @@ export enum StorageEnum {
   PwaInstallDismissedAt = "PwaInstallDismissedAt",
   /** 用於記錄燈塔側邊欄是否收合的 localStorage */
   LighthouseSidebarCollapsed = "LighthouseSidebarCollapsed",
+  /** 用於依帳號記錄燈塔示範模板是否收合的 localStorage */
+  LighthouseSampleTemplatesCollapsed = "LighthouseSampleTemplatesCollapsed",
+  /** 用於依帳號記錄燈塔示範內容是否隱藏的 localStorage */
+  LighthouseDemoHidden = "LighthouseDemoHidden",
   /** 用於記錄聊天室置頂 banner 被收起的狀態 { [roomId]: lastSeenPinnedMessageId } */
   ChatPinBannerDismissed = "ChatPinBannerDismissed",
   PracticeExpectationHintSeen = "PracticeExpectationHintSeen",
 }
 
 const mapStorageKeyToStorageType: Record<StorageEnum, StorageType> = {
+  LighthouseDashboardReturn: "sessionStorage",
+  [StorageEnum.ProfileTheme]: "localStorage",
   Quiz: "sessionStorage",
   UserInfo: "localStorage",
   Whitelist: "localStorage",
@@ -51,6 +59,8 @@ const mapStorageKeyToStorageType: Record<StorageEnum, StorageType> = {
   RegistrationFlow: "localStorage",
   PwaInstallDismissedAt: "localStorage",
   LighthouseSidebarCollapsed: "localStorage",
+  LighthouseSampleTemplatesCollapsed: "localStorage",
+  LighthouseDemoHidden: "localStorage",
   ChatPinBannerDismissed: "localStorage",
   PracticeExpectationHintSeen: "localStorage",
 };

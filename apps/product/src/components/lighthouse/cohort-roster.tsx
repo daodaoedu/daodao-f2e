@@ -12,15 +12,26 @@ import {
   useMutate,
 } from "@daodao/api";
 import { useTranslations } from "@daodao/i18n";
+import { Badge } from "@daodao/ui/components/badge";
 import { Button } from "@daodao/ui/components/button";
 import { CustomLink } from "@daodao/ui/components/custom-link";
 import { Input } from "@daodao/ui/components/input";
+import { Popover, PopoverContent, PopoverTrigger } from "@daodao/ui/components/popover";
 import { toast } from "@daodao/ui/components/sonner";
 import { Textarea } from "@daodao/ui/components/textarea";
 import { useDialog } from "@daodao/ui/hooks/use-dialog";
 import { cn } from "@daodao/ui/lib/utils";
 import { format } from "date-fns";
-import { Copy, Link2, Link2Off, RefreshCw, Send, Upload, UserMinus } from "lucide-react";
+import {
+  Copy,
+  Link2,
+  Link2Off,
+  MailWarning,
+  RefreshCw,
+  Send,
+  Upload,
+  UserMinus,
+} from "lucide-react";
 import { useState } from "react";
 import {
   getInvitationSendDisabledReason,
@@ -28,7 +39,7 @@ import {
 } from "@/utils/cohort-invitation";
 import { CohortErrorState } from "./cohort-error-state";
 import { ConfirmDialog } from "./confirm-dialog";
-import { JoinCode, useCopyJoinLink, useJoinUrl } from "./join-code";
+import { JoinCode, useCohortShareUrl, useCopyJoinLink } from "./join-code";
 import {
   useLighthouseOrganization,
   useLighthouseOrganizationGuard,
@@ -79,8 +90,9 @@ export function CohortRoster({ programId, cohortId }: CohortRosterProps) {
   const mutate = useMutate();
   const cohort = cohortQuery.data?.data;
   const enrollments = enrollmentQuery.data?.data;
-  const joinUrl = useJoinUrl(cohort?.joinToken);
-  const copyJoinLink = useCopyJoinLink(joinUrl);
+  const shareLink = useCohortShareUrl(cohort);
+  const { joinUrl, isEventPage } = shareLink;
+  const copyJoinLink = useCopyJoinLink(shareLink);
   const [emailsInput, setEmailsInput] = useState("");
   const [csv, setCsv] = useState("");
   const [preview, setPreview] = useState<PreviewItem[]>([]);
@@ -89,6 +101,7 @@ export function CohortRoster({ programId, cohortId }: CohortRosterProps) {
   useLighthouseOrganizationGuard(Boolean(csv || emailsInput || preview.length), busy);
   const sendDisabledReason = summary ? getInvitationSendDisabledReason(summary) : null;
   const joinOpen = Boolean(cohort?.joinToken) && !cohort?.joinPaused;
+  const canShareLink = isEventPage || joinOpen;
   // AC-06（#521）：草稿場次發佈前不可使用邀請連結與 email 邀請
   const isDraft = cohort?.status === "draft";
 
@@ -347,21 +360,22 @@ export function CohortRoster({ programId, cohortId }: CohortRosterProps) {
               variant="outline"
               className="border-[#CDEBE8] bg-white"
               onClick={copyJoinLink}
-              disabled={!joinUrl || !joinOpen || isDraft}
+              disabled={!joinUrl || !canShareLink || isDraft}
               title={isDraft ? t("cohort_draft_invite_inactive") : undefined}
             >
               <Copy className="size-4" aria-hidden="true" />
               {t("copy_link")}
             </Button>
           </div>
-          {joinOpen && cohort?.joinToken ? (
+          {canShareLink && (
             <JoinCode
-              joinToken={cohort.joinToken}
+              shareLink={shareLink}
               hideCopyButton
               inactive={isDraft}
               inactiveMessage={isDraft ? t("cohort_draft_invite_inactive") : undefined}
             />
-          ) : (
+          )}
+          {(!canShareLink || cohort?.joinPaused) && (
             <p className="mt-4 text-sm text-[#5A7B79]">{t("joining_is_paused")}</p>
           )}
           <div className="mt-5 flex flex-wrap gap-2">
@@ -520,7 +534,34 @@ export function CohortRoster({ programId, cohortId }: CohortRosterProps) {
                 className="flex flex-col gap-3 px-6 py-4 md:flex-row md:items-center"
               >
                 <div className="min-w-0 flex-1">
-                  <p className="font-medium">{enrollment.nickname || enrollment.email}</p>
+                  <div className="flex flex-wrap items-center gap-2">
+                    <p className="font-medium">{enrollment.nickname || enrollment.email}</p>
+                    {enrollment.emailMismatchAt && enrollment.status === "joined" && (
+                      <Popover>
+                        <PopoverTrigger asChild>
+                          <Badge
+                            asChild
+                            variant="outline-ghost"
+                            size="sm"
+                            className="cursor-pointer border-[#F2C38B] bg-[#FFF6E8] font-semibold text-[#A95D00]"
+                          >
+                            <button type="button" aria-label={t("enrollment_email_mismatch_label")}>
+                              <MailWarning className="mr-1 size-3.5" aria-hidden="true" />
+                              {t("enrollment_email_mismatch")}
+                            </button>
+                          </Badge>
+                        </PopoverTrigger>
+                        <PopoverContent
+                          side="top"
+                          align="start"
+                          sideOffset={6}
+                          className="w-72 max-w-[calc(100vw-2rem)] rounded-lg border-[#CDEBE8] bg-[#0D3036] px-3 py-2 text-xs leading-relaxed text-white shadow-md"
+                        >
+                          {t("enrollment_email_mismatch_hint", { email: enrollment.email ?? "" })}
+                        </PopoverContent>
+                      </Popover>
+                    )}
+                  </div>
                   <p className="mt-1 text-xs text-[#78928F]">
                     {[
                       enrollment.email,

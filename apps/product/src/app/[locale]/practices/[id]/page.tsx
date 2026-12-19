@@ -23,10 +23,11 @@ import {
 import type { MentionCandidate } from "@daodao/features-mention";
 import { useLocale, useTranslations } from "@daodao/i18n";
 import { useParams, useRouter, useSearchParams } from "@daodao/i18n/navigation";
+import { Button } from "@daodao/ui/components/button";
 import { toast } from "@daodao/ui/components/sonner";
 import { format, isValid, parseISO } from "date-fns";
 import { X } from "lucide-react";
-import { useCallback, useEffect, useMemo } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { CheckInButton } from "@/components/check-in";
 import {
   type CommentFormatOptions,
@@ -35,11 +36,13 @@ import {
   isApiCommentNode,
   mapComment,
 } from "@/components/check-in/display/check-in-detail";
+import { CopyLinkButton } from "@/components/copy-link-button";
 import { BackgroundAnimation, WithLayoutFrame } from "@/components/layout";
 import { PracticeDetailShell } from "@/components/practice";
 import { CohortParticipantNav } from "@/components/practice/detail/cohort-participant-nav";
 import { PracticeExpectedOutcome } from "@/components/practice/detail/practice-expected-outcome";
 import { PRACTICE_DETAIL_CLOSE_PATH } from "@/constants/home-navigation";
+import { LIGHTHOUSE_COHORT_ENTRY } from "@/constants/lighthouse-cohort-entry";
 import {
   type ExecutionTiming,
   PracticeTimePeriodToExecutionTimingMap,
@@ -51,6 +54,11 @@ import {
 } from "@/hooks/use-archive-practice-dialog";
 import { DeletePracticeResult, useDeletePracticeDialog } from "@/hooks/use-delete-practice-dialog";
 import { parseCohortParticipantRefs } from "@/lib/cohort-participant-context";
+import {
+  LIGHTHOUSE_DASHBOARD_RETURN_KEY,
+  LIGHTHOUSE_DASHBOARD_RETURN_VALUE,
+  LIGHTHOUSE_PARTICIPANTS_HEADING,
+} from "@/lib/lighthouse-dashboard-return";
 import { isPracticeCopyRestricted } from "@/lib/practice-copy-policy";
 import { runDeletePracticeFlow } from "@/lib/practice-delete/run-delete-practice-flow";
 import { useServerErrorMessage } from "@/lib/server-error/use-server-error-message";
@@ -113,6 +121,7 @@ function getCurrentUserPhotoURL(currentUser: unknown): string | undefined {
 }
 
 export default function PracticeDetailPage() {
+  const [headerActionsContainer, setHeaderActionsContainer] = useState<HTMLElement | null>(null);
   const t = useTranslations("practice");
   const { errorMessage: serverErrorMessage } = useServerErrorMessage();
   const locale = useLocale();
@@ -188,8 +197,15 @@ export default function PracticeDetailPage() {
     previousParticipantCheckins.data?.data.practice.externalId;
   let cohortListingHref: string | undefined;
   if (isReadOnlyCohortView && cohortProgramId > 0 && cohortId > 0) {
+    const returnToDashboard =
+      searchParams.get(LIGHTHOUSE_DASHBOARD_RETURN_KEY) === LIGHTHOUSE_DASHBOARD_RETURN_VALUE;
+    const fromOverview =
+      searchParams.get(LIGHTHOUSE_COHORT_ENTRY.queryKey) === LIGHTHOUSE_COHORT_ENTRY.overview;
+    const overviewQuery = fromOverview ? "?from=overview" : "";
     const returnToPreview = searchParams.get("from") === "participant-preview";
-    cohortListingHref = `/cohorts/${cohortId}?programId=${cohortProgramId}${returnToPreview ? "&view=participant" : ""}`;
+    cohortListingHref = returnToDashboard
+      ? `/lighthouse/programs/${cohortProgramId}/cohorts/${cohortId}/dashboard${overviewQuery}#${LIGHTHOUSE_PARTICIPANTS_HEADING}`
+      : `/cohorts/${cohortId}?programId=${cohortProgramId}${returnToPreview ? "&view=participant" : ""}`;
   } else if (isCohortMemberView && cohortId > 0) {
     cohortListingHref = `/cohorts/${cohortId}`;
   }
@@ -390,6 +406,10 @@ export default function PracticeDetailPage() {
         .join(","),
       memberIndex: String(memberIndex),
     });
+    for (const key of [LIGHTHOUSE_DASHBOARD_RETURN_KEY, LIGHTHOUSE_COHORT_ENTRY.queryKey]) {
+      const value = searchParams.get(key);
+      if (value) nextParams.set(key, value);
+    }
     return `/practices/${externalId}?${nextParams.toString()}`;
   };
   const handleNextCohortParticipant = () => {
@@ -616,19 +636,29 @@ export default function PracticeDetailPage() {
           />
         ) : (
           <div className="sticky top-0 z-50 mx-auto w-full max-w-[1440px] px-2 md:px-8">
-            <button
-              type="button"
-              onClick={handleClose}
-              className="absolute top-2 right-2 flex items-center justify-center size-10 rounded-full text-light-gray bg-very-light-gray/50 hover:text-logo-cyan"
-              aria-label={t("close")}
-            >
-              <X className="size-6" />
-            </button>
+            <section className="absolute top-2 right-2 flex items-center gap-1">
+              <CopyLinkButton className="rounded-full bg-very-light-gray/50 text-text-dark hover:text-logo-cyan" />
+              <menu
+                ref={setHeaderActionsContainer}
+                className="m-0 flex list-none items-center p-0"
+              />
+              <Button
+                variant="ghost"
+                size="icon"
+                animation="none"
+                onClick={handleClose}
+                className="size-11 rounded-full text-light-gray bg-very-light-gray/50 hover:text-logo-cyan"
+                aria-label={t("close")}
+              >
+                <X className="size-6" />
+              </Button>
+            </section>
           </div>
         )}
         <BackgroundAnimation />
 
         <PracticeDetailShell
+          headerActionsContainer={headerActionsContainer}
           hasTopBar={hasCohortParticipantContext && Boolean(cohortListingHref)}
           practice={{
             id: practiceId,
@@ -747,11 +777,11 @@ export default function PracticeDetailPage() {
             isOwner ? (
               <footer
                 data-practice-check-in-bar
-                className="fixed bottom-[calc(4.5rem+env(safe-area-inset-bottom))] left-0 right-0 flex justify-center gap-6 border-t border-light-gray bg-very-light-gray p-6 z-20 md:bottom-0"
+                className="pointer-events-none fixed bottom-[calc(4.5rem+env(safe-area-inset-bottom))] left-0 right-0 flex justify-center gap-6 px-6 py-2 z-20 md:bottom-0"
               >
                 <CheckInButton
                   variant="orange"
-                  className="w-full sm:max-w-[288px]"
+                  className="pointer-events-auto min-h-11 w-full sm:max-w-[288px]"
                   practiceId={practiceId}
                   isChallenge={practiceData?.data?.isChallenge === true}
                   practiceStatus={practiceStatus}

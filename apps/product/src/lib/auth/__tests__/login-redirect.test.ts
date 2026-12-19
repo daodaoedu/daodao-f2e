@@ -3,6 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 const fixture = vi.hoisted(() => ({
   params: new URLSearchParams(),
   authenticated: true,
+  locale: "zh-TW",
   validState: true,
   replayEffect: false,
   consumptions: 0,
@@ -16,7 +17,10 @@ vi.mock("@daodao/auth", () => ({
     isLoading: false,
   }),
 }));
-vi.mock("@daodao/i18n", () => ({ useTranslations: () => (key: string) => key }));
+vi.mock("@daodao/i18n", () => ({
+  useLocale: () => fixture.locale,
+  useTranslations: () => (key: string) => key,
+}));
 vi.mock("next/navigation", () => ({ useSearchParams: () => fixture.params }));
 vi.mock("react", async (importOriginal) => ({
   ...(await importOriginal<typeof import("react")>()),
@@ -58,6 +62,7 @@ const unsafe = [
 beforeEach(() => {
   fixture.params = new URLSearchParams();
   fixture.authenticated = true;
+  fixture.locale = "zh-TW";
   fixture.validState = true;
   fixture.replayEffect = false;
   fixture.consumptions = 0;
@@ -70,7 +75,12 @@ describe("login destination", () => {
   it.each(unsafe)("rejects %j for an authenticated visitor", (redirect) => {
     fixture.params.set("redirect", redirect);
     LoginPage();
-    expect(window.location.href).toBe("/");
+    expect(window.location.href).toBe("/zh-TW/auth/landing");
+  });
+  it.each(["zh-TW", "en"])("uses the %s default landing for an authenticated visitor", (locale) => {
+    fixture.locale = locale;
+    LoginPage();
+    expect(window.location.href).toBe(`/${locale}/auth/landing`);
   });
   it("preserves a site path including its query and fragment", () => {
     const redirect = "/lighthouse/programs?edit=1#details";

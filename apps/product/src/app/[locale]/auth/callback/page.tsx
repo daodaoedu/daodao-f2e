@@ -1,7 +1,8 @@
 "use client";
 
 import { useRedirectAfterLogin } from "@daodao/auth";
-import { useTranslations } from "@daodao/i18n";
+import { useLocale, useTranslations } from "@daodao/i18n";
+import { getProductLoginDestination } from "@/lib/auth/login-destination";
 
 /**
  * OAuth Callback 頁面
@@ -9,7 +10,8 @@ import { useTranslations } from "@daodao/i18n";
  */
 export default function AuthCallbackPage() {
   const t = useTranslations("app_product");
-  useRedirectAfterLogin();
+  const locale = useLocale();
+  useRedirectAfterLogin((destination) => getProductLoginDestination(destination, locale));
 
   return (
     <div className="flex min-h-screen items-center justify-center">

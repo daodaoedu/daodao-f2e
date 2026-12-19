@@ -98,6 +98,12 @@ test("staff creates Lighthouse cohort; learner consent gates joining and cohort 
       .getByRole("button", { name: "發佈", exact: true })
       .click();
     expect((await published).ok(), "publish from cohort card").toBeTruthy();
+    await expect(card.getByText("進行中", { exact: true })).toBeVisible();
+    await card.getByRole("button", { name: "編輯", exact: true }).click();
+    const editor = panel
+      .locator("form")
+      .filter({ has: staff.getByRole("heading", { name: "場次設定", exact: true }) });
+    await expect(editor.getByText("已發佈", { exact: true })).toBeVisible();
     await page.goto(`/zh-TW/cohorts/join/${cohort.joinToken}`);
     await expect(page.getByRole("heading", { name, exact: true })).toBeVisible();
     await expect(page.getByRole("button", { name: "同意並加入", exact: true })).toBeDisabled();
