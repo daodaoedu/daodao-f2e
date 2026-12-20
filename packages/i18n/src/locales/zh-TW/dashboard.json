@@ -48,7 +48,7 @@
   "your_today_expand": "展開查看",
   "your_today_empty": "今天想從哪裡開始？",
   "your_today_first_checkin": "進行第一次打卡",
-  "your_today_days_progress": "{current}/{total} 天",
+  "your_today_days_progress": "已打卡 {current}/{total} 天",
   "explore_challenge": "探索共同挑戰",
   "explore_activity": "探索活動課程",
   "search_inspire": "搜尋靈感",
