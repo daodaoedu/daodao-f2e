@@ -4,6 +4,7 @@ import { cn } from "@daodao/ui/lib/utils";
 import { createContext, useState } from "react";
 import { useLayoutGuest } from "./session-hint";
 import { Sidebar } from "./sidebar";
+import styles from "./with-layout-frame.module.css";
 
 export const GuestPreviewContext = createContext<((active: boolean) => void) | null>(null);
 
@@ -27,6 +28,7 @@ export function WithLayoutFrame({
       <div
         data-sidebar-collapsed={isSidebarCollapsed}
         className={cn(
+          styles.frame,
           "transition-[padding-left] duration-300",
           // 側欄寬度與置中偏移給框內 fixed 元素用（md: 才吃）；訪客沒有側欄時為 0，否則 fixed 元素會偏右
           !reserveSidebar && "[--sidebar-center-offset:0px] [--sidebar-width:0px]",
