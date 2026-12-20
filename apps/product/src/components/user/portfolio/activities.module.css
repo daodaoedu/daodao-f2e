@@ -1,0 +1,133 @@
+.recent {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 16px;
+  margin-top: 20px;
+}
+.card {
+  display: grid;
+  gap: 12px;
+  padding: 20px 24px;
+  border-radius: 18px;
+  border: 1px solid var(--line);
+  background: var(--surface);
+}
+.card[data-running="true"] {
+  background: var(--soft);
+}
+.card:hover {
+  border-color: var(--accent);
+}
+.line,
+.note,
+.period,
+.status {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+}
+.line,
+.note,
+.summary p,
+.details {
+  color: var(--muted);
+  font-size: 14px;
+}
+.line {
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px;
+  font-size: 13px;
+}
+.period {
+  font-size: 12px;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+.status {
+  border-radius: 999px;
+  padding: 3px 10px;
+  background: var(--soft);
+  color: var(--ink);
+}
+.card[data-running="true"] .status {
+  color: var(--accent);
+  background: var(--surface);
+}
+.card[data-running="true"] .status::before {
+  content: "";
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: currentColor;
+}
+.summary h3 {
+  font-size: 16px;
+  font-weight: 600;
+}
+.summary p {
+  margin-top: 4px;
+}
+.track {
+  display: block;
+  appearance: none;
+  width: 100%;
+  height: 6px;
+  border-radius: 999px;
+  overflow: hidden;
+  background: var(--line);
+  border: 0;
+}
+.track::-webkit-progress-bar {
+  background: var(--line);
+}
+.track::-webkit-progress-value {
+  background: var(--accent);
+  border-radius: inherit;
+}
+.track::-moz-progress-bar {
+  background: var(--accent);
+  border-radius: inherit;
+}
+.note {
+  margin: 8px 0 12px;
+  align-items: baseline;
+}
+.note svg {
+  flex-shrink: 0;
+  align-self: flex-start;
+  margin-top: 3px;
+}
+.history li + li {
+  border-top: 1px solid var(--line);
+}
+.row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(180px, auto);
+  align-items: center;
+  gap: 16px;
+  padding: 18px 12px;
+  margin: 0 -12px;
+  border-radius: 12px;
+}
+.row:hover {
+  background: var(--soft);
+}
+.details {
+  display: grid;
+  justify-items: end;
+  gap: 4px;
+  font-size: 13px;
+}
+@media (max-width: 700px) {
+  .card {
+    padding: 16px;
+  }
+  .row {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 8px;
+  }
+  .details {
+    justify-items: start;
+  }
+}

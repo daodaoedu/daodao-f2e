@@ -1,0 +1,41 @@
+/* The portfolio owns its theme. Scope the sibling navigation to the mounted page. */
+.frame:has([data-member="true"][data-theme="dark"]) {
+  background-color: #0e191c;
+
+  & ~ nav {
+    color-scheme: dark;
+    background-color: #0e191c;
+    border-color: #33484b;
+    color: #e8f5f3;
+
+    & a,
+    & > button {
+      color: inherit;
+    }
+
+    & a svg,
+    & > button svg {
+      color: #b4c6c7;
+      opacity: 1;
+    }
+
+    & a[aria-current],
+    & a[aria-current] svg,
+    & a:hover svg,
+    & > button:hover svg {
+      color: #70e2d3;
+    }
+
+    & a[aria-current],
+    & a:hover,
+    & > button:hover,
+    & > button:not([aria-haspopup]) {
+      background-color: #1b3436;
+    }
+
+    & :focus-visible {
+      outline: 2px solid #70e2d3;
+      outline-offset: -2px;
+    }
+  }
+}
