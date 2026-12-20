@@ -11,11 +11,13 @@ interface ProgrammeProps {
   id: "recent" | "past";
 }
 
-export function Programmes({ items, title, id, locale }: ProgrammeProps) {
+export function Programmes({ items, title, id, locale }: Readonly<ProgrammeProps>) {
   if (!items.length) return null;
   const english = locale === "en";
   const past = id === "past";
   const now = new Date();
+  const upcomingLabel = english ? "Starting soon" : "即將開始";
+  const runningLabel = english ? "In progress" : "進行中";
   const formats: Record<string, string> = english
     ? { sync: "Live online", async: "Asynchronous", physical: "In person" }
     : { sync: "線上同步", async: "非同步", physical: "實體" };
@@ -34,6 +36,7 @@ export function Programmes({ items, title, id, locale }: ProgrammeProps) {
         {items.map((item) => {
           const progress = past ? null : programmeProgress(item.start, item.end, now);
           const remaining = progress?.remaining;
+          const dayUnit = remaining === 1 ? "day" : "days";
           const href = `/${locale}${resolveActivityCardHref({ id: item.id, isJoined: false })}`;
           const format = item.format
             ?.split(",")
@@ -67,35 +70,27 @@ export function Programmes({ items, title, id, locale }: ProgrammeProps) {
                   <div className={styles.line}>
                     {progress && (
                       <span className={styles.status}>
-                        {remaining
-                          ? english
-                            ? "Starting soon"
-                            : "即將開始"
-                          : english
-                            ? "In progress"
-                            : "進行中"}
+                        {remaining ? upcomingLabel : runningLabel}
                       </span>
                     )}
                     {dates}
                   </div>
                   {summary}
                   <div className={styles.line}>
-                    {progress?.day && (
+                    {progress?.day !== undefined && (
                       <span>
                         {progress.day}/{progress.total} {english ? "days" : "天"}
                       </span>
                     )}
-                    {remaining && (
+                    {remaining !== undefined && (
                       <span>
-                        {english
-                          ? `Starts in ${remaining} ${remaining === 1 ? "day" : "days"}`
-                          : `${remaining} 天後開始`}
+                        {english ? `Starts in ${remaining} ${dayUnit}` : `${remaining} 天後開始`}
                       </span>
                     )}
                     {format && <span>{format}</span>}
                     {!progress?.day && <ArrowRight size={18} aria-hidden />}
                   </div>
-                  {progress?.day && (
+                  {progress?.day !== undefined && (
                     <progress
                       className={styles.track}
                       aria-label={item.title}

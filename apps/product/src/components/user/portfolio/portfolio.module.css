@@ -158,8 +158,6 @@
 .meta {
   color: var(--muted);
   font-size: 14px;
-}
-.meta {
   margin: 6px 0 16px;
   gap: 6px 18px;
 }
@@ -174,6 +172,8 @@
 .stats {
   gap: 28px;
   font-size: 14px;
+  border-left: 3px solid var(--accent);
+  padding-left: 16px;
 }
 .stats b {
   font-size: 24px;
@@ -186,11 +186,17 @@
   gap: 0 18px;
   background: var(--surface);
   border-block: 1px solid var(--line);
+  flex-wrap: nowrap;
+  overflow-x: auto;
+  scrollbar-width: none;
 }
 .tabs a {
   padding: 14px 2px;
   font-weight: 600;
   font-size: 15px;
+  white-space: nowrap;
+  border-bottom: 3px solid transparent;
+  color: var(--muted);
 }
 .column > section,
 .rail > section {
@@ -325,10 +331,6 @@
   color: var(--accent);
   text-decoration: underline;
 }
-.stats {
-  border-left: 3px solid var(--accent);
-  padding-left: 16px;
-}
 .about {
   position: relative;
   white-space: pre-line;
@@ -340,16 +342,6 @@
   justify-content: space-between;
   gap: 10px;
   align-items: center;
-}
-.tabs {
-  flex-wrap: nowrap;
-  overflow-x: auto;
-  scrollbar-width: none;
-}
-.tabs a {
-  white-space: nowrap;
-  border-bottom: 3px solid transparent;
-  color: var(--muted);
 }
 .page .tabs a[aria-current] {
   color: var(--accent);

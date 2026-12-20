@@ -17,7 +17,7 @@ interface PracticeSectionProps {
   anonymous?: boolean;
 }
 
-export function PracticeSection({ userId, anonymous }: PracticeSectionProps) {
+export function PracticeSection({ userId, anonymous }: Readonly<PracticeSectionProps>) {
   const { user } = useAuth();
   // Drop the snapshot when switching viewers or entering/leaving public preview.
   const viewer = anonymous ? "anonymous" : user?.id;
@@ -30,7 +30,7 @@ export function PracticeSection({ userId, anonymous }: PracticeSectionProps) {
 
 const filters = [FilterStatus.all, FilterStatus.inProgress, FilterStatus.completed] as const;
 
-function PracticeList({ userId, anonymous }: PracticeSectionProps) {
+function PracticeList({ userId, anonymous }: Readonly<PracticeSectionProps>) {
   const t = useTranslations("app_product");
   const dashboard = useTranslations("dashboard");
   const [filter, setFilter] = useState<(typeof filters)[number]>(FilterStatus.all);
@@ -76,7 +76,8 @@ function PracticeList({ userId, anonymous }: PracticeSectionProps) {
       ) : (
         <ul className={styles.rows}>
           {visible.map((item) => {
-            const Icon = item.isChallenge ? Flag : item.isCohortPractice ? Users : Sprout;
+            const practiceIcon = item.isCohortPractice ? Users : Sprout;
+            const Icon = item.isChallenge ? Flag : practiceIcon;
             const period = [item.startDate, item.endDate]
               .filter(Boolean)
               .join("–")
