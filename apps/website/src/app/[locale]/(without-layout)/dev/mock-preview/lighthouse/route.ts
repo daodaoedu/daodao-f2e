@@ -1,5 +1,6 @@
 import { routing } from "@daodao/i18n/routing";
 import { NextResponse } from "next/server";
+import { loaderCss, loaderHeadScript, loaderHtml, loaderScript } from "./loader";
 
 export const dynamic = "force-static";
 
@@ -148,15 +149,23 @@ section{padding-block:clamp(64px,8vw,112px)}
   .pillar-grid{grid-template-columns:repeat(3,1fr);gap:24px}
 }
 /* z-index keeps the video above the body::after dark overlay */
-.full-video{position:relative;z-index:4;aspect-ratio:16/9;background:var(--bg-dark)}
-.full-video video{display:block;width:100%;height:100%}
-.fv-btn{position:absolute;bottom:clamp(10px,3vw,40px);display:flex;align-items:center;justify-content:center;gap:8px;height:44px;border:1px solid rgba(255,255,255,.35);border-radius:999px;background:rgba(13,48,54,.72);color:var(--white);font:inherit;font-weight:600;cursor:pointer;transition:background .2s}
-.fv-btn:hover{background:var(--bg-dark)}
-.fv-btn:focus-visible{outline:3px solid var(--primary-lighter);outline-offset:2px}
-.fv-btn[hidden],.fv-btn [hidden]{display:none}
-.fv-play{left:50%;transform:translateX(-50%);padding:0 22px}
-.fv-sound{right:clamp(10px,3vw,40px);width:44px;padding:0}
-@media (max-width:599px){.fv-btn{height:34px;bottom:8px;font-size:.8rem}.fv-btn svg{width:16px;height:16px}.fv-play{padding:0 14px}.fv-sound{width:34px}}
+.video-stage{position:relative;z-index:4;overflow:clip;padding:clamp(40px,6vw,80px) clamp(16px,5vw,64px);background:var(--primary-lightest)}
+.video-frame{width:100%;max-width:min(960px,max(480px,calc((100svh - 300px)*16/9)));margin-inline:auto;background:var(--bg-dark);border-radius:clamp(16px,2vw,24px);overflow:hidden;box-shadow:0 30px 60px -24px rgba(13,48,54,.5)} /* 300px = nav + stage padding + control bar, so the whole player fits in one screen */
+/* deep teal rather than --bg-dark: the videos open and close on --bg-dark and would blend in */
+.video-stage.dark{background:var(--mint-chip-text)}
+.video-stage.dark .video-frame{box-shadow:0 0 0 1px rgba(255,255,255,.16),0 30px 60px -20px rgba(0,0,0,.55)}
+.video-screen{position:relative;aspect-ratio:16/9}
+.video-screen video{display:block;width:100%;height:100%;cursor:pointer}
+.video-bar{display:flex;align-items:center;gap:4px;height:52px;padding:0 10px;border-top:1px solid rgba(255,255,255,.14);color:var(--white)}
+.video-bar button{display:grid;place-items:center;flex:none;width:44px;height:44px;padding:0;border:0;border-radius:50%;background:none;color:inherit;cursor:pointer;transition:background .2s}
+.video-bar button:hover{background:rgba(255,255,255,.14)}
+.video-bar input[type=range]{flex:1;min-width:0;min-height:0;height:24px;margin:0 8px;padding:0;border:0;border-radius:4px;appearance:none;-webkit-appearance:none;background:linear-gradient(var(--primary-base),var(--primary-base)) left/var(--p,0%) 5px no-repeat,linear-gradient(rgba(255,255,255,.28),rgba(255,255,255,.28)) center/100% 5px no-repeat;cursor:pointer}
+.video-bar input::-webkit-slider-thumb{-webkit-appearance:none;width:14px;height:14px;border-radius:50%;background:var(--white)}
+.video-bar input::-moz-range-thumb{width:14px;height:14px;border:0;border-radius:50%;background:var(--white)}
+.video-bar time{flex:none;min-width:84px;text-align:right;font-size:.82rem;font-variant-numeric:tabular-nums}
+.video-frame :is(button,input):focus-visible{outline:3px solid var(--primary-lighter);outline-offset:-3px}
+.video-frame [hidden]{display:none}
+@media (max-width:599px){.video-bar{gap:0;padding:0 4px}.video-bar input[type=range]{margin:0 4px}.video-bar time{min-width:76px;font-size:.75rem}}
 .pain-section{background:var(--bg-dark);padding-block:clamp(80px,10vw,140px);position:relative;z-index:4}
 body::after{content:'';position:fixed;inset:0;background:var(--bg-dark);opacity:0;pointer-events:none;transition:opacity .5s ease;z-index:3}
 html.dark-nav body::after{opacity:1}
@@ -391,9 +400,11 @@ body:has(#pilot-form:focus-within) .version-badge{display:none}
 @keyframes fadeUp{from{opacity:0;transform:translateY(32px)}to{opacity:1;transform:translateY(0)}}
 .reveal{opacity:0;transform:translateY(32px)}
 .reveal.visible{animation:fadeUp .6s cubic-bezier(.22,.61,.36,1) forwards}
-</style>
+${loaderCss}</style>
+${loaderHeadScript}
 </head>
 <body>
+${loaderHtml}
 <span class="version-badge">v2 · 2026-11-07</span>
 <header class="nav">
   <div class="wrap">
@@ -440,12 +451,21 @@ body:has(#pilot-form:focus-within) .version-badge{display:none}
       </div>
     </div>
   </div>
-  <div class="full-video">
-    <video muted playsinline preload="none" poster="/assets/landing-page/lighthouse-intro.jpg" aria-label="燈塔介紹影片">
-      <source src="/assets/landing-page/lighthouse-intro.mp4" type="video/mp4">
-    </video>
-    <button type="button" class="fv-btn fv-play" hidden><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/></svg><span>重播</span></button>
-    <button type="button" class="fv-btn fv-sound" aria-label="開啟聲音"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M11 5 6 9H2v6h4l5 4z"/><path class="fv-off" d="m22 9-6 6M16 9l6 6"/><path class="fv-on" hidden d="M15.5 8.5a5 5 0 0 1 0 7M18.5 5.5a9 9 0 0 1 0 13"/></svg></button>
+  <div class="video-stage">
+    <div class="video-frame">
+      <div class="video-screen">
+        <video muted playsinline preload="none" poster="/assets/landing-page/lighthouse-intro.jpg" aria-label="燈塔介紹影片">
+          <source src="/assets/landing-page/lighthouse-intro.mp4" type="video/mp4">
+        </video>
+      </div>
+      <div class="video-bar">
+        <button type="button" class="vb-toggle" aria-label="播放"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path class="i-play" d="M7 4l13 8-13 8z" fill="currentColor"/><path class="i-pause" hidden d="M8 5v14M16 5v14" stroke-width="4"/><path class="i-replay" hidden d="M3 12a9 9 0 1 0 3-6.7L3 8M3 3v5h5"/></svg></button>
+        <input type="range" min="0" max="100" value="0" step="any" aria-label="影片進度">
+        <time>0:00</time>
+        <button type="button" class="vb-sound" aria-label="開啟聲音"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M11 5 6 9H2v6h4l5 4z"/><path class="i-muted" d="m22 9-6 6M16 9l6 6"/><path class="i-sound" hidden d="M15.5 8.5a5 5 0 0 1 0 7M18.5 5.5a9 9 0 0 1 0 13"/></svg></button>
+        <button type="button" class="vb-full" aria-label="全螢幕"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 3H3v5M16 3h5v5M8 21H3v-5M16 21h5v-5"/></svg></button>
+      </div>
+    </div>
   </div>
 <section id="pain-section" class="pain-section" aria-labelledby="p-title">
     <div class="wrap">
@@ -609,12 +629,21 @@ body:has(#pilot-form:focus-within) .version-badge{display:none}
 </div>
 <div data-page="tutorial" hidden>
 <main>
-  <div class="full-video">
-    <video muted playsinline preload="none" poster="/assets/landing-page/lighthouse-cohort-detail.jpg" aria-label="燈塔梯次細節影片">
-      <source src="/assets/landing-page/lighthouse-cohort-detail.mp4" type="video/mp4">
-    </video>
-    <button type="button" class="fv-btn fv-play" hidden><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/></svg><span>重播</span></button>
-    <button type="button" class="fv-btn fv-sound" aria-label="開啟聲音"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M11 5 6 9H2v6h4l5 4z"/><path class="fv-off" d="m22 9-6 6M16 9l6 6"/><path class="fv-on" hidden d="M15.5 8.5a5 5 0 0 1 0 7M18.5 5.5a9 9 0 0 1 0 13"/></svg></button>
+  <div class="video-stage dark">
+    <div class="video-frame">
+      <div class="video-screen">
+        <video muted playsinline preload="none" poster="/assets/landing-page/lighthouse-cohort-detail.jpg" aria-label="燈塔梯次細節影片">
+          <source src="/assets/landing-page/lighthouse-cohort-detail.mp4" type="video/mp4">
+        </video>
+      </div>
+      <div class="video-bar">
+        <button type="button" class="vb-toggle" aria-label="播放"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path class="i-play" d="M7 4l13 8-13 8z" fill="currentColor"/><path class="i-pause" hidden d="M8 5v14M16 5v14" stroke-width="4"/><path class="i-replay" hidden d="M3 12a9 9 0 1 0 3-6.7L3 8M3 3v5h5"/></svg></button>
+        <input type="range" min="0" max="100" value="0" step="any" aria-label="影片進度">
+        <time>0:00</time>
+        <button type="button" class="vb-sound" aria-label="開啟聲音"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M11 5 6 9H2v6h4l5 4z"/><path class="i-muted" d="m22 9-6 6M16 9l6 6"/><path class="i-sound" hidden d="M15.5 8.5a5 5 0 0 1 0 7M18.5 5.5a9 9 0 0 1 0 13"/></svg></button>
+        <button type="button" class="vb-full" aria-label="全螢幕"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 3H3v5M16 3h5v5M8 21H3v-5M16 21h5v-5"/></svg></button>
+      </div>
+    </div>
   </div>
   <section aria-labelledby="feat-title">
     <div class="wrap">
@@ -859,8 +888,7 @@ body:has(#pilot-form:focus-within) .version-badge{display:none}
   }
   function getPage(){return location.hash.slice(1)==='tutorial'?'tutorial':'home'}
   window.addEventListener('hashchange',()=>showPage(getPage()));
-  showPage(getPage());
-  document.addEventListener('click',e=>{
+  showPage(getPage());${loaderScript}  document.addEventListener('click',e=>{
     const el=e.target.closest('[data-goto]');
     if(!el) return;
     e.preventDefault();
@@ -941,31 +969,43 @@ body:has(#pilot-form:focus-within) .version-badge{display:none}
     });
   });
   initReveal();
-  // full-width videos: play muted while in view, offer replay when finished
+  // intro videos: play muted while in view, offer replay when finished
   const reduceMotion=window.matchMedia('(prefers-reduced-motion:reduce)').matches;
-  document.querySelectorAll('.full-video').forEach(box=>{
-    const video=box.querySelector('video'),playBtn=box.querySelector('.fv-play'),soundBtn=box.querySelector('.fv-sound');
-    const offer=label=>{playBtn.querySelector('span').textContent=label;playBtn.hidden=false};
-    // AbortError only means we paused before playback began, so it needs no button
-    const play=()=>video.play().catch(err=>{if(err.name!=='AbortError')offer('播放')});
-    video.addEventListener('playing',()=>{playBtn.hidden=true});
-    video.addEventListener('ended',()=>offer('重播'));
-    playBtn.addEventListener('click',play);
-    soundBtn.addEventListener('click',()=>{
-      video.muted=!video.muted;
-      soundBtn.setAttribute('aria-label',video.muted?'開啟聲音':'關閉聲音');
-      soundBtn.querySelector('.fv-off').toggleAttribute('hidden',!video.muted);
-      soundBtn.querySelector('.fv-on').toggleAttribute('hidden',video.muted);
+  const clock=t=>Math.floor(t/60)+':'+String(Math.floor(t%60)).padStart(2,'0');
+  document.querySelectorAll('.video-frame').forEach(box=>{
+    const $=sel=>box.querySelector(sel);
+    const video=$('video'),toggle=$('.vb-toggle'),seek=$('input'),time=$('time'),sound=$('.vb-sound');
+    let pausedByUser=reduceMotion;
+    const icon=(sel,on)=>$(sel).toggleAttribute('hidden',!on);
+    const sync=()=>{
+      icon('.i-play',video.paused&&!video.ended);icon('.i-pause',!video.paused&&!video.ended);icon('.i-replay',video.ended);
+      toggle.setAttribute('aria-label',video.ended?'重播':video.paused?'播放':'暫停');
+      const total=video.duration||0;
+      if(total) seek.max=total;
+      seek.value=video.currentTime;
+      seek.style.setProperty('--p',(total?video.currentTime/total*100:0)+'%');
+      time.textContent=total?clock(video.currentTime)+' / '+clock(total):'0:00';
+      seek.setAttribute('aria-valuetext',time.textContent);
+    };
+    // a blocked autoplay leaves the bar showing its play button
+    const play=()=>video.play().catch(()=>{});
+    const userToggle=()=>{pausedByUser=!video.paused;if(video.paused)play();else video.pause()};
+    ['play','pause','ended','timeupdate','loadedmetadata','seeked'].forEach(ev=>video.addEventListener(ev,sync));
+    [video,toggle].forEach(el=>el.addEventListener('click',userToggle));
+    seek.addEventListener('input',()=>{video.currentTime=Number(seek.value)});
+    sound.addEventListener('click',()=>{video.muted=!video.muted});
+    video.addEventListener('volumechange',()=>{
+      icon('.i-muted',video.muted);icon('.i-sound',!video.muted);
+      sound.setAttribute('aria-label',video.muted?'開啟聲音':'關閉聲音');
     });
-    const canAutoplay=!reduceMotion&&'IntersectionObserver' in window;
-    if(!canAutoplay) offer('播放');
+    // iPhone Safari only supports fullscreen through webkitEnterFullscreen
+    $('.vb-full').addEventListener('click',()=>{if(video.requestFullscreen)video.requestFullscreen();else video.webkitEnterFullscreen?.()});
     if(!('IntersectionObserver' in window)) return;
-    new IntersectionObserver(entries=>{
-      if(!entries.at(-1).isIntersecting){
-        video.pause();
-        if(!canAutoplay&&!video.ended) offer('播放');
-      } else if(canAutoplay&&!video.ended) play();
-    },{threshold:0.4}).observe(box);
+    const io=new IntersectionObserver(entries=>{
+      if(!entries.at(-1).isIntersecting) video.pause();
+      else if(!pausedByUser&&!video.ended) play();
+    },{threshold:0.4});
+    pageReady.then(()=>io.observe(box));
   });
   // dark navbar when pain section is visible
   const painEl=document.getElementById('pain-section');
