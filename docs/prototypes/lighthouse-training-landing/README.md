@@ -1,6 +1,6 @@
 # 島島燈塔與企業培訓首頁 POC
 
-在瀏覽器開啟同目錄的 `index.html` 即可查看。圖片已內嵌，首頁與 `#training` 使用同一個 HTML 檔案。此檔案供工程與設計討論。
+[開啟 dev 預覽](https://dev.daodao.so/dev/mock-preview/daodao-landing)。離線預覽可直接開啟 [HTML 原檔](../../../apps/website/public/zh-TW/dev/mock-preview/daodao-landing.html)。圖片已內嵌，首頁與 `#training` 使用同一個 HTML 檔案。此檔案供工程與設計討論。
 
 ## 建議檢視動線
 
