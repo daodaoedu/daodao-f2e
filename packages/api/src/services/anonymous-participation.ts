@@ -1,5 +1,5 @@
 import createClient from "openapi-fetch";
-import { getApiBaseUrl } from "../client";
+import { client, getApiBaseUrl } from "../client";
 import type { paths } from "../types";
 
 // The shared client injects credentials (including a mobile bearer token). Keep
@@ -12,14 +12,28 @@ function anonymousClient() {
   });
 }
 
-export async function getAnonymousPractices(userId: string) {
-  const { data, error, response } = await anonymousClient().GET("/api/v1/practices/user/{userId}", {
-    params: { path: { userId }, query: { status: "all" } },
-  });
-  if (error || !response.ok || !data?.success || !Array.isArray(data.data)) {
-    throw new Error("Unable to load public practices");
+// Compute filter totals from the visible rows, never from an unfiltered server total.
+async function readPractices(api: ReturnType<typeof anonymousClient>, userId: string) {
+  const items = [];
+  for (let page = 1; ; page++) {
+    const { data, error, response } = await api.GET("/api/v1/practices/user/{userId}", {
+      params: { path: { userId }, query: { status: "all", limit: 100, page } },
+    });
+    if (error || !response.ok || !data?.success || !Array.isArray(data.data)) {
+      throw new Error("Unable to load practices");
+    }
+    items.push(...data.data);
+    if (!data.pagination?.hasNext || page >= data.pagination.totalPages) return items;
   }
-  return data.data.filter(
+}
+
+export function getMemberPractices(userId: string) {
+  return readPractices(client, userId);
+}
+
+export async function getAnonymousPractices(userId: string) {
+  const items = await readPractices(anonymousClient(), userId);
+  return items.filter(
     (item) =>
       item.privacyStatus === "public" ||
       (item.privacyStatus === "delayed" && item.status === "completed")

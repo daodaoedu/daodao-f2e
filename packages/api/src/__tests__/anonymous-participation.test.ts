@@ -2,9 +2,13 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import {
   getAnonymousPersonaPrompt,
   getAnonymousPractices,
+  getMemberPractices,
 } from "../services/anonymous-participation";
 
-vi.mock("../client", () => ({ getApiBaseUrl: () => "https://api.example.test" }));
+vi.mock("../client", () => ({
+  client: { GET: vi.fn() },
+  getApiBaseUrl: () => "https://api.example.test",
+}));
 afterEach(() => vi.unstubAllGlobals());
 
 describe("anonymous portfolio participation", () => {
@@ -24,7 +28,9 @@ describe("anonymous portfolio participation", () => {
       expect(call.headers.has("Authorization")).toBe(false);
       expect(call.headers.has("Cookie")).toBe(false);
     }
-    expect(calls[0]?.url).toBe("https://api.example.test/api/v1/practices/user/reader?status=all");
+    const url = new URL(calls[0]?.url ?? "");
+    expect(url.pathname).toBe("/api/v1/practices/user/reader");
+    expect(url.searchParams.get("status")).toBe("all");
     expect(calls[1]?.url).toBe(
       "https://api.example.test/api/v1/persona/profile/reader?locale=zh-TW&exclude=3"
     );
@@ -71,5 +77,46 @@ describe("anonymous portfolio participation", () => {
     );
     await expect(getAnonymousPractices("reader")).rejects.toThrow();
     await expect(getAnonymousPersonaPrompt("reader", "en")).rejects.toThrow();
+  });
+});
+
+describe("profile practice counts", () => {
+  const first = {
+    success: true,
+    data: [{ id: "a", privacyStatus: "public" }],
+    pagination: { totalPages: 2, hasNext: true },
+  };
+  const second = {
+    success: true,
+    data: [
+      { id: "b", privacyStatus: "private" },
+      { id: "c", privacyStatus: "public" },
+    ],
+    pagination: { totalPages: 2, hasNext: false },
+  };
+  it("reads subsequent pages without credentials and filters each page", async () => {
+    const request = vi
+      .fn<typeof fetch>()
+      .mockResolvedValueOnce(Response.json(first))
+      .mockResolvedValueOnce(Response.json(second));
+    vi.stubGlobal("fetch", request);
+    expect((await getAnonymousPractices("reader")).map((p) => p.id)).toEqual(["a", "c"]);
+    const next = new Request(request.mock.calls[1]?.[0] ?? "");
+    expect(next.credentials).toBe("omit");
+    expect(new URL(next.url).searchParams.get("page")).toBe("2");
+  });
+  it("keeps all server-authorized entries for a signed in viewer", async () => {
+    const { client } = await import("../client");
+    const get = vi.mocked(client.GET);
+    get
+      .mockResolvedValueOnce({ data: first, response: Response.json(first) })
+      .mockResolvedValueOnce({ data: second, response: Response.json(second) });
+    expect((await getMemberPractices("reader")).map((p) => p.id)).toEqual(["a", "b", "c"]);
+    expect(get).toHaveBeenLastCalledWith(
+      "/api/v1/practices/user/{userId}",
+      expect.objectContaining({
+        params: expect.objectContaining({ query: expect.objectContaining({ page: 2 }) }),
+      })
+    );
   });
 });
