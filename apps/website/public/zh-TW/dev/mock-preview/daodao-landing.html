@@ -137,7 +137,7 @@ main{min-height:72vh;padding-bottom:64px}.hero{padding:64px 0 32px}.hero h1{font
 @media(max-width:760px){#home .card .card-points{margin-bottom:22px}}
 @keyframes headline-arrival{from{opacity:0}to{opacity:1}}
 @media screen and (prefers-reduced-motion:no-preference){
-  .home-arrival .home-hero h1{animation:headline-arrival 500ms ease-out}
+  .home-arrival .home-hero h1{animation:headline-arrival 800ms ease-out}
   #home .card .button::after{transition:transform 160ms ease-out}
   #home .card:focus-visible .button::after{transform:translateX(3px)}
 }
@@ -384,7 +384,7 @@ header .brand img {width:142px; height:auto}
   .home-arrival #home .card::before {
     content:""; position:absolute; inset:-3px 0 auto; height:3px;
     background:var(--accent); transform-origin:left center; pointer-events:none;
-    animation:service-rule-arrival 450ms ease-out both
+    animation:service-rule-arrival 700ms ease-out both
   }
 }
 #home .card .label:has(.beta-status){flex-wrap:wrap;max-width:calc(100% - 48px)}
@@ -396,7 +396,7 @@ header .brand img {width:142px; height:auto}
 @media(max-width:760px){#home .card-intent{margin-top:10px} #home .card .card-description{margin-bottom:14px}}
 @media(max-width:420px){header.wrap{gap:8px}header nav{gap:10px}header nav a{white-space:nowrap}}
 
-#brand-loader:not([hidden]) {position:fixed;inset:0;z-index:1000;display:grid;grid-template-rows:1fr auto;background:oklch(.984 .009 197);transition:opacity 300ms ease-in-out}
+#brand-loader:not([hidden]) {position:fixed;inset:0;z-index:1000;display:grid;grid-template-rows:1fr auto;background:oklch(.984 .009 197);transition:opacity 600ms ease-in-out}
 #brand-loader.leaving {opacity:0;pointer-events:none}
 .loader-logo {place-self:center;width:140px;height:140px}
 .loader-readout {padding:0 24px 24px;color:#16b9b3;font-size:50px;font-weight:600;line-height:1.2}
@@ -1023,9 +1023,18 @@ function showPage(moveFocus) {
   }
 }
 window.addEventListener('hashchange', () => showPage(true));
+function startHomeArrival() {
+  const homePage = document.getElementById('home');
+  if (!homePage.hidden && matchMedia('(prefers-reduced-motion: no-preference)').matches) {
+    document.documentElement.classList.add('home-arrival');
+    const finishArrival = () => document.documentElement.classList.remove('home-arrival');
+    homePage.querySelector('.home-hero h1').addEventListener('animationend', finishArrival, {once:true});
+    window.addEventListener('hashchange', finishArrival, {once:true});
+  }
+}
 async function playBrandLoader() {
   const loader = document.getElementById('brand-loader');
-  if (matchMedia('(prefers-reduced-motion: reduce)').matches || !window.lottie) { loader.remove(); return; }
+  if (matchMedia('(prefers-reduced-motion: reduce)').matches || !window.lottie) { loader.remove(); startHomeArrival(); return; }
   const surfaces = [...document.querySelectorAll('body > header, body > main, body > footer')];
   const delay = ms => new Promise(resolve => setTimeout(resolve, ms));
   let animation;
@@ -1038,16 +1047,16 @@ async function playBrandLoader() {
     let ready = 0;
     loader.hidden = false;
     surfaces.forEach(node => { node.inert = true; });
-    await Promise.race([Promise.all(assets.map(async img => {
+    await Promise.all([delay(400), Promise.race([Promise.all(assets.map(async img => {
       try { await img.decode(); } catch { /* Continue if an image is unavailable. */ }
       bar.value = Math.round(++ready / assets.length * 100);
       readout.textContent = bar.value + '%';
-    })), delay(3500)]);
+    })), delay(3500)])]);
     bar.value = 100;
     readout.textContent = '100%';
-    await delay(1200);
+    startHomeArrival();
     loader.classList.add('leaving');
-    await delay(300);
+    await delay(600);
   } finally {
     loader.remove();
     surfaces.forEach(node => { node.inert = false; });
@@ -1056,14 +1065,7 @@ async function playBrandLoader() {
 }
 showPage(false);
 playBrandLoader().then(() => {
-if (location.hash === "#plans") openPlans();
-const homePage = document.getElementById('home');
-if (!homePage.hidden && matchMedia('(prefers-reduced-motion: no-preference)').matches) {
-  document.documentElement.classList.add('home-arrival');
-  const finishArrival = () => document.documentElement.classList.remove('home-arrival');
-  homePage.querySelector('.home-hero h1').addEventListener('animationend', finishArrival, {once:true});
-  window.addEventListener('hashchange', finishArrival, {once:true});
-}
+  if (location.hash === "#plans") openPlans();
 });
 
 
