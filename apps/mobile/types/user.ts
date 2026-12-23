@@ -4,6 +4,7 @@
 
 /** 聯絡方式（對應後端 contactList） */
 export interface IContactList {
+  x?: string | null;
   instagram?: string | null;
   discord?: string | null;
   line?: string | null;
@@ -27,6 +28,9 @@ export interface IUserProfile {
   id: string;
   name: string | null;
   email: string | null;
+  professionalTitle?: string | null;
+  contactEmail?: string | null;
+  isEmailPublic?: boolean;
   photoURL: string | null;
   selfIntroduction: string | null;
   personalSlogan: string | null;

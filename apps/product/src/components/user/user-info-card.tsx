@@ -10,28 +10,23 @@ import {
   useCurrentUser,
   useFollowStatus,
 } from "@daodao/api";
-import FacebookSvg from "@daodao/assets/images/social-icons/facebook-filled.svg";
 import GithubSvg from "@daodao/assets/images/social-icons/github.svg";
 import InstagramSvg from "@daodao/assets/images/social-icons/instagram-filled.svg";
 import LinkedInSvg from "@daodao/assets/images/social-icons/linkedin-filled.svg";
 import ThreadsSvg from "@daodao/assets/images/social-icons/threads-filled.svg";
+import XSvg from "@daodao/assets/images/social-icons/x-filled.svg";
 import { useTranslations } from "@daodao/i18n";
-import { useIsMobile } from "@daodao/shared";
-import { Avatar, AvatarFallback, AvatarImage } from "@daodao/ui/components/avatar";
 import { Button } from "@daodao/ui/components/button";
 import { CustomLink } from "@daodao/ui/components/custom-link";
-import MarkdownRenderer from "@daodao/ui/components/markdown-renderer";
 import { toast } from "@daodao/ui/components/sonner";
+import { Textarea } from "@daodao/ui/components/textarea";
 import { useDialog } from "@daodao/ui/hooks/use-dialog";
-import { Globe, MapPin, Pencil, Users } from "lucide-react";
-import type React from "react";
+import { Globe } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import useSWR from "swr";
-import {
-  SocialPlatform,
-  type SocialPlatform as SocialPlatformType,
-} from "@/constants/social-platform";
+import { SocialPlatform } from "@/constants/social-platform";
 import { useServerErrorMessage } from "@/lib/server-error/use-server-error-message";
+import { copyToClipboard } from "@/utils/copy-to-clipboard";
 import { toSafeHttpUrl } from "@/utils/safe-url";
 import { getUserConnectionStatus, type UserConnectionStatus } from "./connection-status";
 
@@ -39,116 +34,92 @@ import { getUserConnectionStatus, type UserConnectionStatus } from "./connection
  * 社群媒體連結物件
  */
 export interface ISocialLinks {
-  line?: string | null;
-  facebook?: string | null;
   instagram?: string | null;
   threads?: string | null;
+  x?: string | null;
   linkedin?: string | null;
-  discord?: string | null;
   website?: string | null;
   github?: string | null;
 }
 
-/**
- * 社群媒體平台顯示順序
- */
-const SOCIAL_PLATFORM_ORDER: SocialPlatformType[] = [
-  SocialPlatform.website,
-  SocialPlatform.github,
-  SocialPlatform.threads,
-  SocialPlatform.facebook,
-  SocialPlatform.instagram,
-  SocialPlatform.linkedin,
-  SocialPlatform.line,
-  SocialPlatform.discord,
-];
+// 只讀取允許公開的平台，舊版回應中的其他聯絡欄位不應出現在頁面。
+const platforms = [
+  { key: SocialPlatform.website, icon: Globe, label: null },
+  { key: SocialPlatform.github, icon: GithubSvg, label: "GitHub" },
+  { key: SocialPlatform.threads, icon: ThreadsSvg, label: "Threads" },
+  { key: SocialPlatform.x, icon: XSvg, label: "X" },
+  { key: SocialPlatform.instagram, icon: InstagramSvg, label: "Instagram" },
+  { key: SocialPlatform.linkedin, icon: LinkedInSvg, label: "LinkedIn" },
+] as const;
 
-/**
- * 有圖示的社群媒體平台
- */
-const PLATFORMS_WITH_ICON: SocialPlatformType[] = [
-  SocialPlatform.website,
-  SocialPlatform.github,
-  SocialPlatform.facebook,
-  SocialPlatform.instagram,
-  SocialPlatform.threads,
-  SocialPlatform.linkedin,
-];
-
-/**
- * 取得平台顯示名稱
- */
-const getPlatformDisplayName = (platform: SocialPlatformType, websiteLabel: string): string => {
-  const displayNames: Record<SocialPlatformType, string> = {
-    [SocialPlatform.line]: "LINE",
-    [SocialPlatform.facebook]: "Facebook",
-    [SocialPlatform.instagram]: "Instagram",
-    [SocialPlatform.threads]: "Threads",
-    [SocialPlatform.linkedin]: "LinkedIn",
-    [SocialPlatform.discord]: "Discord",
-    [SocialPlatform.website]: websiteLabel,
-    [SocialPlatform.github]: "GitHub",
-  };
-  return displayNames[platform] || platform;
-};
-
-const getSocialIcon = (platform: SocialPlatformType) => {
-  const platformMap: Partial<
-    Record<SocialPlatformType, React.ComponentType<{ className?: string }>>
-  > = {
-    [SocialPlatform.website]: Globe,
-    [SocialPlatform.github]: GithubSvg,
-    [SocialPlatform.facebook]: FacebookSvg,
-    [SocialPlatform.instagram]: InstagramSvg,
-    [SocialPlatform.threads]: ThreadsSvg,
-    [SocialPlatform.linkedin]: LinkedInSvg,
-  };
-  const Icon = platformMap[platform];
-  if (!Icon) return null;
-  return <Icon className="size-8 md:size-4" />;
-};
-
-interface UserInfoCardProps {
-  name: string;
-  customId?: string;
-  location?: string;
-  selfIntroduction?: string;
-  photoURL?: string;
-  socialLinks?: ISocialLinks;
-  personalSlogan?: string;
-  connectionsCount?: number;
-  followersCount?: number;
-  hideConnectionsCount?: boolean;
-  recentPracticeCount?: number;
-  commonCirclesCount?: number | null;
-  isOwnProfile?: boolean;
-  isAuthenticated?: boolean;
-  targetUserId?: string;
+interface ProfileSocialLinksProps {
+  socialLinks?: ISocialLinks | null;
 }
 
-/**
- * 用戶個人資訊卡片組件
- */
-export function UserInfoCard({
-  name,
-  customId,
-  location,
-  selfIntroduction,
-  photoURL,
-  socialLinks,
-  personalSlogan,
-  connectionsCount,
-  followersCount,
-  hideConnectionsCount,
-  recentPracticeCount,
-  commonCirclesCount,
-  isOwnProfile = false,
-  isAuthenticated = false,
-  targetUserId,
-}: UserInfoCardProps) {
+export function ProfileSocialLinks({ socialLinks }: ProfileSocialLinksProps) {
+  const t = useTranslations("user_profile");
+  if (!socialLinks) return null;
+
+  const handleCopy = async (value: string) => {
+    if (await copyToClipboard(value)) toast.success(t("contact_copied_clipboard"));
+    else toast.error(t("copy_failed"));
+  };
+
+  const icons = [];
+  const accounts = [];
+  for (const { key, icon: Icon, label } of platforms) {
+    const value = socialLinks[key];
+    if (typeof value !== "string" || !value.trim()) continue;
+    const platform = label ?? t("platform_website");
+    const href = toSafeHttpUrl(value);
+    // 帳號或非 HTTP(S) 值只能以純文字呈現及複製（f2e#963）。
+    if (href) {
+      icons.push(
+        <CustomLink
+          key={key}
+          href={href}
+          prefetch={false}
+          target="_blank"
+          rel="noopener noreferrer"
+          aria-label={t("social_link_aria", { platform })}
+          className="grid size-10 place-items-center rounded-full border border-[var(--line)] bg-white hover:border-[var(--accent)]"
+        >
+          <Icon aria-hidden="true" className="size-6 text-text-dark" />
+        </CustomLink>
+      );
+    } else {
+      accounts.push(
+        <div key={key} className="flex min-w-0 items-center gap-2 text-sm">
+          <span className="border-r border-[var(--line)] pr-2">{platform}</span>
+          <Button
+            variant="link"
+            className="h-auto min-w-0 whitespace-normal break-all p-0 text-left text-sm text-[var(--ink)]"
+            animation="none"
+            onClick={() => handleCopy(value)}
+          >
+            {value}
+          </Button>
+        </div>
+      );
+    }
+  }
+
+  if (!icons.length && !accounts.length) return null;
+  return (
+    <div className="min-w-0 max-w-full space-y-2">
+      {icons.length > 0 && <div className="flex flex-wrap items-center gap-2">{icons}</div>}
+      {accounts}
+    </div>
+  );
+}
+
+interface ProfileInteractionsProps {
+  targetUserId: string;
+}
+
+export function ProfileInteractions({ targetUserId }: ProfileInteractionsProps) {
   const t = useTranslations("user_profile");
   const { errorMessage } = useServerErrorMessage();
-  const isMobile = useIsMobile();
   const [followLoading, setFollowLoading] = useState(false);
   const [connectLoading, setConnectLoading] = useState(false);
   const [optimisticConnectionStatus, setOptimisticConnectionStatus] =
@@ -213,16 +184,6 @@ export function UserInfoCard({
     optimisticStatus: optimisticConnectionStatus,
   });
 
-  // 複製文字到剪貼簿的處理函數
-  const handleCopy = useCallback(async (text: string) => {
-    try {
-      await navigator.clipboard.writeText(text);
-      toast.success(t("contact_copied_clipboard"));
-    } catch {
-      toast.error(t("copy_failed"));
-    }
-  }, []);
-
   const handleFollow = useCallback(async () => {
     if (!targetUserId) return;
     setFollowLoading(true);
@@ -241,7 +202,7 @@ export function UserInfoCard({
     } finally {
       setFollowLoading(false);
     }
-  }, [targetUserId, currentIsFollowing, errorMessage]);
+  }, [targetUserId, currentIsFollowing, errorMessage, t]);
 
   const handleConnect = useCallback(async () => {
     if (!targetUserId) return;
@@ -252,8 +213,9 @@ export function UserInfoCard({
       content: (
         <div className="p-4">
           <p className="text-sm text-gray-600 mb-3">{t("conn_request_hint")}</p>
-          <textarea
-            className="w-full border border-gray-300 rounded-lg p-3 text-sm resize-none focus:outline-none focus:ring-2 focus:ring-teal-400"
+          <Textarea
+            aria-label={t("conn_request_hint")}
+            className="w-full border border-gray-300 rounded-lg p-3 text-base md:text-sm resize-none focus:outline-none focus:ring-2 focus:ring-teal-400"
             rows={3}
             maxLength={50}
             placeholder={t("conn_request_placeholder")}
@@ -291,217 +253,39 @@ export function UserInfoCard({
     } finally {
       setConnectLoading(false);
     }
-  }, [targetUserId, openInfoDialog, errorMessage]);
+  }, [targetUserId, openInfoDialog, errorMessage, t, mutateConnections, mutateOutgoing]);
 
-  // 按照定義的順序將物件轉換為陣列並分離有圖示和沒有圖示的連結
-  const socialLinksArray = socialLinks
-    ? SOCIAL_PLATFORM_ORDER.map((platform) => ({
-        platform,
-        value: socialLinks[platform],
-      }))
-        .filter((item): item is { platform: SocialPlatformType; value: string } =>
-          Boolean(item.value)
-        )
-        .map(({ platform, value }) => ({ platform, value }))
-    : [];
-
-  // 社群連結由使用者輸入：只有 http(s) 網址做成可點圖示；帳號名稱等其他值改列在下方文字區、可複製（f2e#963）
-  const isIconLink = ({ platform, value }: { platform: SocialPlatformType; value: string }) =>
-    PLATFORMS_WITH_ICON.includes(platform) && Boolean(toSafeHttpUrl(value));
-  const linksWithIcon = socialLinksArray.filter(isIconLink);
-  const linksWithoutIcon = socialLinksArray.filter((link) => !isIconLink(link));
-
-  const hasSocialLinks = linksWithIcon.length > 0 || linksWithoutIcon.length > 0;
-
-  // 是否顯示 Connect/Follow 按鈕（用 client-side hook 判斷，避免 SSR cookie 問題）
-  const showConnectionButtons = clientIsAuthenticated && !clientIsOwnProfile;
-
-  const moreContent = (
-    <>
-      {/* About Me - 使用 MarkdownRenderer 渲染，未填寫時隱藏 */}
-      {selfIntroduction && (
-        <MarkdownRenderer
-          source={selfIntroduction}
-          className="text-xs text-text-dark mb-4 md:mb-3 prose prose-xs max-w-none"
-        />
-      )}
-
-      {/* 社群媒體連結 */}
-      {hasSocialLinks && (
-        <div className="space-y-3 md:space-y-2">
-          {/* 有圖示的連結 - 橫向排列 */}
-          {linksWithIcon.length > 0 && (
-            <div className="flex items-center gap-3 md:gap-2">
-              {linksWithIcon.map(({ platform, value }) => {
-                const icon = getSocialIcon(platform);
-                const href = toSafeHttpUrl(value);
-                if (!icon || !href) return null;
-                return (
-                  <Button
-                    key={platform}
-                    variant="ghost"
-                    size="icon"
-                    asChild
-                    className="size-8 md:size-4"
-                    aria-label={t("social_link_aria", {
-                      platform: getPlatformDisplayName(platform, t("platform_website")),
-                    })}
-                  >
-                    <CustomLink
-                      href={href}
-                      prefetch={false}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                    >
-                      {icon}
-                    </CustomLink>
-                  </Button>
-                );
-              })}
-            </div>
-          )}
-
-          {/* 沒有圖示的連結 - 垂直排列 */}
-          {linksWithoutIcon.length > 0 && (
-            <div className="flex flex-col gap-2">
-              {linksWithoutIcon.map(({ platform, value }) => {
-                const platformName = getPlatformDisplayName(platform, t("platform_website"));
-                if (!value) return null;
-
-                return (
-                  <div key={platform} className="flex items-center gap-2 text-xs text-text-dark">
-                    <p className="border-r border-text-dark pr-2">{platformName}</p>
-                    <Button
-                      variant="link"
-                      className="h-auto p-0 text-xs text-text-dark"
-                      animation="none"
-                      onClick={() => handleCopy(value)}
-                    >
-                      {value}
-                    </Button>
-                  </div>
-                );
-              })}
-            </div>
-          )}
-        </div>
-      )}
-    </>
-  );
-
+  if (!shouldCheckConnection) return null;
+  const connectionLabels = {
+    connected: t("conn_status_connected"),
+    pending: t("conn_status_pending"),
+    none: t("conn_request_title"),
+  };
   return (
-    <div className="relative bg-white rounded-2xl p-6 mb-6">
-      {/* 編輯按鈕 - 自己的頁面 */}
-      {clientIsOwnProfile && (
-        <CustomLink
-          href="/settings/public-info"
-          prefetch={false}
-          className="absolute top-5 right-5 z-10 size-10 flex items-center justify-center rounded-full bg-[#F4F6F6] text-text-dark/60 hover:text-text-dark transition-colors"
-          aria-label={t("edit_profile_title")}
+    <div className="flex max-w-full flex-wrap gap-3">
+      <Button
+        variant={currentIsFollowing ? "outline" : "default"}
+        className={`flex-1 h-12 text-base rounded-full ${currentIsFollowing ? "bg-primary-lightest border-primary-lighter text-primary-base hover:bg-primary-lightest" : ""}`}
+        onClick={handleFollow}
+        disabled={followLoading}
+      >
+        {currentIsFollowing ? t("following_btn") : t("follow_btn")}
+      </Button>
+      {isConnectionsLoading || isOutgoingLoading ? (
+        <div className="flex-1 h-12 rounded-full bg-gray-100 animate-pulse" />
+      ) : (
+        <Button
+          variant="outline"
+          className={`flex-1 h-12 text-base rounded-full ${
+            connectionStatus !== "none"
+              ? "border-gray-300 text-gray-400"
+              : "border-primary-base text-primary-base hover:bg-primary-base hover:text-white"
+          }`}
+          onClick={handleConnect}
+          disabled={connectLoading || connectionStatus !== "none"}
         >
-          <Pencil className="size-[18px]" />
-        </CustomLink>
-      )}
-      {/* 頭像和基本資訊 */}
-      <div className="flex items-center md:items-start gap-4">
-        <Avatar className="size-24 shrink-0">
-          <AvatarImage src={photoURL} alt={name} className="bg-very-light-gray" />
-          <AvatarFallback className="bg-very-light-gray text-text-dark text-xl">
-            {name.charAt(0)}
-          </AvatarFallback>
-        </Avatar>
-        <div className="flex-1">
-          <div className="mb-3">
-            <h2 className="text-[22px] font-medium mb-1 text-bg-dark truncate">{name}</h2>
-            {customId && <p className="text-sm text-text-dark/60 mb-1">@{customId}</p>}
-            {/* Headline (personalSlogan) - 未填寫時不顯示 */}
-            {personalSlogan && <p className="text-sm text-text-dark mb-1">{personalSlogan}</p>}
-            {location && (
-              <div className="flex items-center gap-2">
-                <MapPin className="size-4.5 text-text-dark" />
-                <p className="text-xs text-text-dark">{location}</p>
-              </div>
-            )}
-          </div>
-
-          {/* Connections & Followers 數量 */}
-          {(connectionsCount !== undefined || followersCount !== undefined) && (
-            <div className="flex items-center gap-4 mb-3 text-xs text-text-dark">
-              {connectionsCount !== undefined && (
-                <div className="flex items-center gap-1">
-                  <Users className="size-3.5" />
-                  <span>
-                    <span className="font-medium">
-                      {hideConnectionsCount ? "—" : connectionsCount}
-                    </span>{" "}
-                    Connections
-                  </span>
-                </div>
-              )}
-              {followersCount !== undefined && (
-                <div className="flex items-center gap-1">
-                  <span>
-                    <span className="font-medium">{followersCount}</span> Followers
-                  </span>
-                </div>
-              )}
-            </div>
-          )}
-
-          {/* 近 7 天實踐次數 */}
-          {recentPracticeCount !== undefined && (
-            <p className="text-xs text-text-dark mb-3">
-              {t("recent_practice_count", { count: recentPracticeCount })}
-            </p>
-          )}
-
-          {/* 共同 Circle 數量 - 僅在已登入且非自己的頁面，且 commonCirclesCount > 0 */}
-          {isAuthenticated &&
-            !isOwnProfile &&
-            commonCirclesCount != null &&
-            commonCirclesCount > 0 && (
-              <p className="text-xs text-text-dark mb-3">
-                {t("common_circles_count", { count: commonCirclesCount })}
-              </p>
-            )}
-
-          {!isMobile && moreContent}
-        </div>
-      </div>
-      {isMobile && <div className="mt-4">{moreContent}</div>}
-
-      {/* 關注 / 請求連結 按鈕 - 已登入且非自己的頁面 */}
-      {showConnectionButtons && (
-        <div className="flex gap-3 mt-5">
-          <Button
-            variant={currentIsFollowing ? "outline" : "default"}
-            className={`flex-1 h-12 text-base rounded-full ${currentIsFollowing ? "bg-primary-lightest border-primary-lighter text-primary-base hover:bg-primary-lightest" : ""}`}
-            onClick={handleFollow}
-            disabled={followLoading}
-          >
-            {currentIsFollowing ? t("following_btn") : t("follow_btn")}
-          </Button>
-          {isConnectionsLoading || isOutgoingLoading ? (
-            <div className="flex-1 h-12 rounded-full bg-gray-100 animate-pulse" />
-          ) : (
-            <Button
-              variant="outline"
-              className={`flex-1 h-12 text-base rounded-full ${
-                connectionStatus !== "none"
-                  ? "border-gray-300 text-gray-400"
-                  : "border-primary-base text-primary-base hover:bg-primary-base hover:text-white"
-              }`}
-              onClick={handleConnect}
-              disabled={connectLoading || connectionStatus !== "none"}
-            >
-              {connectionStatus === "connected"
-                ? t("conn_status_connected")
-                : connectionStatus === "pending"
-                  ? t("conn_status_pending")
-                  : t("conn_request_title")}
-            </Button>
-          )}
-        </div>
+          {connectionLabels[connectionStatus]}
+        </Button>
       )}
     </div>
   );

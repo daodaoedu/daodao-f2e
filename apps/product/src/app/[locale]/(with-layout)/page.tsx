@@ -328,7 +328,7 @@ function HomeContent() {
           <YourToday />
 
           {/* 探索列 */}
-          <ExploreRow />
+          <ExploreRow showChallenge={spaceFilterOptions.some(({ kind }) => kind === "challenge")} />
 
           {/* 搜尋 + 篩選 */}
           <div className="mb-5 flex flex-wrap items-center gap-2">

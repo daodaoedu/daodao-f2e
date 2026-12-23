@@ -24,7 +24,7 @@ import { Button } from "@daodao/ui/components/button";
 import { CustomLink } from "@daodao/ui/components/custom-link";
 import { toast } from "@daodao/ui/components/sonner";
 import { Spinner } from "@daodao/ui/components/spinner";
-import { useParams } from "next/navigation";
+import { useParams, useSearchParams } from "next/navigation";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { ChatDeleteConfirmDialog } from "@/components/chat/chat-delete-confirm-dialog";
 import { ChatHeader } from "@/components/chat/chat-header";
@@ -36,6 +36,7 @@ import { PinBanner, usePinBannerState } from "@/components/chat/pin-banner";
 import { PinPanel } from "@/components/chat/pin-panel";
 import { SearchBar } from "@/components/chat/search-bar";
 import { useChatTimeline } from "@/hooks/use-chat-timeline";
+import { roomListHref } from "@/lib/inbox-workspace";
 import { useServerErrorMessage } from "@/lib/server-error/use-server-error-message";
 import { runOptimisticDelete } from "@/utils/chat-optimistic-delete";
 import { CHAT_UNREAD_HISTORY_LIMIT } from "@/utils/chat-scroll";
@@ -45,6 +46,8 @@ export default function ChatRoomPage() {
   const { errorMessage, locale } = useServerErrorMessage();
   const params = useParams<{ roomId: string }>();
   const roomId = Number(params.roomId);
+  const search = useSearchParams();
+  const returnHref = roomListHref(search);
 
   const {
     data: roomData,
@@ -210,7 +213,7 @@ export default function ChatRoomPage() {
             </div>
             <div className="flex flex-wrap justify-center gap-3">
               <Button asChild>
-                <CustomLink href="/messages" locale={locale}>
+                <CustomLink href={returnHref} locale={locale}>
                   {t("back_to_rooms")}
                 </CustomLink>
               </Button>
@@ -231,6 +234,7 @@ export default function ChatRoomPage() {
       ) : (
         <div className="relative flex flex-col flex-1 min-h-0">
           <ChatHeader
+            returnHref={returnHref}
             roomId={roomId}
             name={room.name}
             memberCount={room.memberCount}

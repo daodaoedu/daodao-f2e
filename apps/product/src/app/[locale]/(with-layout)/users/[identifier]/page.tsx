@@ -1,11 +1,18 @@
-import { getUserByIdentifier, getUserProfileByIdentifier } from "@daodao/api";
+import {
+  getOwnerConnectionCount,
+  getUserByIdentifier,
+  getUserProfileByIdentifier,
+  isApiError,
+} from "@daodao/api";
+import { getEnv } from "@daodao/config";
 import { getTranslations, setRequestLocale } from "@daodao/i18n/server";
 import type { Metadata } from "next";
 import { cookies } from "next/headers";
 import { notFound, redirect } from "next/navigation";
 import { cache } from "react";
 import { PageShell } from "@/components/layout";
-import { IslandHeader, UserInfoCard, UserProfileTabs } from "@/components/user";
+import { ProfileView } from "@/components/user/portfolio/profile-view";
+import { projectPublicProfile } from "@/components/user/portfolio/public-profile";
 import { authCookieHeader, getAuthCookieName } from "@/lib/auth/auth-cookie";
 
 const UUID_REGEX = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -19,13 +26,10 @@ const UUID_REGEX = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12
  * - /users/john-doe (customId)
  */
 
-// 使用 React.cache() 避免在 generateMetadata 和 page 中重複請求
-const getCachedUserByIdentifier = cache(getUserByIdentifier);
-
 // SSR 需手動轉發登入 cookie，否則 fetch 不會帶入認證資訊
 const fetchCurrentUserSSR = cache(async (authToken: string) => {
   try {
-    const baseUrl = (process.env.NEXT_PUBLIC_API_URL ?? "").replace(/\/$/, "");
+    const baseUrl = (getEnv("NEXT_PUBLIC_API_URL") ?? "").replace(/\/$/, "");
     const response = await fetch(`${baseUrl}/api/v1/users/me`, {
       headers: { Cookie: authCookieHeader(authToken) },
       cache: "no-store",
@@ -38,13 +42,19 @@ const fetchCurrentUserSSR = cache(async (authToken: string) => {
   }
 });
 
-// 取得個人檔案頁資料（新版 profile endpoint）
-const getCachedUserProfile = cache(async (identifier: string) => {
-  try {
-    return await getUserProfileByIdentifier(identifier);
-  } catch {
-    return null;
-  }
+// React cache is request-scoped. Preview is a new server request, without forwarding the owner's credentials.
+const readPublic = cache(async (identifier: string, locale: string) => {
+  const [response, profile, t] = await Promise.all([
+    getUserByIdentifier(identifier),
+    getUserProfileByIdentifier(identifier).catch((error) => {
+      if (isApiError(error) && [401, 403, 404].includes(error.status)) return null;
+      throw error;
+    }),
+    getTranslations({ locale, namespace: "user_profile" }),
+  ]);
+  if (!response.response.ok || !response.data || !profile?.data) return null;
+  const basic = response.data?.data ?? response.data;
+  return projectPublicProfile(basic, profile.data, locale, t("unnamed_user"));
 });
 
 export async function generateMetadata({
@@ -54,19 +64,19 @@ export async function generateMetadata({
   const t = await getTranslations({ locale, namespace: "user_profile" });
 
   // 獲取用戶資料以生成 metadata（使用緩存版本）
-  const userResponse = await getCachedUserByIdentifier(identifier);
+  const result = await readPublic(identifier, locale).catch(() => null);
 
   // 如果請求失敗或沒有資料，返回預設 metadata
-  if (!userResponse.data || !userResponse.response.ok) {
+  if (!result) {
     return {
       title: t("meta_page_title_default"),
       description: t("meta_page_description"),
     };
   }
 
-  const userData = userResponse.data?.data ?? userResponse.data;
+  const userData = result.profile;
   const userName = userData?.name || t("unnamed_user");
-  const userDescription = userData?.selfIntroduction || t("meta_page_description");
+  const userDescription = userData?.introduction || t("meta_page_description");
   const userPhotoURL = userData?.photoURL;
 
   return {
@@ -103,88 +113,41 @@ export default async function UserProfilePage({
 }: PageProps<"/[locale]/users/[identifier]">) {
   const { identifier, locale } = await params;
   setRequestLocale(locale);
-  const t = await getTranslations({ locale, namespace: "user_profile" });
 
-  // 取得登入 cookie（需在 Server Component 內呼叫，不可放在 module-level cache 內）
-  const cookieStore = await cookies();
-  const authToken = cookieStore.get(getAuthCookieName())?.value ?? "";
-
-  // 並行取得：個人檔案資料、舊版用戶資料（用於 metadata / fallback）、當前登入用戶
-  const [userResponse, profileResponse, currentUserResponse] = await Promise.all([
-    getCachedUserByIdentifier(identifier),
-    getCachedUserProfile(identifier),
-    authToken ? fetchCurrentUserSSR(authToken) : Promise.resolve(null),
+  const authToken = (await cookies()).get(getAuthCookieName())?.value ?? "";
+  const [data, current] = await Promise.all([
+    readPublic(identifier, locale),
+    authToken ? fetchCurrentUserSSR(authToken) : null,
   ]);
-
-  // 如果請求失敗或沒有資料，顯示 404
-  if (!userResponse.data || !userResponse.response.ok) {
-    notFound();
+  if (!data) notFound();
+  if (UUID_REGEX.test(identifier) && data.profile.identifier !== identifier)
+    redirect(`/${locale}/users/${encodeURIComponent(data.profile.identifier)}`);
+  const viewerId = current?.data?.data?.id;
+  const owner = viewerId === data.id;
+  let displayed = data;
+  if (owner) {
+    // The signed-in owner can manage services even when the public page hides them.
+    // Metadata and visitor previews always use readPublic without this overlay.
+    const [count, own] = await Promise.all([
+      data.profile.connectionsCount ?? getOwnerConnectionCount(authCookieHeader(authToken)),
+      data.profile.partner ? null : getUserProfileByIdentifier(identifier, authToken),
+    ]);
+    const portfolio = own?.data.id === data.id ? own.data.portfolio : undefined;
+    displayed = { ...data, profile: { ...data.profile, ...portfolio, connectionsCount: count } };
   }
-
-  const userData = userResponse.data?.data ?? userResponse.data;
-  const profileData = profileResponse?.data;
-
-  if (!userData) {
-    notFound();
+  async function previewAction() {
+    "use server";
+    return readPublic(identifier, locale).catch(() => null);
   }
-
-  // 用 UUID 訪問且使用者有設 customId 時，redirect 到 customId 版本的網址
-  if (UUID_REGEX.test(identifier) && userData?.customId && identifier !== userData.customId) {
-    redirect(`/${locale}/users/${userData.customId}`);
-  }
-
-  // 轉換為大寫以符合統一格式 (L/C/A/D/O)，同時相容舊的小寫資料
-  const resultType = (userData.latestQuizResult?.resultType ?? "").toUpperCase();
-  const userId = userData.id;
-
-  // 當前登入使用者資訊
-  // getCurrentUser 回傳 { data: FormattedUserResponse }，其中 data.data 是 FormattedUserResponse
-  const currentUserId = currentUserResponse?.data?.data?.id ?? null;
-  const isAuthenticated = currentUserId !== null;
-  const isOwnProfile = isAuthenticated && currentUserId === userId;
-
-  // 社群連結（從 profile API 優先，fallback 到舊版）
-  const contactList = profileData?.contactList ?? userData.contactList;
-
-  // 連接數 / 追蹤者數 / 隱藏設定（僅在 profile API 有資料時顯示）
-  const connectionsCount = profileData?.connectionsCount;
-  const followersCount = profileData?.followersCount;
-  const hideConnectionsCount = profileData?.hideConnectionsCount ?? false;
-  const recentPracticeCount = profileData?.recentPracticeCount;
-  const commonCirclesCount = profileData?.commonCirclesCount ?? null;
-
-  // 個人標語
-  const personalSlogan = profileData?.personalSlogan ?? userData.personalSlogan ?? undefined;
-
+  const role = viewerId ? "member" : "visitor";
   return (
-    <PageShell
-      header={<IslandHeader resultType={resultType} userId={userId} identifier={identifier} />}
-      background={false}
-      className="bg-[#B8E8FD]"
-      mainClassName="max-w-[640px] pt-0 md:pt-0"
-    >
-      {/* 用戶個人資訊卡片 */}
-      <UserInfoCard
-        name={userData.name || t("unnamed_user")}
-        customId={userData.customId || undefined}
-        location={
-          (locale === "en" ? userData.locationNameEn : userData.locationNameZh) || undefined
-        }
-        selfIntroduction={userData.selfIntroduction || undefined}
-        photoURL={userData.photoURL || undefined}
-        socialLinks={contactList || undefined}
-        personalSlogan={personalSlogan}
-        connectionsCount={connectionsCount}
-        followersCount={followersCount}
-        hideConnectionsCount={hideConnectionsCount}
-        recentPracticeCount={recentPracticeCount}
-        commonCirclesCount={commonCirclesCount}
-        isOwnProfile={isOwnProfile}
-        isAuthenticated={isAuthenticated}
-        targetUserId={userId}
+    <PageShell background={false} mainClassName="max-w-none p-0" className="overflow-visible">
+      <ProfileView
+        locale={locale === "en" ? "en" : "zh-TW"}
+        data={displayed}
+        role={owner ? "owner" : role}
+        previewAction={owner ? previewAction : undefined}
       />
-
-      <UserProfileTabs targetUserId={userId} isOwnProfile={isOwnProfile} />
     </PageShell>
   );
 }

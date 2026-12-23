@@ -1,5 +1,6 @@
 export type SidebarProps = {
   identifier: string;
+  lighthouseHref: string | null;
 };
 
 export type DesktopSidebarState = {

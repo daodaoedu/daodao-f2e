@@ -2,12 +2,10 @@
  * 社群媒體平台運行時常數
  */
 export const SocialPlatform = {
-  line: "line",
-  facebook: "facebook",
   instagram: "instagram",
   threads: "threads",
+  x: "x",
   linkedin: "linkedin",
-  discord: "discord",
   website: "website",
   github: "github",
 } as const;

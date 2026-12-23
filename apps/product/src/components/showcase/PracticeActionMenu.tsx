@@ -16,6 +16,7 @@ import { toast } from "@daodao/ui/components/sonner";
 import { cn } from "@daodao/ui/lib/utils";
 import { Archive, Copy, MoreHorizontal, Pencil, Trash2 } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
+import { CopyLinkButton } from "@/components/copy-link-button";
 import {
   ArchivePracticeResult,
   useArchivePracticeDialog,
@@ -37,6 +38,7 @@ export function PracticeActionMenu({
 }: PracticeActionMenuProps) {
   const t = useTranslations("app_product");
   const practiceT = useTranslations("practice");
+  const checkInT = useTranslations("check_in");
   const commonT = useTranslations("common");
   const { errorMessage: serverErrorMessage } = useServerErrorMessage();
   const { isAuthenticated } = useAuth();
@@ -105,6 +107,8 @@ export function PracticeActionMenu({
         type="button"
         size="icon"
         variant="ghost"
+        aria-label={checkInT("more_options")}
+        aria-expanded={menuOpen}
         onClick={() => setMenuOpen((v) => !v)}
         className={cn("h-8 w-8", menuOpen ? "bg-[#E4EAE9]" : "hover:bg-[#E4EAE9]")}
       >
@@ -113,6 +117,11 @@ export function PracticeActionMenu({
 
       {menuOpen && isOwner && (
         <div className="absolute right-0 top-full mt-1 bg-white rounded-2xl shadow-lg border border-[#E4EAE9] py-2 z-20 min-w-[140px]">
+          <CopyLinkButton
+            href={`/practices/${practiceId}`}
+            showLabel
+            onCopied={() => setMenuOpen(false)}
+          />
           <Button
             type="button"
             variant="ghost"
@@ -210,6 +219,11 @@ export function PracticeActionMenu({
       )}
       {menuOpen && !isOwner && (
         <div className="absolute right-0 top-full mt-1 bg-white rounded-2xl shadow-lg border border-[#E4EAE9] py-2 z-20 min-w-[140px]">
+          <CopyLinkButton
+            href={`/practices/${practiceId}`}
+            showLabel
+            onCopied={() => setMenuOpen(false)}
+          />
           <Button
             type="button"
             variant="ghost"

@@ -1,0 +1,117 @@
+.heading,
+.actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  justify-content: space-between;
+  flex-wrap: wrap;
+}
+.offer {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 4px 20px;
+  padding: 14px 0;
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+}
+.offer + .offer {
+  border-top: 1px solid var(--line);
+}
+.offer h3 {
+  color: var(--accent);
+  font-size: 14px;
+  font-weight: 600;
+}
+.offer p {
+  color: var(--muted);
+  font-size: 14px;
+  line-height: 1.65;
+}
+.editor {
+  margin: auto;
+  width: min(560px, calc(100% - 32px));
+  max-height: 85dvh;
+  overscroll-behavior: contain;
+  padding: clamp(16px, 4vw, 24px);
+  background: var(--surface);
+  color: var(--ink);
+  border: 1px solid var(--line);
+  border-radius: 16px;
+}
+.editor::backdrop {
+  background: rgb(0 0 0 / 55%);
+}
+.editor form,
+.editor fieldset,
+.editor label {
+  display: grid;
+  gap: 10px;
+  min-width: 0;
+}
+.editor fieldset {
+  padding: 12px 0;
+  border-block-end: 1px solid var(--line);
+}
+.editor legend {
+  font-weight: 600;
+}
+.editor label {
+  font-size: 14px;
+  gap: 4px;
+}
+.editor input,
+.editor textarea {
+  color: var(--ink);
+  background: var(--soft);
+  border: 1px solid var(--muted);
+  font-size: 16px;
+  padding: 10px;
+  border-radius: 8px;
+  width: 100%;
+}
+.editor [role="alert"] {
+  font-weight: 600;
+  color: var(--ink);
+}
+.control,
+.save {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  border-radius: 10px;
+  font-size: 14px;
+  min-height: 42px;
+  padding: 8px 12px;
+  color: var(--accent);
+  background: var(--soft);
+  cursor: pointer;
+}
+.control:hover {
+  color: var(--ink);
+}
+.save {
+  background: #006967;
+  color: white;
+}
+.save:hover {
+  background: #005755;
+}
+.editor fieldset .control {
+  justify-self: end;
+}
+.actions {
+  justify-content: flex-end;
+}
+.control:focus-visible,
+.save:focus-visible,
+.editor input:focus-visible,
+.editor textarea:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+@media (max-width: 700px) {
+  .offer {
+    grid-template-columns: 1fr;
+  }
+}

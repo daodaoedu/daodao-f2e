@@ -1,11 +1,13 @@
 "use client";
 
 import {
+  getLighthouseActivityDetail,
   LIGHTHOUSE_ACTIVITY_TYPES,
   type LighthouseActivityItem,
   type LighthouseActivityQuery,
   type LighthouseActivityType,
   useLighthouseActivities,
+  useLighthouseCohort,
 } from "@daodao/api";
 import { useTranslations } from "@daodao/i18n";
 import { Button } from "@daodao/ui/components/button";
@@ -15,7 +17,13 @@ import { Popover, PopoverContent, PopoverTrigger } from "@daodao/ui/components/p
 import { cn } from "@daodao/ui/lib/utils";
 import { format, parseISO } from "date-fns";
 import { Info, Search } from "lucide-react";
-import { type PointerEvent as ReactPointerEvent, useEffect, useMemo, useState } from "react";
+import {
+  type PointerEvent as ReactPointerEvent,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+} from "react";
 import {
   ActivityTypeBadge,
   DEFAULT_ACTIVITY_TIMEZONE,
@@ -27,6 +35,11 @@ import {
   CohortActivityDetailDialog,
 } from "./cohort-activity-detail-dialog";
 import { CohortErrorState } from "./cohort-error-state";
+import {
+  CohortFocusDetailDrawer,
+  type CohortFocusDetailTarget,
+} from "./cohort-focus-detail-drawer";
+import { CohortMessageComposeDialog, type ICohortComposeTarget } from "./cohort-message-dialogs";
 import { practiceGroupOptionLabels } from "./focus-comment-logic";
 
 interface CohortActivityProps {
@@ -55,6 +68,11 @@ export function CohortActivity({ programId, cohortId, initialCheckinId }: Cohort
   const [detail, setDetail] = useState<ActivitySelection | null>(
     initialCheckinId ? { type: "checkin", id: initialCheckinId } : null
   );
+  const [history, setHistory] = useState<CohortFocusDetailTarget | null>(null);
+  const [compose, setCompose] = useState<ICohortComposeTarget | null>(null);
+  const historyRequest = useRef(0);
+  const cohort = useLighthouseCohort(programId, cohortId).data?.data;
+  const readOnly = !cohort || cohort.status === "archived";
   const [nameColumnWidth, setNameColumnWidth] = useState(120);
 
   useEffect(() => {
@@ -105,14 +123,77 @@ export function CohortActivity({ programId, cohortId, initialCheckinId }: Cohort
     return groups;
   }, [data?.items, timezone]);
 
+  async function openActivity(item: LighthouseActivityItem) {
+    const request = ++historyRequest.current;
+    setHistory(null);
+    setDetail(null);
+    let owner = item.member;
+    let checkinId = item.type === "checkin" ? Number(item.id) : null;
+    try {
+      if (item.type === "comment") {
+        const result = await getLighthouseActivityDetail(programId, cohortId, item.type, item.id);
+        if (request !== historyRequest.current) return;
+        checkinId = result.data?.data.target?.checkinId ?? null;
+        if (result.error || !checkinId) {
+          setDetail(item);
+          return;
+        }
+        const checkin = await getLighthouseActivityDetail(
+          programId,
+          cohortId,
+          "checkin",
+          String(checkinId)
+        );
+        if (request !== historyRequest.current) return;
+        if (checkin.error || !checkin.data || checkin.data.data.practice.id !== item.practice.id) {
+          setDetail(item);
+          return;
+        }
+        owner = checkin.data.data.member;
+      }
+      const commentId = Number(item.id);
+      setHistory({
+        userId: owner.userId,
+        nickname: owner.nickname,
+        practiceId: item.practice.id,
+        practiceTitle: item.practice.title,
+        defaultCheckinId: checkinId,
+        selectedCommentId:
+          item.type === "comment" && Number.isSafeInteger(commentId) ? commentId : undefined,
+        summary: item.type === "rhythm" ? item.summary : undefined,
+      });
+    } catch {
+      if (request === historyRequest.current) setDetail(item);
+    }
+  }
+
   const detailDialog = (
-    <CohortActivityDetailDialog
-      programId={programId}
-      cohortId={cohortId}
-      item={detail}
-      timezone={timezone}
-      onClose={() => setDetail(null)}
-    />
+    <>
+      <CohortActivityDetailDialog
+        programId={programId}
+        cohortId={cohortId}
+        item={detail}
+        timezone={timezone}
+        onClose={() => setDetail(null)}
+      />
+      <CohortFocusDetailDrawer
+        programId={programId}
+        cohortId={cohortId}
+        timeZone={timezone}
+        target={history}
+        readOnly={readOnly}
+        onClose={() => setHistory(null)}
+        onCompose={setCompose}
+        allowReplies
+      />
+      <CohortMessageComposeDialog
+        programId={programId}
+        cohortId={cohortId}
+        target={compose}
+        onClose={() => setCompose(null)}
+        onSent={() => void feed.mutate()}
+      />
+    </>
   );
   if (feed.error || feed.validationError)
     return (
@@ -431,7 +512,7 @@ export function CohortActivity({ programId, cohortId, initialCheckinId }: Cohort
                       type="button"
                       className="truncate rounded-lg px-2 py-1 text-left text-[#0D3036] hover:bg-[#F0FBF9] hover:text-[#0D5B59] focus-visible:outline-2 focus-visible:outline-logo-cyan"
                       title={t("activity_open_detail")}
-                      onClick={() => setDetail(item)}
+                      onClick={() => void openActivity(item)}
                     >
                       {item.summary}
                     </button>
