@@ -23,7 +23,8 @@ export function LighthouseMcpConsent({
   const t = useTranslations("auth.lighthouseMcp");
   const locale = useLocale();
   const { user, isAuthenticated, isLoading, authCheckUnavailable, refreshAuth } = useAuth();
-  const [pending, setPending] = useState(false);
+  // Which action is being submitted, so "pending" shows on the button the user actually pressed.
+  const [pending, setPending] = useState<PendingAction | null>(null);
   const [failed, setFailed] = useState(false);
   const submission = useRef(false);
 
@@ -60,7 +61,7 @@ export function LighthouseMcpConsent({
       return;
     }
     submission.current = true;
-    setPending(true);
+    setPending(granted);
     setFailed(false);
     try {
       const code = await requestLighthouseMcpCode(apiOrigin, transactionId, granted);
@@ -72,14 +73,14 @@ export function LighthouseMcpConsent({
       // Use local copy for backend errors so credentials and upstream messages never appear.
     }
     submission.current = false;
-    setPending(false);
+    setPending(null);
     setFailed(true);
   };
 
   const deny = () => {
     if (!transactionId || !callback || submission.current) return;
     submission.current = true;
-    setPending(true);
+    setPending("deny");
     callbackForm({ transactionId, error: "access_denied" });
   };
 
@@ -133,9 +134,11 @@ export function LighthouseMcpConsent({
   );
 }
 
+type PendingAction = LighthouseMcpAccess | "deny";
+
 interface ConsentActionsProps {
   access: LighthouseMcpAccess;
-  pending: boolean;
+  pending: PendingAction | null;
   isLoading: boolean;
   needsSignIn: boolean;
   authCheckUnavailable: boolean;
@@ -157,13 +160,14 @@ function ConsentActions({
   onDeny,
 }: Readonly<ConsentActionsProps>) {
   const t = useTranslations("auth.lighthouseMcp");
-  const busy = pending || isLoading;
+  const busy = pending !== null || isLoading;
   const approveLabel = access === "manage" ? t("approveManage") : t("approve");
+  const label = (action: PendingAction, idle: string) => (pending === action ? t("pending") : idle);
 
   let primary: ReactNode;
   if (authCheckUnavailable) {
     primary = (
-      <Button onClick={onRetryAuth} variant="outline" disabled={pending}>
+      <Button onClick={onRetryAuth} variant="outline" disabled={pending !== null}>
         {t("retryAuth")}
       </Button>
     );
@@ -179,11 +183,11 @@ function ConsentActions({
     primary = (
       <>
         <Button onClick={() => onApprove(access)} variant="orange" disabled={busy}>
-          {pending ? t("pending") : approveLabel}
+          {label(access, approveLabel)}
         </Button>
         {access === "manage" && (
           <Button onClick={() => onApprove("read")} variant="outline" disabled={busy}>
-            {t("approveReadOnly")}
+            {label("read", t("approveReadOnly"))}
           </Button>
         )}
       </>
@@ -194,7 +198,7 @@ function ConsentActions({
     <div className="flex flex-wrap gap-3">
       {primary}
       <Button onClick={onDeny} variant="outline" disabled={busy}>
-        {t("deny")}
+        {label("deny", t("deny"))}
       </Button>
     </div>
   );
