@@ -31,6 +31,8 @@ export const MobileSidebar = ({ identifier, lighthouseHref }: SidebarProps) => {
   const router = useRouter();
   const { user, isAdmin } = useAuthContext();
   const logoRef = useRef<HTMLDivElement>(null);
+  const navRef = useRef<HTMLElement>(null);
+  const [navHeight, setNavHeight] = useState(0);
   const [isSheetOpen, setIsSheetOpen] = useState(false);
   const [isCreateMenuOpen, setIsCreateMenuOpen] = useState(false);
 
@@ -76,9 +78,26 @@ export const MobileSidebar = ({ identifier, lighthouseHref }: SidebarProps) => {
   const isMessagesActive = pathname.startsWith("/messages");
   const isNotificationsActive = pathname === "/notifications";
 
+  // 帳號面板停在導覽列上方，導覽列仍可點：頭像再點一次關閉，點其他入口換頁時一併關閉
   const handleAvatarClick = useCallback(() => {
     setIsCreateMenuOpen(false);
-    setIsSheetOpen(true);
+    setIsSheetOpen((open) => !open);
+  }, []);
+
+  const [sheetPathname, setSheetPathname] = useState(pathname);
+  if (sheetPathname !== pathname) {
+    setSheetPathname(pathname);
+    setIsSheetOpen(false);
+  }
+
+  useEffect(() => {
+    const nav = navRef.current;
+    if (!nav) return;
+    const update = () => setNavHeight(nav.getBoundingClientRect().height);
+    update();
+    const observer = new ResizeObserver(update);
+    observer.observe(nav);
+    return () => observer.disconnect();
   }, []);
 
   const handleSheetClose = useCallback(() => {
@@ -110,6 +129,7 @@ export const MobileSidebar = ({ identifier, lighthouseHref }: SidebarProps) => {
         {isHomePage && lighthouseHref && <LighthouseShortcut href={lighthouseHref} />}
       </div>
       <nav
+        ref={navRef}
         className="fixed bottom-0 left-0 right-0 z-30 rounded-t-3xl border-2 border-b-0 border-[#C1ECFF] bg-[#F9FEFF]/90 backdrop-blur-[15px]"
         aria-label={t("mobile_navigation")}
       >
@@ -339,6 +359,7 @@ export const MobileSidebar = ({ identifier, lighthouseHref }: SidebarProps) => {
         isOpen={isSheetOpen}
         onClose={handleSheetClose}
         lighthouseHref={isHomePage ? null : lighthouseHref}
+        bottomOffset={navHeight}
       />
     </>
   );
