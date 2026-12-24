@@ -24,6 +24,12 @@ interface MobileBottomSheetProps {
   isOpen: boolean;
   onClose: () => void;
   lighthouseHref: string | null;
+  /**
+   * 底部導覽列高度（px）。面板停在導覽列上方，導覽列保持可見可點：
+   * 原本面板蓋住整條導覽列，最後一列「登出」剛好落在頭像與「訊息」的位置，
+   * 想再點頭像關閉時會直接登出（daodao#639 TP-14）。
+   */
+  bottomOffset: number;
 }
 
 export function MobileBottomSheet({
@@ -31,6 +37,7 @@ export function MobileBottomSheet({
   isOpen,
   onClose,
   lighthouseHref,
+  bottomOffset,
 }: MobileBottomSheetProps) {
   const t = useTranslations("app_product");
   const { user } = useAuthContext();
@@ -79,7 +86,8 @@ export function MobileBottomSheet({
 
   return (
     <div
-      className="fixed inset-0 z-40"
+      className="fixed inset-x-0 top-0 z-40"
+      style={{ bottom: bottomOffset }}
       role="dialog"
       aria-modal="true"
       aria-label={t("account_menu")}
@@ -90,7 +98,7 @@ export function MobileBottomSheet({
         aria-hidden="true"
       />
 
-      <div className="absolute bottom-0 left-0 right-0 max-h-[85vh] overflow-y-auto bg-white rounded-t-2xl animate-[dd-sheet-in_220ms_ease-out] pb-[env(safe-area-inset-bottom)]">
+      <div className="absolute bottom-0 left-0 right-0 max-h-[85%] overflow-y-auto bg-white rounded-t-2xl animate-[dd-sheet-in_220ms_ease-out] pb-2">
         <div
           className="flex justify-center py-3 touch-none"
           onTouchStart={handleTouchStart}
