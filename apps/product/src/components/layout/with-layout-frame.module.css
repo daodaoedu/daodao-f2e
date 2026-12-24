@@ -1,7 +1,17 @@
-/* The portfolio owns its theme. Scope the sibling navigation to the mounted page. */
-.frame:has([data-member="true"][data-theme="dark"]) {
+/* The portfolio owns its theme. Scope the frame and footer to the mounted page for every viewer,
+   including visitors and the owner's visitor preview (#633). */
+.frame:has([data-theme="dark"]) {
+  color-scheme: dark;
   background-color: #0e191c;
 
+  & footer,
+  & footer p {
+    color: #b4c6c7;
+  }
+}
+
+/* Only signed-in viewers outside the preview get the sibling navigation. */
+.frame:has([data-member="true"][data-theme="dark"]) {
   & ~ nav {
     color-scheme: dark;
     background-color: #0e191c;

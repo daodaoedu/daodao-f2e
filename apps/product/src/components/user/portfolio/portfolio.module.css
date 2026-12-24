@@ -211,8 +211,6 @@
   position: sticky;
   top: 88px;
   margin-top: 24px;
-  max-height: calc(100dvh - 112px);
-  overflow: auto;
   padding: 18px;
   justify-content: space-between;
   border: 1px solid var(--line);
@@ -348,6 +346,10 @@
   border-color: var(--accent);
 }
 @media (min-width: 1024px) {
+  /* 寬版服務在右欄常駐，主導覽不重複放入口 */
+  .tabs .servicesTab {
+    display: none;
+  }
   .rail > section {
     padding: 0;
     border: 0;

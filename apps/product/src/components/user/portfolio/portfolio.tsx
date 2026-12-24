@@ -11,6 +11,7 @@ import { Programmes } from "./activities";
 import { type IPortfolio, portfolioView } from "./model";
 import styles from "./portfolio.module.css";
 import { resolveContact } from "./public-contact";
+import { pinRail } from "./rail-position";
 import { type IService, Services } from "./services";
 
 interface IContent {
@@ -122,8 +123,10 @@ function PortfolioSession({ locale, viewer, header, ...initial }: PortfolioProps
       const top = sections[target]?.getBoundingClientRect().top;
       if (
         top !== undefined &&
-        ((desktop && requested === "#services") ||
-          (end && top >= nav.getBoundingClientRect().bottom - 1 && top < window.innerHeight))
+        !(desktop && requested === "#services") &&
+        end &&
+        top >= nav.getBoundingClientRect().bottom - 1 &&
+        top < window.innerHeight
       )
         selected = target;
       links.forEach((link, index) => {
@@ -284,7 +287,9 @@ function PortfolioSession({ locale, viewer, header, ...initial }: PortfolioProps
                 {showAbout && <a href="#overview">{english ? "Overview" : "簡介"}</a>}
                 {view.recent.length > 0 && <a href="#recent">{upcoming}</a>}
                 {view.showServices && (saveServices || view.services.length > 0) && (
-                  <a href="#services">{english ? "My services" : "我的服務"}</a>
+                  <a href="#services" className={styles.servicesTab}>
+                    {english ? "My services" : "我的服務"}
+                  </a>
                 )}
                 {view.past.length > 0 && <a href="#past">{past}</a>}
                 {content.participation && <a href="#participation">{participation}</a>}
@@ -316,7 +321,7 @@ function PortfolioSession({ locale, viewer, header, ...initial }: PortfolioProps
           )}
         </div>
         {ready && (!contactHidden || view.showServices) && (
-          <aside className={styles.rail} key={String(owner)}>
+          <aside className={styles.rail} key={String(owner)} ref={pinRail}>
             {saveServices && view.showServices && (
               <section id="services">
                 <Services
