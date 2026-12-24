@@ -64,11 +64,16 @@ export function ActivityDetailView({
   const meetingUrl = !preview && activity.isJoined ? toSafeHttpUrl(activity.meetingUrl) : undefined;
   const meetingLinkLocked = !activity.isJoined && activity.hasMeetingUrl;
   const practice = resolvePracticeDisplay(activity.templateCount);
+  let feeLabel = t("fee_paid");
+  if (activity.feeType === "free") feeLabel = t("detail_fee_free");
+  else if (activity.feeAmount != null)
+    feeLabel = t("detail_fee_paid", { amount: activity.feeAmount });
   let locationText: string | undefined;
   if (location.kind === "visible") locationText = location.value;
   else if (meetingLinkLocked) locationText = t("detail_meeting_link_locked");
-  else if (location.kind === "locked") locationText = t("detail_location_locked");
-  else if (!meetingUrl) locationText = t("detail_location_na");
+  else if (location.kind === "locked" || (!activity.isJoined && activity.hasLocation)) {
+    locationText = t("detail_location_locked");
+  } else if (!meetingUrl) locationText = t("detail_location_na");
   const hostIdentifier = preview ? null : (activity.host.identifier ?? activity.host.userId);
 
   // 預覽放在 Dialog 內，不能再出現第二個 main landmark
@@ -201,11 +206,7 @@ export function ActivityDetailView({
 
             {/* 費用 */}
             <DetailRow icon={<DollarSign />} label={t("detail_fee_label")}>
-              <span className="text-sm text-bg-dark">
-                {activity.feeType === "free"
-                  ? t("detail_fee_free")
-                  : t("detail_fee_paid", { amount: activity.feeAmount ?? 0 })}
-              </span>
+              <span className="text-sm text-bg-dark">{feeLabel}</span>
             </DetailRow>
 
             {/* 實踐 */}

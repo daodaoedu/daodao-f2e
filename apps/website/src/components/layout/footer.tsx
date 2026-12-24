@@ -1,6 +1,7 @@
 "use client";
 
-import { useTranslations } from "@daodao/i18n";
+import { getEnv } from "@daodao/config";
+import { useLocale, useTranslations } from "@daodao/i18n";
 import { ANCHOR_IDS, SOCIAL_LINKS } from "@daodao/shared";
 import { Button } from "@daodao/ui/components/button";
 import { CustomLink } from "@daodao/ui/components/custom-link";
@@ -21,6 +22,10 @@ export const Footer = ({
   newsletterLink?: { description: string; label: string };
 }) => {
   const t = useTranslations("common");
+  const locale = useLocale();
+  const tActivities = useTranslations("explore_activities");
+  const productOrigin = getEnv("NEXT_PUBLIC_APP_URL") || "https://app.daodao.so";
+  const activityPath = locale === "en" ? "/en/activities" : "/activities";
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
   const [status, setStatus] = useState<SubscribeStatus>("idle");
@@ -135,6 +140,14 @@ export const Footer = ({
                 >
                   {t("footer_learning_resources")}
                 </CustomLink>
+              </div>
+              <div>
+                <a
+                  href={new URL(activityPath, productOrigin).href}
+                  className="text-white/70 transition-colors hover:text-primary-base"
+                >
+                  {tActivities("page_title")}
+                </a>
               </div>
               <div>
                 <CustomLink

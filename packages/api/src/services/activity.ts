@@ -1,6 +1,8 @@
 /** 探索活動 API service（openspec: challenge-activity-space-wiring / activity-discovery）。 */
 
-import { client } from "../client";
+import { getEnv } from "@daodao/config";
+import createClient from "openapi-fetch";
+import { client, getApiBaseUrl } from "../client";
 import type { paths } from "../types";
 
 // ============================================================================
@@ -45,4 +47,28 @@ export const getActivityDetail = async (cohortId: number) =>
 export const getActivityHostPreview = async (userId: number) =>
   client.GET("/api/v1/activities/hosts/{userId}", {
     params: { path: { userId } },
+  });
+
+/** Anonymous reads use a separate transport with neither refresh middleware nor credentials. */
+const publicActivityClient = (baseUrl = getApiBaseUrl()) =>
+  createClient<paths>({
+    baseUrl,
+    credentials: "omit",
+    cache: "no-store",
+    redirect: "error",
+  });
+
+export const getServerActivityApiUrl = () => getEnv("API_INTERNAL_URL") || getApiBaseUrl();
+
+export const getPublicActivities = (mode?: "sync" | "async" | "physical", baseUrl?: string) =>
+  publicActivityClient(baseUrl).GET("/api/v1/activities", { params: { query: { mode } } });
+
+export const getPublicActivityDetail = (cohortId: number, baseUrl?: string) =>
+  publicActivityClient(baseUrl).GET("/api/v1/activities/{cohortId}", {
+    params: { path: { cohortId } },
+  });
+
+export const getPublicActivityIndex = (afterId?: number) =>
+  publicActivityClient(getServerActivityApiUrl()).GET("/api/v1/activities/index", {
+    params: { query: { afterId } },
   });
