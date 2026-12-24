@@ -1,4 +1,7 @@
 {
+  "meta_detail_description": "{name}, hosted by {host}.",
+  "location_in_person": "In person",
+  "location_in_person_and_online": "In person and online",
   "meta_title": "Explore Activities",
   "page_title": "Explore Activities",
   "page_subtitle": "Activities and courses created by islanders — see what everyone is up to!",

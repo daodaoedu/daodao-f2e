@@ -6,7 +6,13 @@ import useSWR from "swr";
 import { PREFIX } from "../client";
 import { apiErrorFromBody } from "../errors";
 import { useQuery } from "../hooks";
-import { getActivities, getActivitiesByMode, getActivityDetail } from "./activity";
+import {
+  getActivities,
+  getActivitiesByMode,
+  getActivityDetail,
+  getPublicActivities,
+  getPublicActivityDetail,
+} from "./activity";
 
 /** undefined waits for auth; null is a guest; a user ID isolates personalized responses. */
 type ActivityViewerType = string | null | undefined;
@@ -23,7 +29,9 @@ export const useActivities = (
   useSWR(
     viewer === undefined ? null : [PREFIX, "/api/v1/activities", viewer, mode ?? null],
     async () => {
-      const result = await (mode ? getActivitiesByMode(mode) : getActivities());
+      let result: Awaited<ReturnType<typeof getActivities>>;
+      if (viewer === null) result = await getPublicActivities(mode);
+      else result = await (mode ? getActivitiesByMode(mode) : getActivities());
       if (!result.response.ok) {
         throw apiErrorFromBody(result.response.status, result.error, "Unable to load activities");
       }
@@ -44,7 +52,9 @@ export const useActivityDetail = (cohortId: number | null, viewer: ActivityViewe
       : [PREFIX, "/api/v1/activities/{cohortId}", viewer, cohortId],
     async () => {
       if (cohortId === null) return undefined;
-      const result = await getActivityDetail(cohortId);
+      const result = await (viewer === null
+        ? getPublicActivityDetail(cohortId)
+        : getActivityDetail(cohortId));
       if (!result.response.ok) {
         throw apiErrorFromBody(result.response.status, result.error, "Unable to load activity");
       }
