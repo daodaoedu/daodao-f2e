@@ -1,4 +1,7 @@
 {
+  "meta_detail_description": "{name}，由 {host} 主辦。",
+  "location_in_person": "實體",
+  "location_in_person_and_online": "實體與線上",
   "meta_title": "探索活動課程",
   "page_title": "探索活動課程",
   "page_subtitle": "島民自己發起的活動與課程，來看看大家都在做什麼！",

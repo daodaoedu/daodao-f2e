@@ -57,6 +57,13 @@ export const ActivityCard = ({ activity, onHostClick }: ActivityCardProps) => {
   const showLocation = modes.length > 0;
   const physical = hasPhysical(modes);
   const online = hasOnline(modes);
+  const location = activity.isJoined ? activity.location : null;
+  let physicalLocation = t("location_in_person");
+  if (location) {
+    physicalLocation = online ? t("location_hybrid", { location }) : location;
+  } else if (online) {
+    physicalLocation = t("location_in_person_and_online");
+  }
 
   return (
     <article
@@ -119,9 +126,7 @@ export const ActivityCard = ({ activity, onHostClick }: ActivityCardProps) => {
               {physical ? (
                 <>
                   <MapPin className="size-[13px] shrink-0" />
-                  {online
-                    ? t("location_hybrid", { location: activity.location ?? "" })
-                    : (activity.location ?? "")}
+                  {physicalLocation}
                 </>
               ) : (
                 <>
