@@ -17,6 +17,13 @@ import { resolveLighthouseOrganization } from "./utils/lighthouse-organization";
  * this server-side middleware instead of relying on browser cookie policy.
  */
 const i18nMiddleware = createMiddleware(routing);
+// Unprefixed activity URLs always serve the default locale. Metadata owns hreflang here.
+const activityI18nMiddleware = createMiddleware({
+  ...routing,
+  localeDetection: false,
+  alternateLinks: false,
+});
+const ACTIVITY_PATH_RE = /^\/(?:(?:en|zh-TW)\/)?activities(?:\/|$)/;
 
 const LIGHTHOUSE_PATH_RE = /^\/(?:en\/)?lighthouse(?:\/|$)/;
 const LIGHTHOUSE_ACCESS_REQUIRED_RE = /^\/(?:en\/)?lighthouse\/access-required(?:\/|$)/;
@@ -292,7 +299,8 @@ export default async function middleware(request: NextRequest) {
     }
   }
 
-  const response = await i18nMiddleware(request);
+  const localize = ACTIVITY_PATH_RE.test(pathname) ? activityI18nMiddleware : i18nMiddleware;
+  const response = await localize(request);
 
   return normalizeRedirectLocation(request, response);
 }

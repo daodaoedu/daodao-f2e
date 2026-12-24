@@ -304,6 +304,7 @@
   "share_social_title": "Share to social media",
   "share_to_platform": "Share to {platform}",
   "share_to_other": "Share to another platform",
+  "share_link_copy_success": "Link copied",
   "share_copy_link": "Copy link",
   "share_link_copied": "Link copied",
   "share_link_copy_failed": "Copy failed, please try again",

@@ -16,7 +16,7 @@ import {
   MapPin,
   PencilRuler,
 } from "lucide-react";
-import { cloneElement } from "react";
+import { cloneElement, type ReactNode } from "react";
 import { CohortSessionSchedule } from "@/components/cohort/cohort-session-schedule";
 import { UserStar, UsersCollaboration } from "@/components/icons/lucide-extra";
 import { type ActivityDetailCta, resolveActivityDetailCta } from "@/constants/activity-detail-cta";
@@ -38,6 +38,7 @@ type ExploreT = ReturnType<typeof useTranslations<"explore_activities">>;
 
 interface ActivityDetailViewProps {
   activity: ActivityDetailType;
+  headerActions?: ReactNode;
   /**
    * 發布前預覽（daodao#543）：隱藏狀態與「返回探索活動」，加入按鈕與發起人連結不可操作，
    * 不觸發報名、加入或頁面跳轉；其餘資訊與正式活動詳情頁共用同一份版面。
@@ -52,6 +53,7 @@ interface ActivityDetailViewProps {
  */
 export function ActivityDetailView({
   activity,
+  headerActions,
   preview = false,
   className,
 }: Readonly<ActivityDetailViewProps>) {
@@ -62,11 +64,16 @@ export function ActivityDetailView({
   const meetingUrl = !preview && activity.isJoined ? toSafeHttpUrl(activity.meetingUrl) : undefined;
   const meetingLinkLocked = !activity.isJoined && activity.hasMeetingUrl;
   const practice = resolvePracticeDisplay(activity.templateCount);
+  let feeLabel = t("fee_paid");
+  if (activity.feeType === "free") feeLabel = t("detail_fee_free");
+  else if (activity.feeAmount != null)
+    feeLabel = t("detail_fee_paid", { amount: activity.feeAmount });
   let locationText: string | undefined;
   if (location.kind === "visible") locationText = location.value;
   else if (meetingLinkLocked) locationText = t("detail_meeting_link_locked");
-  else if (location.kind === "locked") locationText = t("detail_location_locked");
-  else if (!meetingUrl) locationText = t("detail_location_na");
+  else if (location.kind === "locked" || (!activity.isJoined && activity.hasLocation)) {
+    locationText = t("detail_location_locked");
+  } else if (!meetingUrl) locationText = t("detail_location_na");
   const hostIdentifier = preview ? null : (activity.host.identifier ?? activity.host.userId);
 
   // 預覽放在 Dialog 內，不能再出現第二個 main landmark
@@ -79,15 +86,17 @@ export function ActivityDetailView({
         className
       )}
     >
-      {/* 返回連結 */}
       {!preview && (
-        <Link
-          href="/activities"
-          className="flex items-center gap-1.5 text-sm text-text-dark/70 hover:text-text-dark"
-        >
-          <ArrowLeft className="size-4" />
-          {t("detail_back")}
-        </Link>
+        <header className="flex items-center justify-between gap-3">
+          <Link
+            href="/activities"
+            className="flex items-center gap-1.5 text-sm text-text-dark/70 hover:text-text-dark"
+          >
+            <ArrowLeft className="size-4" />
+            {t("detail_back")}
+          </Link>
+          {headerActions}
+        </header>
       )}
 
       {/* 狀態 + 標題 */}
@@ -197,11 +206,7 @@ export function ActivityDetailView({
 
             {/* 費用 */}
             <DetailRow icon={<DollarSign />} label={t("detail_fee_label")}>
-              <span className="text-sm text-bg-dark">
-                {activity.feeType === "free"
-                  ? t("detail_fee_free")
-                  : t("detail_fee_paid", { amount: activity.feeAmount ?? 0 })}
-              </span>
+              <span className="text-sm text-bg-dark">{feeLabel}</span>
             </DetailRow>
 
             {/* 實踐 */}
