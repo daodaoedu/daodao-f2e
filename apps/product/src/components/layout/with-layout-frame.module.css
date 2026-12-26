@@ -4,8 +4,9 @@
   color-scheme: dark;
   background-color: #0e191c;
 
-  & footer,
-  & footer p {
+  /* Only the layout's own copyright footer, not footers inside page content */
+  & > footer,
+  & > footer p {
     color: #b4c6c7;
   }
 }
