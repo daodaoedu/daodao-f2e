@@ -5,18 +5,6 @@ export const blogCopy = {
     title: "讓學習，因連結而更好",
     intro: "給老師與社群帶領者的實作指南、經驗與方法。",
     all: "全部文章",
-    editorialNavigation: "文章分類",
-    series: {
-      all: "全部文章",
-      insights: "觀點與實務",
-      interviews: "People in Practice",
-      build: "Build in Public",
-    },
-    interviewIntro: "走進教練、導師與引導者的工作日常，看見他們如何在實踐中摸索、調整與成長。",
-    allInterviews: "所有訪談",
-    readInterview: "閱讀訪談",
-    interviewEmpty: "人物訪談即將推出，敬請期待。",
-    noArticles: "目前沒有文章。",
     empty: "這個主題還沒有文章，先看看其他主題吧。",
     back: "返回所有文章",
     minutes: "分鐘閱讀",
@@ -40,18 +28,6 @@ export const blogCopy = {
     title: "Better learning starts with connection",
     intro: "Practical guides, experiences and methods for teachers and community leaders.",
     all: "All articles",
-    editorialNavigation: "Editorial series",
-    series: {
-      all: "All articles",
-      insights: "Insights & Practice",
-      interviews: "People in Practice",
-      build: "Build in Public",
-    },
-    interviewIntro: "Explore the everyday work of coaches, mentors and facilitators, and how they learn, adapt and grow through practice.",
-    allInterviews: "All interviews",
-    readInterview: "Read interview",
-    interviewEmpty: "Interviews are coming soon.",
-    noArticles: "No articles yet.",
     empty: "No articles in this topic yet. Explore another topic.",
     back: "Back to all articles",
     minutes: "min read",
@@ -79,3 +55,33 @@ export function blogPath(locale: string, slug?: string) {
   return `${locale === "en" ? "/en" : ""}/blog${slug ? `/${slug}` : ""}`;
 }
 
+const editorialCopy = {
+  navigation: { "zh-TW": "文章分類", en: "Editorial series" },
+  insights: { "zh-TW": "觀點與實務", en: "Insights & Practice" },
+  intro: {
+    "zh-TW": "走進教練、導師與引導者的工作日常，看見他們如何在實踐中摸索、調整與成長。",
+    en: "Explore the everyday work of coaches, mentors and facilitators, and how they learn, adapt and grow through practice.",
+  },
+  allInterviews: { "zh-TW": "所有訪談", en: "All interviews" },
+  readInterview: { "zh-TW": "閱讀訪談", en: "Read interview" },
+  interviewEmpty: { "zh-TW": "人物訪談即將推出，敬請期待。", en: "Interviews are coming soon." },
+  noArticles: { "zh-TW": "目前沒有文章。", en: "No articles yet." },
+} as const;
+
+export function blogEditorialCopy(locale: BlogLocaleType) {
+  return {
+    editorialNavigation: editorialCopy.navigation[locale],
+    series: {
+      all: blogCopy[locale].all,
+      insights: editorialCopy.insights[locale],
+      interviews: "People in Practice",
+      build: "Build in Public",
+    },
+    interviewIntro: editorialCopy.intro[locale],
+    allInterviews: editorialCopy.allInterviews[locale],
+    readInterview: editorialCopy.readInterview[locale],
+    interviewEmpty: editorialCopy.interviewEmpty[locale],
+    noArticles: editorialCopy.noArticles[locale],
+    minutes: blogCopy[locale].minutes,
+  };
+}

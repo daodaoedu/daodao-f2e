@@ -3,7 +3,7 @@ import { Button } from "@daodao/ui/components/button";
 import { Image } from "@daodao/ui/components/image";
 import { Search, X } from "lucide-react";
 import { useMemo, useState } from "react";
-import { type BlogLocaleType, blogCopy } from "./copy";
+import { blogEditorialCopy, type BlogLocaleType } from "./copy";
 import {
   articleSeries,
   articlesInSeries,
@@ -38,7 +38,7 @@ export function BlogSearch({
   showEditorialNavigation?: boolean;
 }) {
   const [series, setSeries] = useState<EditorialSeriesType>("all");
-  const t = blogCopy[locale];
+  const t = blogEditorialCopy(locale);
   const [expanded, setExpanded] = useState(false);
   const [query, setQuery] = useState("");
   const [activeTag, setActiveTag] = useState<string | null>(null);
@@ -106,17 +106,7 @@ export function BlogSearch({
       <div className="blog-list-controls">
         {allTags.length > 0 && (
           <nav className="blog-tag-filters" aria-label={locale === "en" ? "Filter by tag" : "依標籤篩選文章"}>
-            {allTags.map((tag) => (
-              <button
-                key={tag}
-                type="button"
-                className="blog-tag-chip"
-                aria-pressed={activeTag === tag}
-                onClick={() => toggleTag(tag)}
-              >
-                {tag}
-              </button>
-            ))}
+            <TagButtons tags={allTags} activeTag={activeTag} toggleTag={toggleTag} />
           </nav>
         )}
         <div className={`blog-search${expanded ? " is-expanded" : ""}`}>
@@ -199,27 +189,12 @@ export function BlogSearch({
                 <p className="blog-by">{article.author}</p>
                 <h3><a href={article.href}>{article.title}</a></h3>
                 <p>{article.description}</p>
-                {article.tags.length > 0 && (
-                  <div className="blog-post-tags">
-                    {article.tags.map((tag) => (
-                      <Button
-                        key={tag}
-                        type="button"
-                        variant="ghost"
-                        animation="none"
-                        className="blog-tag-chip"
-                        aria-pressed={activeTag === tag}
-                        onClick={() => toggleTag(tag)}
-                      >
-                        {tag}
-                      </Button>
-                    ))}
-                  </div>
-                )}
-                <div className="blog-meta">
-                  <time dateTime={article.publishedAt}>{article.date}</time>
-                  <span>{article.minutes} {t.minutes}</span>
-                </div>
+                <ArticleMetadata
+                  article={article}
+                  activeTag={activeTag}
+                  toggleTag={toggleTag}
+                  minutesLabel={t.minutes}
+                />
                 <a className="blog-interview-read" href={article.href}>{t.readInterview} →</a>
               </div>
             </div>
@@ -237,27 +212,12 @@ export function BlogSearch({
                 <a href={article.href}>{article.title}</a>
               </h2>
               <p>{article.description}</p>
-              {article.tags.length > 0 && (
-                <div className="blog-post-tags">
-                  {article.tags.map((tag) => (
-                    <button
-                      key={tag}
-                      type="button"
-                      className="blog-tag-chip"
-                      aria-pressed={activeTag === tag}
-                      onClick={() => toggleTag(tag)}
-                    >
-                      {tag}
-                    </button>
-                  ))}
-                </div>
-              )}
-              <div className="blog-meta">
-                <time dateTime={article.publishedAt}>{article.date}</time>
-                <span>
-                  {article.minutes} {locale === "en" ? "min read" : "分鐘閱讀"}
-                </span>
-              </div>
+              <ArticleMetadata
+                article={article}
+                activeTag={activeTag}
+                toggleTag={toggleTag}
+                minutesLabel={t.minutes}
+              />
             </div>
             {article.cover && (
               <Image
@@ -274,3 +234,50 @@ export function BlogSearch({
   );
 }
 
+function ArticleMetadata({
+  article,
+  activeTag,
+  toggleTag,
+  minutesLabel,
+}: {
+  article: BlogSearchArticle;
+  activeTag: string | null;
+  toggleTag: (tag: string) => void;
+  minutesLabel: string;
+}) {
+  return (
+    <>
+      {article.tags.length > 0 && (
+        <div className="blog-post-tags">
+          <TagButtons tags={article.tags} activeTag={activeTag} toggleTag={toggleTag} />
+        </div>
+      )}
+      <div className="blog-meta">
+        <time dateTime={article.publishedAt}>{article.date}</time>
+        <span>{article.minutes} {minutesLabel}</span>
+      </div>
+    </>
+  );
+}
+
+function TagButtons({
+  tags,
+  activeTag,
+  toggleTag,
+}: {
+  tags: string[];
+  activeTag: string | null;
+  toggleTag: (tag: string) => void;
+}) {
+  return tags.map((tag) => (
+    <button
+      key={tag}
+      type="button"
+      className="blog-tag-chip"
+      aria-pressed={activeTag === tag}
+      onClick={() => toggleTag(tag)}
+    >
+      {tag}
+    </button>
+  ));
+}
