@@ -99,7 +99,6 @@ export function BlogSearch({
       )}
       {showEditorialNavigation && series === "interviews" && (
         <div className="blog-editorial-intro">
-          <h1>{t.series.interviews}</h1>
           <p>{t.interviewIntro}</p>
         </div>
       )}
