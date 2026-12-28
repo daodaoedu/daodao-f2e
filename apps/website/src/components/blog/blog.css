@@ -626,3 +626,129 @@ html[lang="en"] .blog-brand img {
     width: 100%;
   }
 }
+
+.blog-editorial-nav {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 24px;
+  border-bottom: 1px solid var(--blog-line);
+  margin-bottom: 24px;
+}
+.blog-site .blog-editorial-tab {
+  height: auto;
+  min-height: 44px;
+  border-radius: 0;
+  border-bottom: 3px solid transparent;
+  padding: 8px 0 11px;
+  background: transparent;
+  color: var(--blog-muted);
+  font-size: 0.9375rem;
+  font-weight: 500;
+}
+.blog-site .blog-editorial-tab[aria-pressed="true"] {
+  border-bottom-color: var(--blog-ink);
+  color: var(--blog-ink);
+  font-weight: 600;
+}
+.blog-editorial-intro {
+  margin-bottom: 24px;
+}
+.blog-editorial-intro h1 {
+  font-size: 1.75rem;
+  letter-spacing: -0.5px;
+  margin-bottom: 8px;
+}
+.blog-series-label {
+  font-weight: 600;
+}
+.blog-interview-feature {
+  margin: 26px 0;
+  padding: 24px;
+  border: 1px solid var(--blog-line);
+  border-radius: 12px;
+  background: var(--blog-soft);
+}
+.blog-interview-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-bottom: 6px;
+}
+.blog-interview-heading h2 {
+  font-size: 1.375rem;
+  font-weight: 600;
+}
+.blog-site .blog-interview-all {
+  min-height: 44px;
+  padding: 0 4px;
+  font-size: 0.875rem;
+  color: var(--blog-ink);
+}
+.blog-interview-feature p {
+  color: var(--blog-muted);
+  font-size: 0.9375rem;
+  line-height: 1.8;
+  margin-bottom: 12px;
+}
+.blog-interview-content {
+  display: grid;
+  grid-template-columns: minmax(0, 29%) minmax(0, 1fr);
+  align-items: center;
+  gap: 22px;
+  margin-top: 18px;
+}
+.blog-interview-content img,
+.blog-interview-cover {
+  width: 100%;
+  aspect-ratio: 3 / 2;
+  object-fit: cover;
+  border-radius: 8px;
+}
+.blog-interview-cover {
+  display: flex;
+  align-items: center;
+  padding: 18px;
+  background: var(--blog-ink);
+  color: var(--blog-bg);
+  font-size: clamp(1.125rem, 3vw, 1.75rem);
+  line-height: 1.25;
+  font-weight: 600;
+}
+.blog-interview-content .blog-by {
+  font-size: 0.75rem;
+  margin-bottom: 6px;
+}
+.blog-interview-content h3 {
+  font-size: 1.25rem;
+  font-weight: 600;
+  margin-bottom: 8px;
+  line-height: 1.5;
+}
+.blog-interview-read {
+  display: inline-block;
+  margin-top: 14px;
+  font-size: 0.875rem;
+  font-weight: 600;
+}
+@media (max-width: 650px) {
+  .blog-editorial-nav {
+    gap: 6px 18px;
+  }
+  .blog-site .blog-editorial-tab {
+    font-size: 0.875rem;
+  }
+  .blog-interview-feature {
+    padding: 16px;
+  }
+  .blog-interview-content {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 16px;
+  }
+  .blog-interview-content img,
+  .blog-interview-cover {
+    aspect-ratio: 16 / 7;
+  }
+}
+

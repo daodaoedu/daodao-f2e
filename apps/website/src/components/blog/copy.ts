@@ -54,3 +54,34 @@ export function blogLocale(locale: string): BlogLocaleType {
 export function blogPath(locale: string, slug?: string) {
   return `${locale === "en" ? "/en" : ""}/blog${slug ? `/${slug}` : ""}`;
 }
+
+const editorialCopy = {
+  navigation: { "zh-TW": "文章分類", en: "Editorial series" },
+  insights: { "zh-TW": "觀點與實務", en: "Insights & Practice" },
+  intro: {
+    "zh-TW": "走進教練、導師與引導者的工作日常，看見他們如何在實踐中摸索、調整與成長。",
+    en: "Explore the everyday work of coaches, mentors and facilitators, and how they learn, adapt and grow through practice.",
+  },
+  allInterviews: { "zh-TW": "所有訪談", en: "All interviews" },
+  readInterview: { "zh-TW": "閱讀訪談", en: "Read interview" },
+  interviewEmpty: { "zh-TW": "人物訪談即將推出，敬請期待。", en: "Interviews are coming soon." },
+  noArticles: { "zh-TW": "目前沒有文章。", en: "No articles yet." },
+} as const;
+
+export function blogEditorialCopy(locale: BlogLocaleType) {
+  return {
+    editorialNavigation: editorialCopy.navigation[locale],
+    series: {
+      all: blogCopy[locale].all,
+      insights: editorialCopy.insights[locale],
+      interviews: "People in Practice",
+      build: "Build in Public",
+    },
+    interviewIntro: editorialCopy.intro[locale],
+    allInterviews: editorialCopy.allInterviews[locale],
+    readInterview: editorialCopy.readInterview[locale],
+    interviewEmpty: editorialCopy.interviewEmpty[locale],
+    noArticles: editorialCopy.noArticles[locale],
+    minutes: blogCopy[locale].minutes,
+  };
+}
