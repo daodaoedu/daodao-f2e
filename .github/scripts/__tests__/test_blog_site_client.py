@@ -396,5 +396,29 @@ class FrontendRefreshClientTests(unittest.TestCase):
             matrix.assert_not_called()
 
 
+class RollbackSiteClientTests(unittest.TestCase):
+    def test_rollback_requires_expected_live_release_and_verifies_target(self):
+        active, target = "a" * 64, "b" * 64
+        manifest = {"frontend_sha": "c" * 40, "content_sha": "d" * 40, "files": {}}
+        with (
+            patch.object(CLIENT, "PRODUCER", {"expectedActiveId": active, "rollbackReleaseId": target}),
+            patch.object(CLIENT, "BASE", 1000),
+            patch.object(CLIENT, "marker") as marker,
+            patch.object(CLIENT, "invoke", return_value={"id": target}) as invoke,
+            patch.object(CLIENT, "full", return_value=manifest) as readback,
+            patch.object(CLIENT, "verify_private_state"),
+        ):
+            marker.return_value = {"id": "e" * 64}
+            with self.assertRaisesRegex(ValueError, "changed since"):
+                CLIENT.public_rollback()
+            invoke.assert_not_called()
+            marker.side_effect = [{"id": active}, {"id": target}]
+            report = CLIENT.public_rollback()
+            invoke.assert_called_once_with("public-rollback", "rollback", target, 1010)
+            readback.assert_called_once_with(target, "public-rollback-all-files")
+            self.assertEqual(report["finalId"], target)
+            self.assertEqual(report["contentSha"], "d" * 40)
+
+
 if __name__ == "__main__":
     unittest.main()

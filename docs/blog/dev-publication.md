@@ -47,3 +47,17 @@ To publish different articles on dev, run `publication-test` manually with that 
 The managed DEV Nginx overlay includes the extensionless lighthouse preview Route Handler at `/dev/mock-preview/lighthouse`, `/zh-TW/dev/mock-preview/lighthouse`, and `/en/dev/mock-preview/lighthouse`, with explicit HTML UTF-8 MIME and a real 404 for missing exports. After publication, verify the frontend/content pair in the marker, the lighthouse page and `#tutorial` interaction, both language Blog routes and missing-article 404 behavior. Keep `BLOG_DEV_RELEASE_MANAGED=true`; changing that flag alone does not restore legacy serving ownership.
 
 For an isolated local upgrade/rollback check, run `python3 .github/scripts/__tests__/integration_managed_nginx_transition.py --image <local-immutable-website-image-id>` against an image containing Alpine APK Nginx and its `/etc/nginx/http.d` include. The test uses a unique Compose project; it models host ownership for a non-root macOS test user and exercises real syntax validation, file replacement, recreation and HTTP recovery. It does not replace deployment-host ownership or public release verification.
+
+## Restoring a previously verified DEV release
+
+Use the manual `rollback` operation on `dev` when an article needs to disappear after an engineering test. Ordinary publication requires every currently published article to be present in the candidate.
+
+Supply the exact live `id` from `https://dev.daodao.so/blog-release.json` as `expected_active_id` and the captured, previously verified dev release ID as `rollback_release_id`. Both values are full release IDs, distinct from frontend or content commit SHAs. The target must still be in trusted active-release history. For example:
+
+```sh
+gh workflow run blog-dev-bootstrap.yml -R daodaoedu/daodao-f2e --ref dev \
+  -f operation=rollback -f expected_active_id="$LIVE_ID" \
+  -f rollback_release_id="$PREVIOUS_ID"
+```
+
+The existing dev source, CI, managed ownership and drain guards apply. The operation reuses the retained website artifact and leaves the managed container configuration in place. It verifies the restored release and public files and records the restored frontend/content pair in the run proof. Check the live release marker and the relevant article routes after the run. If a newer release becomes active before rollback, inspect the new release and reassess before dispatching again.

@@ -38,9 +38,11 @@ WEBSITE_PATHS = re.compile(
     r"|\.github/scripts/blog-dev-preview\.py$)"
 )
 # blog-dev-bootstrap.yml run-name carries the operation; probes publish nothing.
+ROLLBACK_TITLE = "Blog development rollback"
 PUBLICATION_TITLES = {
     "Blog development frontend-refresh",
     "Blog development publication-test",
+    ROLLBACK_TITLE,
 }
 ACTIVE = {"queued", "in_progress", "waiting", "pending", "requested"}
 MAX_ATTEMPTS_PER_SHA = 2
@@ -257,7 +259,13 @@ def decide(state):
     if use_queue and any(run.get("status") in ACTIVE for run in state.managed_runs):
         return result("wait", "a production publication is already pending")
 
-    runs = [run for run in state.managed_runs if run.get("head_sha") == state.head_sha]
+    runs = [
+        run
+        for run in state.managed_runs
+        if run.get("head_sha") == state.head_sha
+        # Rollback may restore another frontend, so only an active rollback delays sync.
+        and (run.get("display_title") != ROLLBACK_TITLE or run.get("status") in ACTIVE)
+    ]
     if any(run.get("status") in ACTIVE for run in runs):
         if lagging_too_long(state):
             return result(

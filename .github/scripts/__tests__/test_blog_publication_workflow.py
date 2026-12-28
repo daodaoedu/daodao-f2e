@@ -40,7 +40,7 @@ class PublicationWorkflowTests(unittest.TestCase):
         inputs = (events["workflow_dispatch"] or {}).get("inputs", {})
         self.assertEqual(
             inputs.get("operation", {}).get("options"),
-            ["probe", "publication-test", "frontend-refresh"],
+            ["probe", "publication-test", "frontend-refresh", "rollback"],
         )
         self.assertEqual(inputs["operation"]["default"], "probe")
         self.assertEqual(
@@ -390,6 +390,26 @@ class FrontendRefreshWorkflowTests(unittest.TestCase):
         self.assertNotIn("0daa4231bb2072657c807813e960919b982f9d8e", empty)
         self.assertEqual(empty[-1], "")
 
+    def test_rollback_passes_only_release_ids_to_preparation(self):
+        args = self.run_step(
+            "prepare", "prepare", OPERATION="rollback", CONTENT_SHA="unused",
+            EXPECTED_ACTIVE_ID="a" * 64, ROLLBACK_RELEASE_ID="b" * 64,
+        )
+        self.assertEqual(
+            args[1:],
+            ["--mode", "rollback", "--expected-active-id", "a" * 64,
+             "--rollback-release-id", "b" * 64],
+        )
+        self.assertTrue(
+            workflow_condition(self.jobs["publish"]["if"], context(**{"inputs.operation": "rollback"}))
+        )
+        self.assertFalse(
+            workflow_condition(
+                self.jobs["publish"]["if"],
+                context(**{"inputs.operation": "rollback", "github.ref": "refs/heads/main"}),
+            )
+        )
+
     def test_publication_test_keeps_its_fixture_default(self):
         args = self.run_step(
             "prepare", "prepare", OPERATION="publication-test", CONTENT_SHA=""
@@ -405,7 +425,7 @@ class FrontendRefreshWorkflowTests(unittest.TestCase):
             with self.subTest(step=step_id):
                 self.assertEqual(
                     step["env"]["PUBLICATION_MODE"],
-                    "${{ inputs.operation == 'frontend-refresh' && 'refresh' || 'test' }}",
+                    "${{ inputs.operation == 'rollback' && 'rollback' || inputs.operation == 'frontend-refresh' && 'refresh' || 'test' }}",
                 )
                 args = self.run_step("publish", step_id, PUBLICATION_MODE="refresh")
                 self.assertEqual(args[args.index("--mode") + 1], "refresh")

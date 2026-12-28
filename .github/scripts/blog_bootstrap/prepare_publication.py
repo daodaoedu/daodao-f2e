@@ -354,7 +354,7 @@ def prepare_official(workspace, content_sha, frontend_sha, actor, run_url):
 def export_transfer(workspace, prepared):
     tool = controller()
     transfer = workspace / "transfer"
-    transfer.mkdir(mode=0o700)
+    transfer.mkdir(mode=0o700, parents=True)
     descriptions = []
     for index, result in enumerate(prepared["artifacts"]):
         identifier = result["id"]
@@ -396,12 +396,30 @@ def export_transfer(workspace, prepared):
     return hashlib.sha256(data).hexdigest()
 
 
+def prepare_rollback(expected_active_id, rollback_release_id, frontend_sha):
+    for value in (expected_active_id, rollback_release_id):
+        if not isinstance(value, str) or not re.fullmatch(r"[a-f0-9]{64}", value):
+            raise ValueError("Rollback requires full dev release IDs")
+    if expected_active_id == rollback_release_id:
+        raise ValueError("Rollback must target a different dev release")
+    return {
+        "schema": 1,
+        "mode": "rollback",
+        "frontendSha": frontend_sha,
+        "expectedActiveId": expected_active_id,
+        "rollbackReleaseId": rollback_release_id,
+        "artifacts": [],
+    }
+
+
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--content-sha")
-    parser.add_argument("--mode", choices=["test", "refresh"], default="test")
+    parser.add_argument("--mode", choices=["test", "refresh", "rollback"], default="test")
+    parser.add_argument("--expected-active-id")
+    parser.add_argument("--rollback-release-id")
     args = parser.parse_args()
-    if args.content_sha is None:
+    if args.content_sha is None and args.mode != "rollback":
         if args.mode == "refresh":
             # Never fall back to the fixture content: that would replace the
             # live articles with the engineering test snapshot.
@@ -415,14 +433,17 @@ def main():
     guard.check_context(os.environ)
     frontend = guard.check_source(os.environ)
     workspace = Path(os.environ["RUNNER_TEMP"]) / "blog-development-publication"
-    result = (prepare_official if args.mode == "refresh" else prepare_pair)(
-        workspace,
-        args.content_sha,
-        frontend,
-        os.environ["GITHUB_ACTOR"],
-        "https://github.com/daodaoedu/daodao-f2e/actions/runs/"
-        + os.environ["GITHUB_RUN_ID"],
-    )
+    if args.mode == "rollback":
+        result = prepare_rollback(args.expected_active_id, args.rollback_release_id, frontend)
+    else:
+        result = (prepare_official if args.mode == "refresh" else prepare_pair)(
+            workspace,
+            args.content_sha,
+            frontend,
+            os.environ["GITHUB_ACTOR"],
+            "https://github.com/daodaoedu/daodao-f2e/actions/runs/"
+            + os.environ["GITHUB_RUN_ID"],
+        )
     producer_sha = export_transfer(workspace, result)
     with Path(os.environ["GITHUB_OUTPUT"]).open("a") as output:
         output.write("producer_sha=" + producer_sha + "\n")

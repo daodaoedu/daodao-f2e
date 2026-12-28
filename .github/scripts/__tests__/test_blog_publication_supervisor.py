@@ -105,6 +105,25 @@ class FrontendRefreshSupervisorTests(unittest.TestCase):
                 SUPERVISOR.publication_mode(base)
 
 
+class RollbackSupervisorTests(unittest.TestCase):
+    def test_rollback_uses_stored_release_without_mounting_or_updating_configuration(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            base = Path(temporary)
+            write_producer(base, "rollback")
+            adapter = managed_adapter()
+            initial = {"summary": {"previousId": "a" * 64}}
+            final = {"summary": {"ok": True, "finalId": "b" * 64}}
+            with patch.object(SUPERVISOR, "phase", side_effect=[initial, final]) as phase:
+                self.assertEqual(SUPERVISOR.execute_adapter(adapter, base, CONFIG)["public"], final)
+            self.assertEqual([call.args[2] for call in phase.call_args_list], ["import-only", "public-rollback"])
+            adapter.apply_overlay.assert_not_called()
+            adapter.restore_previous.assert_not_called()
+            with patch.object(SUPERVISOR, "phase") as phase:
+                with self.assertRaisesRegex(ValueError, "already-managed"):
+                    SUPERVISOR.execute_adapter(managed_adapter(False), base, CONFIG)
+                phase.assert_not_called()
+
+
 class PublicationSupervisorTests(unittest.TestCase):
     def managed_failure(self, failure):
         failure.diagnostic = {

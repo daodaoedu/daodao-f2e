@@ -95,7 +95,7 @@ def validate_artifact_identity(item, index, source_sha, expected_content):
 
 def producer_mode(producer):
     mode = producer.get("mode", "test")
-    if mode not in ("test", "refresh"):
+    if mode not in ("test", "refresh", "rollback"):
         raise ValueError("Unknown development publication mode")
     return mode
 
@@ -124,11 +124,19 @@ def validate_producer(data, expected_sha, source_sha, mode="test"):
     if (
         producer.get("schema") != 1
         or producer.get("frontendSha") != source_sha
-        or producer.get("officialBytesUnchanged") is not True
     ):
         raise ValueError("Preparation source/provenance differs")
     if producer_mode(producer) != mode:
         raise ValueError("Preparation mode differs from the requested operation")
+    if mode == "rollback":
+        expected = module("prepare_publication").prepare_rollback(
+            producer.get("expectedActiveId"), producer.get("rollbackReleaseId"), source_sha
+        )
+        if producer != expected:
+            raise ValueError("Rollback transfer must contain only release identities")
+        return producer
+    if producer.get("officialBytesUnchanged") is not True:
+        raise ValueError("Preparation source/provenance differs")
     if mode == "refresh":
         return validate_refresh_producer(producer, source_sha)
     if not COMMIT.fullmatch(
@@ -398,7 +406,7 @@ def main():
     parser.add_argument("--data-dir", required=True)
     parser.add_argument("--producer-sha", required=True)
     parser.add_argument("--verify-only", action="store_true")
-    parser.add_argument("--mode", choices=["test", "refresh"], default="test")
+    parser.add_argument("--mode", choices=["test", "refresh", "rollback"], default="test")
     args = parser.parse_args()
     guard = module("runner")
     guard.check_context(os.environ)
@@ -457,9 +465,11 @@ def main():
             {
                 "ok": True,
                 "mode": args.mode,
-                "scope": "actual DEV website frontend refresh; not production/editorial"
-                if args.mode == "refresh"
-                else "actual DEV website engineering publication and rollback; not production/editorial",
+                "scope": {
+                    "refresh": "actual DEV website frontend refresh",
+                    "test": "actual DEV website engineering publication and rollback",
+                    "rollback": "actual DEV website rollback to a verified release",
+                }[args.mode],
                 "sourceSha": source,
                 "producerSha256": args.producer_sha,
                 "inputHashes": provenance["inputHashes"],
