@@ -408,7 +408,7 @@ body:has(#pilot-form:focus-within) .version-badge{display:none}
 <span class="version-badge">v2 · 2026-11-07</span>
 <header class="nav">
   <div class="wrap">
-    <a class="nav-logo" href="#" data-goto="home" aria-label="島島阿學 首頁"><img src="/assets/landing-page/logo-simple.svg" alt="島島阿學" width="150" height="44"></a>
+    <a class="nav-logo" href="/dev/mock-preview/daodao-landing#home" aria-label="島島阿學 首頁"><img src="/assets/landing-page/logo-simple.svg" alt="島島阿學" width="150" height="44"></a>
     <nav class="nav-links" aria-label="頁面導覽">
       <a href="#" data-page-link="home" data-goto="home#cases">解決方案</a>
       <a href="#tutorial" data-page-link="tutorial">功能介紹</a>
