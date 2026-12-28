@@ -2,7 +2,7 @@
 import { Button } from "@daodao/ui/components/button";
 import { Image } from "@daodao/ui/components/image";
 import { Search, X } from "lucide-react";
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { blogEditorialCopy, type BlogLocaleType } from "./copy";
 import {
   articleSeries,
@@ -38,6 +38,14 @@ export function BlogSearch({
   showEditorialNavigation?: boolean;
 }) {
   const [series, setSeries] = useState<EditorialSeriesType>("all");
+  useEffect(() => {
+    if (
+      showEditorialNavigation &&
+      new URLSearchParams(window.location.search).get("series") === "interviews"
+    ) {
+      setSeries("interviews");
+    }
+  }, [showEditorialNavigation]);
   const t = blogEditorialCopy(locale);
   const [expanded, setExpanded] = useState(false);
   const [query, setQuery] = useState("");
