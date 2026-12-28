@@ -66,6 +66,8 @@ html.dark-nav .btn-cta{background:var(--primary-lighter);color:var(--bg-dark)}
 .hero .wrap{position:relative;z-index:1;display:grid;gap:48px;align-items:center}
 @media (min-width:980px){.hero .wrap{max-width:1080px;grid-template-columns:minmax(0,1fr) minmax(0,440px);gap:56px}}
 .hero-copy{position:relative}
+.hero-copy .eyebrow{gap:0}
+.hero-copy .eyebrow strong{color:var(--mint-chip-text);font-weight:700}
 .hero h1{font-size:clamp(1.65rem,1.1rem + 2.4vw,3.1rem);color:var(--bg-dark);margin-block:16px 20px;text-wrap:pretty}
 .hero h1 span{color:var(--primary-darker);display:block}
 .cta-row{display:flex;flex-wrap:wrap;align-items:center;gap:12px 16px;margin-top:30px}
@@ -394,8 +396,6 @@ footer .wrap{max-width:1200px;margin-inline:auto;padding-inline:clamp(16px,5vw,4
 .ft-social-links{display:flex;gap:16px}
 .ft-social-links img{width:36px;height:35px}
 .ft-copy{text-align:center;color:#8AA8AD;font-size:.8rem}
-body:has(#pilot-form:focus-within) .version-badge{display:none}
-.version-badge{pointer-events:none;position:fixed;bottom:max(16px,env(safe-area-inset-bottom,0px));right:16px;z-index:100;font:600 .72rem var(--f-mono);padding:4px 10px;border-radius:999px;background:var(--bg-dark);color:var(--primary-lighter);opacity:.75}
 @media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
 @keyframes fadeUp{from{opacity:0;transform:translateY(32px)}to{opacity:1;transform:translateY(0)}}
 .reveal{opacity:0;transform:translateY(32px)}
@@ -405,7 +405,6 @@ body:has(#pilot-form:focus-within) .version-badge{display:none}
 </head>
 <body>
 
-<span class="version-badge">v2 · 2026-11-07</span>
 <header class="nav">
   <div class="wrap">
     <a class="nav-logo" href="/dev/mock-preview/daodao-landing#home" aria-label="島島阿學 首頁"><img src="/assets/landing-page/logo-simple.svg" alt="島島阿學" width="150" height="44"></a>
@@ -427,7 +426,7 @@ body:has(#pilot-form:focus-within) .version-badge{display:none}
     </div>
     <div class="wrap">
       <div class="hero-copy">
-        <p class="eyebrow">陪伴參與者的導師與教練</p>
+        <p class="eyebrow"><strong>島島燈塔</strong><span><span aria-hidden="true">｜</span>給講師、教練與引導者</span></p>
         <h1>讓專業陪伴<span>延續到日常</span></h1>
         <div class="cta-row">
           <a class="btn btn-orange btn-huge" href="#tutorial">申請免費試用</a>
