@@ -22,3 +22,9 @@ The Markdown renderer skips raw HTML, sanitizes generated HAST and keeps react-m
 Run `pnpm --filter @daodao/website test:blog` from the frontend repo. The suite covers route helpers, reading estimates, shared anchors, draft-origin boundaries, and rendered Markdown safety. Browser evidence is retained under the isolated task directory, not this content or application source.
 
 Private JSON parsing and public-file reads use shared descriptor-based readers; malformed private JSON errors are redacted. The publication runner must supply immutable source/evidence directories.
+
+## Editorial series
+
+The blog home has four navigational series: All articles, Insights & Practice, People in Practice, and Build in Public. Existing Markdown tags and topic routes remain unchanged. To classify an interview, add the exact tag `People in Practice` to **both** approved language variants; existing `Build in Public` tags classify that series. All other articles default to Insights & Practice. No draft content or sample interview is embedded in the frontend.
+
+All articles are initially sorted newest first by their publication date. In the unfiltered All articles view only, the first two posts remain chronological; the newest eligible interview outside those two is displayed once in the dedicated feature slot after them, and omitted from the remaining feed to prevent duplication. If none is eligible, the module is hidden. Category, tag, and search views show normal date-ordered results without the feature. This does not modify publication or approval evidence.

@@ -24,6 +24,7 @@ export async function BlogList({ locale, topic }: { locale: BlogLocaleType; topi
       <main className="blog-list" id="blog-main" tabIndex={-1}>
         <BlogSearch
           locale={locale}
+          showEditorialNavigation={!topic}
           articles={entries.map((article) => {
             const m = article.metadata;
             return {
