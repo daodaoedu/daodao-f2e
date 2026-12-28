@@ -58,7 +58,80 @@ export async function BlogArticle({
   const data = await loadBlog();
   const t = blogCopy[locale];
   const m = article.metadata;
+  const cover = m.cover;
+  const portrait = cover && article.images.find((image) => image.path === cover.path);
   const alternate = data.articles.find((a) => a.metadata.id === m.id && a.metadata.lang !== locale);
+  if (m.id === "tera" && cover && portrait) {
+    const [credit, intro, ...sections] = article.body.trim().split(/\n[ \t]*\n/);
+    const afterwordTitle = locale === "en" ? "Editor’s note" : "編輯後記";
+    const body = sections.join("\n\n");
+    const afterwordStart = body.lastIndexOf(`\n\n## ${afterwordTitle}\n`);
+    const interview = {
+      ...article,
+      body: afterwordStart < 0 ? body : body.slice(0, afterwordStart),
+    };
+    const outline = articleOutline(interview.body).filter((heading) => heading.depth === 2);
+    const back = locale === "en" ? "Back to all People in Practice" : "返回所有 People in Practice";
+    return (
+      <BlogShell
+        locale={locale}
+        preview={data.preview}
+        alternate={
+          alternate ? blogPath(alternate.metadata.lang, alternate.metadata.slug) : undefined
+        }
+        layout="tera"
+      >
+        <BlogTelemetry locale={locale} article={{ id: m.id, slug: m.slug }} />
+        <main className="blog-tera" id="blog-main" tabIndex={-1}>
+          <a className="blog-back" href={`${blogPath(locale)}?series=interviews`}>
+            ← {back}
+          </a>
+          <article aria-labelledby="tera-title">
+            <header className="blog-tera-hero">
+              <div>
+                <p className="blog-tera-kicker" lang="en">
+                  People in Practice
+                </p>
+                <h1 id="tera-title">{m.title}</h1>
+                <p className="blog-tera-intro">{intro}</p>
+                <p className="blog-tera-credit">{credit}</p>
+              </div>
+              <figure>
+                <Image
+                  src={article.assets[cover.path] || ""}
+                  alt={cover.alt}
+                  width={portrait.width}
+                  height={portrait.height}
+                />
+                <figcaption>{locale === "en" ? "Interview guest Tera" : "受訪者 Tera"}</figcaption>
+              </figure>
+            </header>
+            <div className="blog-tera-reading">
+              <nav aria-label={t.toc}>
+                <p>{t.toc}</p>
+                <ul>
+                  {outline.map((heading) => (
+                    <li key={heading.id}>
+                      <a href={`#${heading.id}`}>{heading.text}</a>
+                    </li>
+                  ))}
+                </ul>
+              </nav>
+              <div>
+                <BlogMarkdown article={interview} />
+                {afterwordStart >= 0 && (
+                  <div className="blog-tera-afterword">
+                    <BlogMarkdown article={{ ...article, body: body.slice(afterwordStart) }} />
+                  </div>
+                )}
+                <ShareArticle locale={locale} />
+              </div>
+            </div>
+          </article>
+        </main>
+      </BlogShell>
+    );
+  }
   const outline = articleOutline(article.body);
   const author = data.authors.find((author) => author.id === m.author_id);
   const related = data.articles

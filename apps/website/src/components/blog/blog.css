@@ -753,3 +753,157 @@ html[lang="en"] .blog-brand img {
     aspect-ratio: 16 / 7;
   }
 }
+
+.blog-site[data-blog-layout="tera"] {
+  color-scheme: only light;
+  --blog-bg: #fffdf8;
+  --blog-ink: #14291f;
+  --blog-muted: #364a3f;
+  --blog-line: #dddcd1;
+  --blog-soft: #e8eee5;
+}
+.blog-tera {
+  --tera-serif: "Noto Serif CJK TC", "Songti TC", "PMingLiU", Georgia, serif;
+  width: min(1120px, calc(100% - 96px));
+  margin-inline: auto;
+  padding-block: 24px 80px;
+}
+.blog-tera-hero {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(230px, 348px);
+  align-items: center;
+  gap: clamp(28px, 7vw, 100px);
+  padding-block: 36px 54px;
+}
+.blog-tera-kicker {
+  display: flex;
+  align-items: center;
+  gap: 13px;
+  margin: 0 0 22px;
+  color: #254e3c;
+  font-size: 0.875rem;
+  font-weight: 700;
+  letter-spacing: 0.16em;
+}
+.blog-tera-kicker::before {
+  content: "";
+  width: 29px;
+  height: 1px;
+  background: currentColor;
+}
+.blog-tera h1,
+.blog-tera .blog-prose :is(h2, h3, blockquote) {
+  font-family: var(--tera-serif);
+}
+.blog-tera h1 {
+  font-size: clamp(2rem, 4.2vw, 3.875rem);
+  font-weight: 800;
+  line-height: 1.28;
+  letter-spacing: -0.045em;
+}
+.blog-tera-intro {
+  max-width: 34em;
+  margin-top: 24px;
+  color: #202822;
+  line-height: 1.95;
+}
+.blog-tera-credit {
+  max-width: 34em;
+  margin-top: 24px;
+  padding-top: 14px;
+  border-top: 1px solid var(--blog-line);
+  color: var(--blog-muted);
+  font-size: 0.8125rem;
+  line-height: 1.8;
+}
+.blog-tera figure {
+  margin: 0;
+}
+.blog-tera figure img {
+  display: block;
+  width: 100%;
+  height: auto;
+  border-radius: 3px;
+}
+.blog-tera figcaption {
+  margin-top: 10px;
+  color: var(--blog-muted);
+  font-size: 0.8125rem;
+}
+.blog-tera-reading {
+  display: grid;
+  grid-template-columns: 195px minmax(0, 690px);
+  justify-content: space-between;
+  gap: 32px;
+  padding-top: 40px;
+  border-top: 1px solid var(--blog-line);
+}
+.blog-tera-reading nav {
+  align-self: start;
+  position: sticky;
+  top: 32px;
+  color: var(--blog-muted);
+  font-size: 0.875rem;
+}
+.blog-tera-reading nav p {
+  margin-bottom: 14px;
+  font-weight: 700;
+}
+.blog-tera-reading nav ul {
+  padding-left: 14px;
+  border-left: 1px solid var(--blog-line);
+  list-style: none;
+}
+.blog-tera-reading nav li + li {
+  margin-top: 12px;
+}
+.blog-tera-reading nav a:hover {
+  text-decoration: underline;
+}
+.blog-tera .blog-prose {
+  color: #202822;
+  font-family: inherit;
+  font-size: 1.0625rem;
+  line-height: 1.95;
+}
+.blog-tera .blog-prose h2:first-child {
+  margin-top: 0;
+}
+.blog-tera .blog-prose h2 {
+  font-size: clamp(1.75rem, 3vw, 2.375rem);
+}
+.blog-tera .blog-prose blockquote {
+  background: var(--blog-soft);
+  color: var(--blog-ink);
+  padding-block: 12px;
+}
+.blog-tera-afterword {
+  margin-top: 52px;
+  padding: 24px 28px;
+  background: var(--blog-soft);
+}
+.blog-tera-afterword .blog-prose h2 {
+  font-size: 1.25rem;
+}
+.blog-tera-afterword .blog-prose p:last-child {
+  margin-bottom: 0;
+}
+@media (max-width: 760px) {
+  .blog-tera {
+    width: calc(100% - 40px);
+  }
+  .blog-tera-hero,
+  .blog-tera-reading {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .blog-tera-hero {
+    padding-block: 26px;
+  }
+  .blog-tera figure {
+    width: min(100%, 340px);
+    margin-inline: auto;
+  }
+  .blog-tera-reading nav {
+    position: static;
+  }
+}
