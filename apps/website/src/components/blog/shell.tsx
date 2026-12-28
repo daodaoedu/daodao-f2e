@@ -11,13 +11,16 @@ export function BlogShell({
   locale,
   alternate,
   preview,
+  layout,
 }: {
   children: React.ReactNode;
   locale: BlogLocaleType;
   alternate?: string;
   preview: boolean;
+  layout?: "tera";
 }) {
-  const [dark, setDark] = useState(false);
+  const [savedDark, setDark] = useState(false);
+  const dark = !layout && savedDark;
   // Static export renders light; restore the saved choice after hydration.
   useEffect(() => setDark(readBlogDark(globalThis.localStorage)), []);
   const toggleDark = () => {
@@ -27,7 +30,7 @@ export function BlogShell({
   };
   const t = blogCopy[locale];
   return (
-    <div className="blog-site" data-blog-theme={dark ? "dark" : "light"}>
+    <div className="blog-site" data-blog-theme={dark ? "dark" : "light"} data-blog-layout={layout}>
       <a className="blog-skip" href="#blog-main">
         {t.skip}
       </a>
@@ -53,16 +56,18 @@ export function BlogShell({
             >
               {locale === "en" ? "中文" : "EN"}
             </a>
-            <Button
-              variant="ghost"
-              size="sm"
-              className="blog-theme"
-              aria-label={t.theme}
-              aria-pressed={dark}
-              onClick={toggleDark}
-            >
-              ◐
-            </Button>
+            {!layout && (
+              <Button
+                variant="ghost"
+                size="sm"
+                className="blog-theme"
+                aria-label={t.theme}
+                aria-pressed={dark}
+                onClick={toggleDark}
+              >
+                ◐
+              </Button>
+            )}
             <a className="blog-join" href="https://tally.so/r/44WXdk" data-blog-cta="beta-interest">
               {t.apply}
             </a>
