@@ -660,5 +660,29 @@ class PublicationSshDiagnosticsTests(unittest.TestCase):
         )
 
 
+class RollbackTransferTests(unittest.TestCase):
+    def test_rollback_only_accepts_two_distinct_release_ids_and_no_artifact_bytes(self):
+        producer = DEPLOY.module("prepare_publication").prepare_rollback(
+            "a" * 64, "b" * 64, SOURCE
+        )
+        raw = encoded(producer)
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            (root / "producer.json").write_bytes(raw)
+            self.assertEqual(DEPLOY.verify_transfer(root, sha(raw), SOURCE, "rollback"), producer)
+            (root / "unexpected").write_text("data")
+            with self.assertRaisesRegex(ValueError, "extra or private files"):
+                DEPLOY.verify_transfer(root, sha(raw), SOURCE, "rollback")
+        for updates in [
+            {"rollbackReleaseId": "a" * 64},
+            {"expectedActiveId": "short"},
+            {"artifacts": [{"id": "c" * 64}]},
+        ]:
+            with self.subTest(updates=updates):
+                invalid = encoded({**producer, **updates})
+                with self.assertRaises(ValueError):
+                    DEPLOY.validate_producer(invalid, sha(invalid), SOURCE, "rollback")
+
+
 if __name__ == "__main__":
     unittest.main()

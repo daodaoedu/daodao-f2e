@@ -325,6 +325,29 @@ def public_refresh():
     }
 
 
+def public_rollback():
+    identifier = PRODUCER["rollbackReleaseId"]
+    if marker()["id"] != PRODUCER["expectedActiveId"]:
+        raise ValueError("Public development release changed since rollback dispatch")
+    if invoke("public-rollback", "rollback", identifier, BASE + 10)["id"] != identifier:
+        raise ValueError("Public development rollback returned a different release")
+    restored = full(identifier, "public-rollback-all-files")
+    if marker()["id"] != identifier:
+        raise ValueError("Public development marker differs after rollback")
+    verify_private_state()
+    return {
+        "ok": True,
+        "phase": "public-rollback",
+        "origin": DEV_ORIGIN,
+        "previousId": PRODUCER["expectedActiveId"],
+        "finalId": identifier,
+        "frontendSha": restored["frontend_sha"],
+        "contentSha": restored["content_sha"],
+        "restoredFiles": len(restored["files"]),
+        "private404": True,
+    }
+
+
 def verify_removed_and_private(before, after):
     removed = sorted(
         path
@@ -507,6 +530,11 @@ def verified_preimage():
         raise ValueError(
             "Public development content changed since dispatch; refresh refused unchanged"
         )
+    if PRODUCER.get("mode") == "rollback":
+        if previous != PRODUCER["expectedActiveId"]:
+            raise ValueError("Public development release changed since rollback dispatch")
+        target = controller.stored_release(STORE, PRODUCER["rollbackReleaseId"])
+        controller._active_state(STORE, target, "rollback")
     full(previous, "verified-managed-preimage")
     manifest_sha = hashlib.sha256(
         (STORE / "releases" / previous / "release.json").read_bytes()
@@ -582,6 +610,10 @@ def perform_phase(phase):
         if PRODUCER.get("mode") != "refresh":
             raise ValueError("Development controller phase differs from producer mode")
         result = public_refresh()
+    elif phase == "public-rollback":
+        if PRODUCER.get("mode") != "rollback":
+            raise ValueError("Development controller phase differs from producer mode")
+        result = public_rollback()
     else:
         if PRODUCER.get("mode", "test") != "test":
             raise ValueError("Development controller phase differs from producer mode")

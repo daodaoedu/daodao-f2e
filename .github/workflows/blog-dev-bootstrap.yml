@@ -5,15 +5,23 @@ on:
   workflow_dispatch:
     inputs:
       operation:
-        description: 'Development operation; publication-test and frontend-refresh change only the dev website'
+        description: 'Development operation; publication-test, frontend-refresh and rollback change only the dev website'
         type: choice
-        options: [probe, publication-test, frontend-refresh]
+        options: [probe, publication-test, frontend-refresh, rollback]
         default: probe
         required: true
       content_sha:
         description: 'Full content commit; frontend-refresh requires the live marker content_sha (no default is applied)'
         type: string
         default: '0daa4231bb2072657c807813e960919b982f9d8e'
+        required: false
+      expected_active_id:
+        description: 'Rollback only: full currently active dev release ID'
+        type: string
+        required: false
+      rollback_release_id:
+        description: 'Rollback only: full previously verified dev release ID to restore'
+        type: string
         required: false
 permissions: {}
 concurrency:
@@ -66,7 +74,7 @@ jobs:
           retention-days: 7
 
   prepare:
-    if: github.repository == 'daodaoedu/daodao-f2e' && github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/dev' && (inputs.operation == 'publication-test' || inputs.operation == 'frontend-refresh')
+    if: github.repository == 'daodaoedu/daodao-f2e' && github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/dev' && (inputs.operation == 'publication-test' || inputs.operation == 'frontend-refresh' || inputs.operation == 'rollback')
     permissions:
       contents: read
       actions: read
@@ -94,14 +102,18 @@ jobs:
           source['check_source'](os.environ)
           PYCODE
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        if: inputs.operation != 'rollback'
         with:
           node-version: '20.19.4'
       - uses: pnpm/action-setup@b906affcce14559ad1aafd4ab0e942779e9f58b1 # v4
+        if: inputs.operation != 'rollback'
         with:
           version: '10.20.0'
       - name: Install frozen shared validator
+        if: inputs.operation != 'rollback'
         run: pnpm install --frozen-lockfile --filter "@daodao/blog-content..."
       - name: Generate validator configuration
+        if: inputs.operation != 'rollback'
         run: pnpm --filter @daodao/config generate:env
       - name: Prepare data-only development publication
         id: prepare
@@ -109,10 +121,14 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           CONTENT_SHA: ${{ inputs.content_sha }}
           OPERATION: ${{ inputs.operation }}
+          EXPECTED_ACTIVE_ID: ${{ inputs.expected_active_id }}
+          ROLLBACK_RELEASE_ID: ${{ inputs.rollback_release_id }}
           # Public value; prepare_publication.py adds it as NEXT_PUBLIC_TURNSTILE_SITE_KEY to the build env.
           TURNSTILE_SITE_KEY: ${{ vars.TURNSTILE_SITE_KEY_DEV }}
         run: |
-          if [ "$OPERATION" = "frontend-refresh" ]; then
+          if [ "$OPERATION" = "rollback" ]; then
+            python3 .github/scripts/blog_bootstrap/prepare_publication.py --mode rollback --expected-active-id "$EXPECTED_ACTIVE_ID" --rollback-release-id "$ROLLBACK_RELEASE_ID"
+          elif [ "$OPERATION" = "frontend-refresh" ]; then
             # Live articles only: an empty input fails instead of using the fixture.
             python3 .github/scripts/blog_bootstrap/prepare_publication.py --mode refresh --content-sha "$CONTENT_SHA"
           else
@@ -128,7 +144,7 @@ jobs:
 
   publish:
     needs: prepare
-    if: github.repository == 'daodaoedu/daodao-f2e' && github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/dev' && (inputs.operation == 'publication-test' || inputs.operation == 'frontend-refresh') && needs.prepare.result == 'success' && vars.BLOG_DEV_RELEASE_MANAGED == 'true'
+    if: github.repository == 'daodaoedu/daodao-f2e' && github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/dev' && (inputs.operation == 'publication-test' || inputs.operation == 'frontend-refresh' || inputs.operation == 'rollback') && needs.prepare.result == 'success' && vars.BLOG_DEV_RELEASE_MANAGED == 'true'
     permissions:
       contents: read
       actions: read
@@ -185,7 +201,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           BLOG_DEV_RELEASE_MANAGED: ${{ vars.BLOG_DEV_RELEASE_MANAGED }}
           EXPECTED_PRODUCER_SHA: ${{ needs.prepare.outputs.producer_sha }}
-          PUBLICATION_MODE: ${{ inputs.operation == 'frontend-refresh' && 'refresh' || 'test' }}
+          PUBLICATION_MODE: ${{ inputs.operation == 'rollback' && 'rollback' || inputs.operation == 'frontend-refresh' && 'refresh' || 'test' }}
         run: |
           python3 .github/scripts/blog_bootstrap/publication_deploy.py --verify-only --mode "$PUBLICATION_MODE" --data-dir "$RUNNER_TEMP/blog-development-publication-input" --producer-sha "$EXPECTED_PRODUCER_SHA"
       - name: Run development publication test
@@ -196,7 +212,7 @@ jobs:
           EXPECTED_PRODUCER_SHA: ${{ needs.prepare.outputs.producer_sha }}
           BLOG_SSH_HOST: ${{ secrets.LINODE_INSTANCE_IP }}
           BLOG_SSH_PRIVATE_KEY: ${{ secrets.LINODE_SSH_PRIVATE_KEY }}
-          PUBLICATION_MODE: ${{ inputs.operation == 'frontend-refresh' && 'refresh' || 'test' }}
+          PUBLICATION_MODE: ${{ inputs.operation == 'rollback' && 'rollback' || inputs.operation == 'frontend-refresh' && 'refresh' || 'test' }}
         run: |
           identity=$(mktemp "$RUNNER_TEMP/blog-dev-key.XXXXXX")
           trap 'rm -f "$identity"' EXIT

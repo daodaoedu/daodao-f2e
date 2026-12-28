@@ -156,6 +156,7 @@ def phase(base, config, name, seeded=False, recovery=""):
         "import-only",
         "public-matrix",
         "public-refresh",
+        "public-rollback",
         "recover",
     }:
         raise ValueError("Unknown fixed development operation")
@@ -197,6 +198,7 @@ def phase(base, config, name, seeded=False, recovery=""):
                 "import-only": 300,
                 "public-matrix": 660,
                 "public-refresh": 300,
+                "public-rollback": 300,
                 "recover": 360,
             }[name]
         )
@@ -233,6 +235,7 @@ def phase(base, config, name, seeded=False, recovery=""):
         "public-b-all-files",
         "public-a-rollback-all-files",
         "public-refresh-all-files",
+        "public-rollback-all-files",
         "supervised-recovery-all-files",
     ]
     readbacks = {}
@@ -319,7 +322,7 @@ def publication_mode(base):
     """Mode comes from the hash-verified producer, never from a separate flag."""
     producer = bounded_json(base / "input/data/producer.json")
     mode = producer.get("mode", "test")
-    if mode not in ("test", "refresh"):
+    if mode not in ("test", "refresh", "rollback"):
         raise ValueError("Unknown development publication mode")
     return mode
 
@@ -327,13 +330,12 @@ def publication_mode(base):
 def execute_adapter(adapter, base, config):
     snapshot = {**adapter.inspect_container(), "ownedOperationParent": str(base.parent)}
     mode = publication_mode(base)
-    if mode == "refresh" and not snapshot["managedMounts"]:
-        # A refresh never performs the first legacy-to-managed cutover.
-        raise ValueError("Frontend refresh requires an already-managed website")
+    if mode != "test" and not snapshot["managedMounts"]:
+        raise ValueError("This operation requires an already-managed website")
     adoption = adapter.classify_adoption(snapshot)
     adapter.verify_base_compose(config["baseComposeSha256"])
     adapter.establish_store()
-    if snapshot["managedMounts"]:
+    if snapshot["managedMounts"] and mode != "rollback":
         snapshot = adapter.prepare_configuration(
             snapshot, (base / "input/nginx.conf").read_bytes()
         )
@@ -356,18 +358,23 @@ def execute_adapter(adapter, base, config):
     adapter.record_journal(snapshot, config["producerSha256"], "seeded")
     mounting = False
     try:
-        mounting = True
-        adapter.record_journal(snapshot, config["producerSha256"], "mounting")
-        adapter.apply_overlay(
-            snapshot,
-            config["baseComposeSha256"],
-            (base / "input/nginx.conf").read_bytes(),
-            reviewed_history=reviewed_history(config),
-        )
+        if mode != "rollback":
+            mounting = True
+            adapter.record_journal(snapshot, config["producerSha256"], "mounting")
+            adapter.apply_overlay(
+                snapshot,
+                config["baseComposeSha256"],
+                (base / "input/nginx.conf").read_bytes(),
+                reviewed_history=reviewed_history(config),
+            )
         actual = phase(
             base,
             config,
-            "public-refresh" if mode == "refresh" else "public-matrix",
+            {
+                "test": "public-matrix",
+                "refresh": "public-refresh",
+                "rollback": "public-rollback",
+            }[mode],
             seeded=not snapshot["managedMounts"],
         )
         adapter.record_journal(snapshot, config["producerSha256"], "public-verified")
