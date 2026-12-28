@@ -1,6 +1,6 @@
 import { routing } from "@daodao/i18n/routing";
 import { NextResponse } from "next/server";
-import { loaderCss, loaderHeadScript, loaderHtml, loaderScript } from "./loader";
+
 
 export const dynamic = "force-static";
 
@@ -55,12 +55,12 @@ html.dark-nav .nav .nav-links a:hover{color:var(--white)}
 html.dark-nav .btn-cta{background:var(--primary-lighter);color:var(--bg-dark)}
 .nav .wrap{display:flex;align-items:center;justify-content:space-between;gap:16px;min-height:68px}
 .nav-logo img{width:150px}
-.nav-links{display:none;gap:28px;font-size:var(--s-1)}
+.nav-links{display:flex;gap:28px;font-size:var(--s-1)}
 .nav-links a{color:var(--text-dark);text-decoration:none;font-weight:500}
 .nav-links a:hover,.nav-links a[aria-current="page"]{color:var(--primary-base)}
 .nav-links a[aria-current="page"]{font-weight:600}
 .nav-right{display:flex;align-items:center;gap:14px}
-@media (min-width:480px){.nav-links{display:flex}}
+@media (max-width:620px){.nav .wrap{flex-wrap:wrap;gap:0 8px;padding-block:6px}.nav-links{order:1;flex-basis:100%;justify-content:center;gap:24px}.nav-links a{padding:6px 0}.nav-logo img{width:clamp(96px,28vw,140px)}}
 .hero{position:relative;overflow:visible;min-height:100svh;display:flex;flex-direction:column;justify-content:center;padding-block:clamp(48px,7vw,96px) clamp(56px,7vw,104px);background:linear-gradient(145deg,var(--page) 0%,#E8F7F5 60%,#D4F0F5 100%)}
 @media(min-width:600px){.hero{min-height:100svh}}
 .hero .wrap{position:relative;z-index:1;display:grid;gap:48px;align-items:center}
@@ -400,11 +400,11 @@ body:has(#pilot-form:focus-within) .version-badge{display:none}
 @keyframes fadeUp{from{opacity:0;transform:translateY(32px)}to{opacity:1;transform:translateY(0)}}
 .reveal{opacity:0;transform:translateY(32px)}
 .reveal.visible{animation:fadeUp .6s cubic-bezier(.22,.61,.36,1) forwards}
-${loaderCss}</style>
-${loaderHeadScript}
+</style>
+
 </head>
 <body>
-${loaderHtml}
+
 <span class="version-badge">v2 · 2026-11-07</span>
 <header class="nav">
   <div class="wrap">
@@ -412,6 +412,7 @@ ${loaderHtml}
     <nav class="nav-links" aria-label="頁面導覽">
       <a href="#" data-page-link="home" data-goto="home#cases">解決方案</a>
       <a href="#tutorial" data-page-link="tutorial">功能介紹</a>
+      <a href="/dev/mock-preview/daodao-landing#plans">方案</a>
     </nav>
     <div class="nav-right">
       <a class="btn btn-orange btn-sm" data-goto="home#pilot" href="#">申請免費試用</a>
@@ -427,7 +428,7 @@ ${loaderHtml}
     <div class="wrap">
       <div class="hero-copy">
         <p class="eyebrow">陪伴參與者的導師與教練</p>
-        <h1>讓專業陪伴，<span>延續到日常。</span></h1>
+        <h1>讓專業陪伴<span>延續到日常</span></h1>
         <div class="cta-row">
           <a class="btn btn-orange btn-huge" href="#tutorial">申請免費試用</a>
           <span class="cta-note">Beta 期間，島島專人協助</span>
@@ -472,7 +473,7 @@ ${loaderHtml}
       <div class="pain-intro"><h2>你也常遇到這些狀況嗎？</h2></div>
     <div class="chat-grid">
       <div>
-        <div class="sec-head"><p class="eyebrow">現在的陪跑日常</p><h2 id="p-title" class="h2">學員紀錄其實有在寫，只是找不到</h2></div>
+        <div class="sec-head"><p class="eyebrow">現在的陪跑日常</p><h2 id="p-title" class="h2">學員紀錄總是難以追蹤</h2></div>
         <div class="line-thread chat-anim" aria-label="LINE 群組對話示意">
           <div class="bubble fade"><small>小安 · 週一 22:41</small>Day 3 覺察：今天注意到我在會議裡又先道歉了…</div>
           <div class="bubble fade"><small>宇 · 週一 23:02</small>（貼圖）</div>
@@ -577,13 +578,13 @@ ${loaderHtml}
     </div>
   </section>
   <section aria-labelledby="s-title">
-    <div class="wrap"><div class="stance"><div style="display:grid;gap:14px"><p class="eyebrow">我們的堅持</p><h2 id="s-title" class="h2">見證，而不是比較</h2><p>燈塔只告訴你事實，怎麼陪，由你決定。</p></div><div class="nots"><div><s>排行榜</s><b>每個人照自己的節奏走</b></div><div><s>連續天數</s><b>斷了不用重來</b></div><div><s>掉隊、風險標籤</s><b>只寫「距離上次紀錄 4 天」</b></div><div><s>活躍度分數</s><b>只顯示人數，不顯示百分比</b></div></div></div></div>
+    <div class="wrap"><div class="stance"><div style="display:grid;gap:14px"><p class="eyebrow">我們的堅持</p><h2 id="s-title" class="h2">觀察，而不是比較</h2></div><div class="nots"><div><s>排行榜</s><b>每個人照自己的節奏走</b></div><div><s>連續天數</s><b>斷了不用重來</b></div><div><s>掉隊、風險標籤</s><b>只寫「距離上次紀錄 4 天」</b></div><div><s>活躍度分數</s><b>只顯示人數，不顯示百分比</b></div></div></div></div>
   </section>
   <section id="pilot" class="white-band" aria-labelledby="pi-title">
     <div class="wrap pilot">
       <div>
         <div class="sec-head" style="margin-bottom:0"><p class="eyebrow">免費試用方案</p><h2 id="pi-title" class="h2"><span class="nowrap">Beta 期間免費試用，</span><span class="nowrap">島島專人協助</span></h2><p class="lede">適合正在籌備下一梯團體陪跑的導師與教練。本季名額有限，試用期間不收費；正式收費前會提前通知。</p></div>
-        <ul class="plist"><li><span class="k">開始前</span><div>島島團隊協助你完成設定。</div></li><li><span class="k">陪跑中</span><div>整梯免費試用，遇到卡關直接找島島。</div></li><li><span class="k">結業後</span><div>一起回顧這一梯，聽你說哪裡要改。</div></li></ul>
+        <ul class="plist"><li><span class="k">開始前</span><div>島島團隊協助你完成設定</div></li><li><span class="k">陪跑中</span><div>整梯免費試用，遇到卡關直接找島島</div></li><li><span class="k">結業後</span><div>一起回顧這一梯，聽你說哪裡要改</div></li></ul>
         <img src="/assets/landing-page/staircase.svg" alt="" aria-hidden="true" style="width:75%;margin:24px auto 0;display:block">
       </div>
       <form id="pilot-form" novalidate>
@@ -618,7 +619,6 @@ ${loaderHtml}
   <section class="closing" aria-labelledby="end-title">
     <div class="wrap">
       <h2 id="end-title">為你接下來服務，點亮一座燈塔</h2>
-      <p class="lede">讓每次對話，都能接得上參與者留下的紀錄。</p>
       <div class="cta-row" style="margin-top:4px;justify-content:center">
         <a class="btn btn-orange btn-huge" data-goto="home#pilot" href="#">申請免費試用</a>
         <a class="btn btn-outline btn-huge" href="#tutorial">看看使用方式</a>
@@ -888,7 +888,8 @@ ${loaderHtml}
   }
   function getPage(){return location.hash.slice(1)==='tutorial'?'tutorial':'home'}
   window.addEventListener('hashchange',()=>showPage(getPage()));
-  showPage(getPage());${loaderScript}  document.addEventListener('click',e=>{
+  showPage(getPage());
+  document.addEventListener('click',e=>{
     const el=e.target.closest('[data-goto]');
     if(!el) return;
     e.preventDefault();
