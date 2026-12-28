@@ -60,7 +60,7 @@ html.dark-nav .btn-cta{background:var(--primary-lighter);color:var(--bg-dark)}
 .nav-links a:hover,.nav-links a[aria-current="page"]{color:var(--primary-base)}
 .nav-links a[aria-current="page"]{font-weight:600}
 .nav-right{display:flex;align-items:center;gap:14px}
-@media (max-width:620px){.nav .wrap{flex-wrap:wrap;gap:0 8px;padding-block:6px}.nav-links{order:1;flex-basis:100%;justify-content:center;gap:24px}.nav-links a{padding:6px 0}.nav-logo img{width:clamp(96px,28vw,140px)}}
+@media (max-width:760px){.nav .wrap{flex-wrap:wrap;gap:0 8px;padding-block:6px}.nav-links{order:1;flex-basis:100%;flex-wrap:wrap;justify-content:center;gap:0 clamp(8px,3vw,24px)}.nav-links a{padding:6px 0}.nav-logo img{width:clamp(96px,28vw,140px)}}
 .hero{position:relative;overflow:visible;min-height:100svh;display:flex;flex-direction:column;justify-content:center;padding-block:clamp(48px,7vw,96px) clamp(56px,7vw,104px);background:linear-gradient(145deg,var(--page) 0%,#E8F7F5 60%,#D4F0F5 100%)}
 @media(min-width:600px){.hero{min-height:100svh}}
 .hero .wrap{position:relative;z-index:1;display:grid;gap:48px;align-items:center}
@@ -412,6 +412,7 @@ footer .wrap{max-width:1200px;margin-inline:auto;padding-inline:clamp(16px,5vw,4
       <a href="#" data-page-link="home" data-goto="home#cases">解決方案</a>
       <a href="#tutorial" data-page-link="tutorial">功能介紹</a>
       <a href="/dev/mock-preview/daodao-landing#plans">方案</a>
+      <a href="/dev/mock-preview/daodao-landing#training">培訓與平台客製</a>
     </nav>
     <div class="nav-right">
       <a class="btn btn-orange btn-sm" data-goto="home#pilot" href="#">申請免費試用</a>
