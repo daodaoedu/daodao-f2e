@@ -11,6 +11,21 @@
   }
 }
 
+/* Below 1024px the portfolio's 聯絡我 bar is fixed to the bottom. Reserve its height under the
+   copyright footer so the footer can still be scrolled into view (#633). */
+@media (max-width: 1023px) {
+  .frame:has([data-fixed-contact]) > footer {
+    padding-bottom: calc(84px + env(safe-area-inset-bottom));
+  }
+}
+
+/* Signed-in phones stack the bar on top of the 64px bottom navigation. */
+@media (max-width: 767px) {
+  .frame:has([data-member="true"] [data-fixed-contact]) > footer {
+    padding-bottom: calc(140px + env(safe-area-inset-bottom));
+  }
+}
+
 /* Only signed-in viewers outside the preview get the sibling navigation. */
 .frame:has([data-member="true"][data-theme="dark"]) {
   & ~ nav {

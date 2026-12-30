@@ -343,7 +343,7 @@ function PortfolioSession({ locale, viewer, header, ...initial }: PortfolioProps
               </section>
             )}
             {!contactHidden && (
-              <div className={styles.contact}>
+              <div className={styles.contact} data-fixed-contact="">
                 <strong>{english ? "Get in touch" : "聯絡我"}</strong>
                 <Contact
                   english={english}
