@@ -5,6 +5,9 @@ on:
     types: [opened, reopened, edited]
     branches: ["**"]
 
+permissions:
+  contents: read
+
 env:
   TITLE: "${{ github.event.pull_request.title }}"
   PR_LINK: "PR Link: [PR #${{ github.event.number }}](${{ github.server_url }}/${{ github.repository }}/pull/${{ github.event.number }})"
@@ -17,6 +20,7 @@ jobs:
     timeout-minutes: 5
 
     steps:
+      # pull_request_target runs with base-repo secrets; keep checkout on the base ref and never check out the PR head here.
       - name: Git checkout
         uses: actions/checkout@v4
 
