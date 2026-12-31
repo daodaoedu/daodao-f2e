@@ -641,7 +641,7 @@
   "calendar_sync_busy": "正在同步最新活動…",
   "calendar_sync_ready": "自動同步已開啟。",
   "calendar_disconnect_confirm_title": "確定要解除 Google 日曆連結？",
-  "calendar_disconnect_confirm_desc": "解除後，島島阿學將停止自動同步你加入的課程活動聚會時間。已加入日曆的活動會保留。",
+  "calendar_disconnect_confirm_desc": "解除後，島島阿學會停止自動同步，並從你的 Google 日曆移除由島島阿學建立、尚未結束的聚會活動；已結束的活動會保留。",
   "calendar_cancel": "取消",
   "calendar_disconnect_confirm_action": "確定",
   "calendar_google_consent_title": "確認日曆存取權限",
