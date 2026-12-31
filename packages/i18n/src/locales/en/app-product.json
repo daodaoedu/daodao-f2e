@@ -641,7 +641,7 @@
   "calendar_sync_busy": "Syncing the latest events…",
   "calendar_sync_ready": "Automatic sync is enabled.",
   "calendar_disconnect_confirm_title": "Disconnect Google Calendar?",
-  "calendar_disconnect_confirm_desc": "島島阿學 will stop automatically syncing your course activity meetups. Events already added to your calendar will remain.",
+  "calendar_disconnect_confirm_desc": "Dao Dao will stop syncing and remove the upcoming meetup events it created from your Google Calendar. Events that have already ended will remain.",
   "calendar_cancel": "Cancel",
   "calendar_disconnect_confirm_action": "Confirm",
   "calendar_google_consent_title": "Review calendar access",
