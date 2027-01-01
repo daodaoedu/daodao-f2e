@@ -47,20 +47,18 @@ a{color:var(--primary-darker)}
 .btn-outline:hover{border-color:var(--primary-base);color:var(--primary-darker)}
 .btn-sm{min-height:40px;padding:0 1.1em;font-size:var(--s-1)}
 .btn-huge{min-height:56px;padding:0 2.2em;font-size:var(--s1)}
-.nav{position:sticky;top:env(safe-area-inset-top,0px);z-index:5;background:rgba(255,255,255,.86);backdrop-filter:blur(10px);border-bottom:1px solid var(--bg-gray);transition:background .4s,border-color .4s}
-html.dark-nav .nav{background:rgba(13,48,54,.92);border-color:rgba(255,255,255,.08)}
-html.dark-nav .nav .logo-text{color:var(--white)}
-html.dark-nav .nav .nav-links a{color:rgba(255,255,255,.8)}
-html.dark-nav .nav .nav-links a:hover{color:var(--white)}
-html.dark-nav .btn-cta{background:var(--primary-lighter);color:var(--bg-dark)}
-.nav .wrap{display:flex;align-items:center;justify-content:space-between;gap:16px;min-height:68px}
-.nav-logo img{width:150px}
-.nav-links{display:flex;gap:28px;font-size:var(--s-1)}
-.nav-links a{color:var(--text-dark);text-decoration:none;font-weight:500}
-.nav-links a:hover,.nav-links a[aria-current="page"]{color:var(--primary-base)}
-.nav-links a[aria-current="page"]{font-weight:600}
-.nav-right{display:flex;align-items:center;gap:14px}
-@media (max-width:760px){.nav .wrap{flex-wrap:wrap;gap:0 8px;padding-block:6px}.nav-links{order:1;flex-basis:100%;flex-wrap:wrap;justify-content:center;gap:0 clamp(8px,3vw,24px)}.nav-links a{padding:6px 0}.nav-logo img{width:clamp(96px,28vw,140px)}}
+.nav{position:sticky;top:env(safe-area-inset-top,0px);z-index:5;background:var(--white)}
+.nav .wrap{display:flex;align-items:center;justify-content:space-between;gap:16px;max-width:1160px;min-height:54px}
+.nav{border-bottom:1px solid var(--bg-gray)}
+.nav-logo{display:inline-flex;align-items:center;min-height:44px}
+.nav-logo img{width:142px;height:auto}
+.nav-links,.product-links{display:flex;align-items:center;gap:clamp(12px,3vw,32px)}
+.nav-links a,.product-links a{font-weight:650;color:var(--primary-darker);text-decoration:none;text-underline-offset:5px}
+.nav-links a:hover,.product-links a:hover,.nav-links a[aria-current="page"],.product-links a[aria-current="page"]{text-decoration:underline;text-decoration-color:var(--primary-base);text-decoration-thickness:3px}
+.nav-links .login-link{padding:4px 12px;border:1px solid currentColor;border-radius:999px}
+.nav-links .login-link:hover{background:var(--primary-palest);text-decoration:none}
+.product-links{justify-content:center;padding:12px 16px;background:var(--white);border-bottom:1px solid var(--bg-gray)}
+@media(max-width:640px){.nav .wrap{flex-wrap:wrap;gap:0;padding-block:4px}.nav-logo img{width:105px}.nav-links{width:100%;justify-content:space-between;gap:5px;flex-wrap:wrap}.nav-links a{font-size:.875rem;padding-block:6px}.nav-links .login-link{padding:4px 8px}}
 .hero{position:relative;overflow:visible;min-height:100svh;display:flex;flex-direction:column;justify-content:center;padding-block:clamp(48px,7vw,96px) clamp(56px,7vw,104px);background:linear-gradient(145deg,var(--page) 0%,#E8F7F5 60%,#D4F0F5 100%)}
 @media(min-width:600px){.hero{min-height:100svh}}
 .hero .wrap{position:relative;z-index:1;display:grid;gap:48px;align-items:center}
@@ -408,15 +406,12 @@ footer .wrap{max-width:1200px;margin-inline:auto;padding-inline:clamp(16px,5vw,4
 <header class="nav">
   <div class="wrap">
     <a class="nav-logo" href="/dev/mock-preview/daodao-landing#home" aria-label="島島阿學 首頁"><img src="/assets/landing-page/logo-simple.svg" alt="島島阿學" width="150" height="44"></a>
-    <nav class="nav-links" aria-label="頁面導覽">
-      <a href="#" data-page-link="home" data-goto="home#cases">解決方案</a>
-      <a href="#tutorial" data-page-link="tutorial">功能介紹</a>
-      <a href="/dev/mock-preview/daodao-landing#plans">方案</a>
+    <nav class="nav-links" aria-label="主要導覽">
+      <a href="/dev/mock-preview/lighthouse" aria-current="page">島島燈塔</a>
       <a href="/dev/mock-preview/daodao-landing#training">培訓與平台客製</a>
+      <a href="/dev/mock-preview/daodao-landing#plans">方案</a>
+      <a class="login-link" href="https://app.daodao.so/auth/login">登入</a>
     </nav>
-    <div class="nav-right">
-      <a class="btn btn-orange btn-sm" data-goto="home#pilot" href="#">申請免費試用</a>
-    </div>
   </div>
 </header>
 <div data-page="home">
@@ -430,7 +425,7 @@ footer .wrap{max-width:1200px;margin-inline:auto;padding-inline:clamp(16px,5vw,4
         <p class="eyebrow"><strong>島島燈塔</strong><span><span aria-hidden="true">｜</span>給講師、教練與引導者</span></p>
         <h1>讓專業陪伴<span>延續到日常</span></h1>
         <div class="cta-row">
-          <a class="btn btn-orange btn-huge" href="#tutorial">申請免費試用</a>
+          <a class="btn btn-orange btn-huge" href="#pilot" data-goto="home#pilot">申請免費試用</a>
           <span class="cta-note">Beta 期間，島島專人協助</span>
         </div>
       </div>
@@ -468,6 +463,10 @@ footer .wrap{max-width:1200px;margin-inline:auto;padding-inline:clamp(16px,5vw,4
       </div>
     </div>
   </div>
+  <nav class="product-links" aria-label="島島燈塔頁內導覽">
+    <a href="#cases" data-page-link="home" data-goto="home#cases">解決方案</a>
+    <a href="#tutorial" data-page-link="tutorial">功能介紹</a>
+  </nav>
 <section id="pain-section" class="pain-section" aria-labelledby="p-title">
     <div class="wrap">
       <div class="pain-intro"><h2>你也常遇到這些狀況嗎？</h2></div>
@@ -629,6 +628,10 @@ footer .wrap{max-width:1200px;margin-inline:auto;padding-inline:clamp(16px,5vw,4
 </div>
 <div data-page="tutorial" hidden>
 <main>
+  <nav class="product-links" aria-label="島島燈塔頁內導覽">
+    <a href="#cases" data-page-link="home" data-goto="home#cases">解決方案</a>
+    <a href="#tutorial" data-page-link="tutorial">功能介紹</a>
+  </nav>
   <div class="video-stage dark">
     <div class="video-frame">
       <div class="video-screen">
@@ -882,7 +885,7 @@ footer .wrap{max-width:1200px;margin-inline:auto;padding-inline:clamp(16px,5vw,4
 (()=>{
   function showPage(page){
     document.querySelectorAll('[data-page]').forEach(el=>{el.hidden=el.dataset.page!==page});
-    document.querySelectorAll('.nav-links a[data-page-link]').forEach(a=>{a.setAttribute('aria-current',a.dataset.pageLink===page?'page':'false')});
+    document.querySelectorAll('.product-links a[data-page-link]').forEach(a=>{a.setAttribute('aria-current',a.dataset.pageLink===page?'page':'false')});
     window.scrollTo({top:0,behavior:'instant'});
     setTimeout(initReveal,30);
   }
