@@ -58,6 +58,8 @@ a{color:var(--primary-darker)}
 .nav-links .login-link{padding:4px 12px;border:1px solid currentColor;border-radius:999px}
 .nav-links .login-link:hover{background:var(--primary-palest);text-decoration:none}
 .product-links{justify-content:center;padding:12px 16px;background:var(--white);border-bottom:1px solid var(--bg-gray)}
+.hero-copy .product-links{justify-content:flex-start;flex-wrap:wrap;margin-top:12px;padding:0;background:transparent;border:0}
+.hero-copy .product-links a{display:inline-flex;align-items:center;min-height:44px;text-decoration:underline}
 @media(max-width:640px){.nav .wrap{flex-wrap:wrap;gap:0;padding-block:4px}.nav-logo img{width:105px}.nav-links{width:100%;justify-content:space-between;gap:5px;flex-wrap:wrap}.nav-links a{font-size:.875rem;padding-block:6px}.nav-links .login-link{padding:4px 8px}}
 .hero{position:relative;overflow:visible;min-height:100svh;display:flex;flex-direction:column;justify-content:center;padding-block:clamp(48px,7vw,96px) clamp(56px,7vw,104px);background:linear-gradient(145deg,var(--page) 0%,#E8F7F5 60%,#D4F0F5 100%)}
 @media(min-width:600px){.hero{min-height:100svh}}
@@ -422,6 +424,10 @@ footer .wrap{max-width:1200px;margin-inline:auto;padding-inline:clamp(16px,5vw,4
           <a class="btn btn-orange btn-huge" href="#pilot" data-goto="home#pilot">申請免費試用</a>
           <span class="cta-note">Beta 期間，島島專人協助</span>
         </div>
+        <nav class="product-links" aria-label="島島燈塔頁內導覽">
+          <a href="#cases" data-page-link="home" data-goto="home#cases">解決方案</a>
+          <a href="#tutorial" data-page-link="tutorial">功能介紹</a>
+        </nav>
       </div>
       <div class="hero-visual">
         <div class="hv-avatars" aria-hidden="true">
@@ -457,10 +463,6 @@ footer .wrap{max-width:1200px;margin-inline:auto;padding-inline:clamp(16px,5vw,4
       </div>
     </div>
   </div>
-  <nav class="product-links" aria-label="島島燈塔頁內導覽">
-    <a href="#cases" data-page-link="home" data-goto="home#cases">解決方案</a>
-    <a href="#tutorial" data-page-link="tutorial">功能介紹</a>
-  </nav>
 <section id="pain-section" class="pain-section" aria-labelledby="p-title">
     <div class="wrap">
       <div class="pain-intro"><h2>你也常遇到這些狀況嗎？</h2></div>
