@@ -489,25 +489,35 @@ body:has(#home:not([hidden]))::before {
 #home aside.section a {white-space:nowrap}
 
 
-.training-actions {display:flex;align-items:center;flex-wrap:wrap;gap:12px 24px;margin-top:20px}
-.training-actions a {font-weight:650}
-.training-method,.training-example,.training-inquiry-title {margin-top:clamp(42px,6vw,80px)}
-.training-method h2,.training-example h2,.training-inquiry-title {font-size:clamp(1.35rem,2.6vw,2rem);line-height:1.35;margin-bottom:16px}
-.training-method ol,.training-example ol {list-style:none;padding:0;margin:0}
-.training-method ol {display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:18px;counter-reset:stage}
-.training-method li {counter-increment:stage;border-top:2px solid #83c5bc;padding-top:12px}
-.training-method li::before {content:counter(stage,decimal-leading-zero);color:#276560;font-variant-numeric:tabular-nums}
-.training-method h3,.training-example h3 {font-size:1.04rem;line-height:1.45;margin:5px 0}
-.training-method p,.training-example li p {color:var(--muted);margin:0;line-height:1.65}
-.training-example {background:#f0f7f6;padding:clamp(20px,3vw,38px);border-radius:14px;display:grid;grid-template-columns:1fr 2fr;gap:24px}
+.training-actions {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:clamp(18px,4vw,48px);margin-top:24px}
+.training-actions > div {display:grid;align-content:space-between;justify-items:start;gap:12px;border-top:2px solid var(--primary-base);padding-top:12px}
+.training-actions > div + div {border-color:var(--logo-orange)}
+.training-intro .training-actions p {margin:0;font-size:1rem}
+.training-method,.training-example,.training-inquiry-title {margin-top:clamp(36px,5vw,64px)}
+.training-method h2,.training-example h2,.training-inquiry-title {font-size:clamp(1.35rem,2.6vw,2rem);line-height:1.35;margin:0 0 16px}
+.training-method ol,.training-example ol {list-style:none;margin:0;padding:0}
+.training-method ol {display:flex;flex-wrap:wrap;gap:6px 12px;color:var(--teal);font-weight:600}
+.training-method li + li::before {content:"";display:inline-block;width:.4em;height:.4em;margin:0 14px .12em 0;border-top:1.5px solid currentColor;border-right:1.5px solid currentColor;transform:rotate(45deg)}
+.training-example {background:#f0f7f6;padding:clamp(20px,3vw,38px);border-radius:14px}
 .training-kicker {font-size:.9rem;color:var(--teal);margin:0}
-.training-example h2 {margin-top:8px}
-.training-example li {padding:12px 0;border-top:1px solid var(--rule)}
-.training-example li:first-child {border-top:0;padding-top:0}
+.training-example h2 {margin:6px 0 24px}
+.training-example ol {display:grid;grid-template-columns:repeat(4,minmax(0,1fr))}
+.training-example li {position:relative;padding:20px 18px 0 0}
+.training-example li::before {content:"";position:absolute;top:4px;left:0;width:100%;height:2px;background:#8ccac4}
+.training-example li:last-child::before {display:none}
+.training-example li::after {content:"";position:absolute;top:0;left:0;width:10px;height:10px;border-radius:50%;background:var(--teal)}
+.training-example h3 {font-size:1.05rem;margin:0 0 6px}
+.training-example li p {margin:0;line-height:1.65;color:var(--muted)}
 .training-inquiry-title+.training-options {margin-top:16px}
 #inquiry,#training-management {scroll-margin-top:16px}
-@media(max-width:900px){.training-method ol {grid-template-columns:repeat(2,minmax(0,1fr))}}
-@media(max-width:600px){.training-example,.training-method ol {grid-template-columns:1fr}.training-method li{position:relative;padding-left:32px}.training-method li::before{position:absolute;left:0;top:15px}.training-intro h1 em{white-space:normal}}
+@media(max-width:800px){
+  .training-example ol {display:block}
+  .training-example li {padding:0 0 18px 22px}
+  .training-example li::before {width:2px;height:100%;top:7px;left:4px}
+  .training-example li::after {top:6px}
+  .training-example li:last-child {padding-bottom:0}
+}
+@media(max-width:600px){.training-actions {grid-template-columns:1fr}.training-intro h1 em{white-space:normal}}
 
 #plans .hero {padding-bottom:18px}
 .billing-switch {margin:0 0 18px;padding:0;border:0}
@@ -632,16 +642,18 @@ body:has(#home:not([hidden]))::before {
   <div class="hero training-intro">
     <div class="training-intro-copy">
       <h1 tabindex="-1">為團隊規劃培訓，<em>為學員打造專屬平台</em></h1>
-      <p>島島協助企業從課程規劃走到工作實踐，也為企業與學習機構打造符合品牌與教學需求的學習平台。</p>
-      <div class="training-actions"><a class="button" href="#training-method">了解企業培訓</a><a class="button" href="#custom-platform">了解平台客製</a></div>
+      <div class="training-actions">
+        <div><p>從團隊遇到的工作難題出發，一起設計課程與實作</p><a class="button" href="#training-method">了解企業培訓</a></div>
+        <div><p>依你的品牌與教學流程，打造內訓或對外開課的平台</p><a class="button" href="#custom-platform">了解平台客製</a></div>
+      </div>
     </div>
   </div>
   <section class="training-method" id="training-method" tabindex="-1"><h2>一場課，如何接上日常工作？</h2><ol>
-    <li><h3>課前需求釐清</h3><p>從團隊最常卡住的工作情境，釐清這次培訓想解決的問題與能力目標。</p></li>
-    <li><h3>課程與工作坊設計</h3><p>依需求媒合講師，把學習目標轉成課堂中可以演練的任務。</p></li>
-    <li><h3>課後實踐</h3><p>員工挑一個真實工作情境，試用課堂所學，記下做法與發現。</p></li>
-    <li><h3>持續回饋與支持</h3><p>講師或帶領者閱讀實踐紀錄，針對遇到的困難給予回饋。</p></li>
-    <li><h3>成果回顧</h3><p>整理實際應用的例子與團隊常見困難，一起決定下一步發展方向。</p></li>
+    <li>課前需求釐清</li>
+    <li>課程與工作坊設計</li>
+    <li>課後實踐</li>
+    <li>持續回饋與支持</li>
+    <li>成果回顧</li>
   </ol></section>
   <section class="training-example">
     <div><p class="training-kicker">四週示例方案</p><h2>新任主管溝通與回饋培訓</h2></div>
@@ -901,6 +913,8 @@ const englishCopy = {
   "講師或帶領者閱讀實踐紀錄，針對遇到的困難給予回饋。": "The instructor or facilitator reads the practice notes and offers guidance on specific difficulties.",
   "成果回顧": "Review and plan ahead",
   "整理實際應用的例子與團隊常見困難，一起決定下一步發展方向。": "Review examples of how people applied the learning and where they struggled, then agree on next steps.",
+  "從團隊遇到的工作難題出發，一起設計課程與實作": "Design workshops and hands-on practice around a challenge your team faces at work.",
+  "依你的品牌與教學流程，打造內訓或對外開課的平台": "Build a platform around your brand and teaching workflow for employee training or public courses.",
   "四週示例方案": "Illustrative four-week program",
   "新任主管溝通與回饋培訓": "Communication and feedback for new managers",
   "課前": "Before the workshop",
@@ -1204,10 +1218,12 @@ window.addEventListener('hashchange',updateLanguageLinks);
 
 
 const pages = [...document.querySelectorAll('main > section')];
+let dismissBrandLoader;
 function showPage(moveFocus) {
   const route = location.hash.slice(1);
   const sectionLink = ['inquiry','training-management','training-method','custom-platform'].includes(route) ? document.getElementById(route) : null;
   const current = sectionLink?.closest('main > section') || pages.find(page => page.id === route) || pages[0];
+  if (current.id === 'training') dismissBrandLoader?.();
   for (const page of pages) page.hidden = page !== current;
   for (const link of document.querySelectorAll('nav a')) {
     if (link.hash === '#' + (route === 'plans' ? route : current.dataset.nav || current.id)) link.setAttribute('aria-current', 'page');
@@ -1233,10 +1249,17 @@ function startHomeArrival() {
 }
 async function playBrandLoader() {
   const loader = document.getElementById('brand-loader');
+  if (!document.getElementById('training').hidden) { loader.remove(); return; }
   if (matchMedia('(prefers-reduced-motion: reduce)').matches || !window.lottie) { loader.remove(); startHomeArrival(); return; }
   const surfaces = [...document.querySelectorAll('body > header, body > main, body > footer')];
   const delay = ms => new Promise(resolve => setTimeout(resolve, ms));
   let animation;
+  dismissBrandLoader = () => {
+    loader.remove();
+    surfaces.forEach(node => { node.inert = false; });
+    animation?.destroy();
+    dismissBrandLoader = undefined;
+  };
   try {
     animation = lottie.loadAnimation({container:loader.querySelector('.loader-logo'), renderer:'svg', loop:true, autoplay:true,
       animationData:JSON.parse(document.getElementById('brand-motion').textContent)});
@@ -1251,15 +1274,14 @@ async function playBrandLoader() {
       bar.value = Math.round(++ready / assets.length * 100);
       readout.textContent = bar.value + '%';
     })), delay(3500)])]);
+    if (!loader.isConnected) return;
     bar.value = 100;
     readout.textContent = '100%';
     startHomeArrival();
     loader.classList.add('leaving');
     await delay(600);
   } finally {
-    loader.remove();
-    surfaces.forEach(node => { node.inert = false; });
-    animation?.destroy();
+    dismissBrandLoader?.();
   }
 }
 showPage(false);
