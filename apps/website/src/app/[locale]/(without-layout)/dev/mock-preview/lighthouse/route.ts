@@ -179,14 +179,8 @@ html.dark-nav body::after{opacity:1}
 .bubble small{display:block;color:var(--text-muted);font-size:.72rem}
 .bubble.me{justify-self:end;background:#C9F2D0;border-radius:16px 16px 4px 16px}
 .bubble.fade{opacity:.45}
-@keyframes bubbleIn{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:translateY(0)}}
+
 @keyframes bubblePop{0%{opacity:0;transform:scale(.82) translateY(10px)}65%{transform:scale(1.07) translateY(0)}100%{opacity:1;transform:scale(1) translateY(0)}}
-.line-thread.chat-anim .bubble{opacity:0}
-.line-thread.chat-anim.started .bubble:nth-child(1){animation:bubbleIn .4s .1s ease forwards}
-.line-thread.chat-anim.started .bubble:nth-child(2){animation:bubbleIn .4s .6s ease forwards}
-.line-thread.chat-anim.started .bubble:nth-child(3){animation:bubbleIn .4s 1.1s ease forwards}
-.line-thread.chat-anim.started .bubble:nth-child(4){animation:bubbleIn .4s 1.6s ease forwards}
-.line-thread.chat-anim.started .bubble.me{animation:bubblePop .55s 2.2s cubic-bezier(.34,1.56,.64,1) forwards}
 .pains{list-style:none;margin:0;padding:0;display:grid;gap:22px}
 .pains li{display:grid;grid-template-columns:44px 1fr;gap:14px;align-items:start}
 .pains .ic{width:44px;height:44px;border-radius:14px;background:rgba(255,255,255,.1);display:grid;place-items:center;color:var(--primary-lighter)}
@@ -473,7 +467,7 @@ footer .wrap{max-width:1200px;margin-inline:auto;padding-inline:clamp(16px,5vw,4
     <div class="chat-grid">
       <div>
         <div class="sec-head"><p class="eyebrow">現在的陪跑日常</p><h2 id="p-title" class="h2">學員紀錄總是難以追蹤</h2></div>
-        <div class="line-thread chat-anim" aria-label="LINE 群組對話示意">
+        <div class="line-thread" aria-label="LINE 群組對話示意">
           <div class="bubble fade"><small>小安 · 週一 22:41</small>Day 3 覺察：今天注意到我在會議裡又先道歉了…</div>
           <div class="bubble fade"><small>宇 · 週一 23:02</small>（貼圖）</div>
           <div class="bubble fade"><small>婷 · 週二 07:15</small>早安大家！今天也要加油</div>
@@ -1017,11 +1011,6 @@ footer .wrap{max-width:1200px;margin-inline:auto;padding-inline:clamp(16px,5vw,4
     const darkIO=new IntersectionObserver(entries=>{entries.forEach(e=>{document.documentElement.classList.toggle('dark-nav',e.isIntersecting)})},{threshold:0.15});
     darkIO.observe(painEl);
   }
-  const chatEl=document.querySelector('.chat-anim');
-  if(chatEl&&'IntersectionObserver' in window){
-    const io=new IntersectionObserver(entries=>{entries.forEach(e=>{if(e.isIntersecting){e.target.classList.add('started');io.unobserve(e.target)}})},{threshold:0.35});
-    io.observe(chatEl);
-  } else if(chatEl) chatEl.classList.add('started');
   const form=document.getElementById('pilot-form'),msg=document.getElementById('form-msg');
   // Static exports can be served on multiple hosts. Only the live site collects real applications.
   const host=location.hostname;
