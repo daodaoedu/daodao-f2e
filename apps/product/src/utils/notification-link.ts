@@ -76,7 +76,22 @@ export function buildNotificationDeepLink(item: NotificationApiItem): string | n
     case "buddy_request":
       return extId ? `/practices/${extId}` : null;
     case "persona_answer":
-      return item.url ?? null;
+      // 跟其他帶 url 的通知一樣只接受站內網址，避免 router.push 導到外部網站（daodao#1330）
+      if (!item.url) return null;
+      try {
+        const url = new URL(item.url, "https://app.daodao.so");
+        if (
+          url.protocol !== "https:" ||
+          !["app.daodao.so", "app-dev.daodao.so"].includes(url.host) ||
+          url.username ||
+          url.password
+        ) {
+          return null;
+        }
+        return url.pathname.replace(/^\/(?:en|zh-TW)(?=\/)/, "") + url.search;
+      } catch {
+        return null;
+      }
     case "feedback":
       // 團隊回覆了錯誤回報（daodao#451 AC-07）：進「我的回報」並捲到該則
       return extId && /^\d+$/.test(extId)

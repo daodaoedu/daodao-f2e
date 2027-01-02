@@ -115,3 +115,33 @@ describe("buildNotificationDeepLink — 邀請信箱不同通知（daodao#619）
     expect(buildNotificationDeepLink(mismatch(undefined))).toBeNull();
   });
 });
+
+describe("buildNotificationDeepLink — 人物誌回答通知只導向站內（daodao#1330）", () => {
+  const answer = (url: string | undefined) =>
+    makeItem({ type: "PersonaAnswered", entityType: "persona_answer", entityId: "7", url });
+
+  it("正式站、dev 與站內相對網址導到站內路徑，保留查詢參數", () => {
+    expect(buildNotificationDeepLink(answer("https://app.daodao.so/persona/7"))).toBe("/persona/7");
+    expect(
+      buildNotificationDeepLink(answer("https://app-dev.daodao.so/en/persona/7?answer=3"))
+    ).toBe("/persona/7?answer=3");
+    expect(buildNotificationDeepLink(answer("/zh-TW/persona/7"))).toBe("/persona/7");
+  });
+
+  it("外部網域、協定相對、非 https、帶帳密或缺網址時沒有目的地", () => {
+    for (const url of [
+      "https://evil.example/persona/7",
+      "//evil.example/persona/7",
+      "/\\evil.example/persona/7",
+      "http://app.daodao.so/persona/7",
+      "javascript:alert(1)",
+      "data:text/html,hi",
+      "https://user:pass@app.daodao.so/persona/7",
+      "https://app.daodao.so.evil.example/persona/7",
+      undefined,
+      "",
+    ]) {
+      expect(buildNotificationDeepLink(answer(url)), String(url)).toBeNull();
+    }
+  });
+});
